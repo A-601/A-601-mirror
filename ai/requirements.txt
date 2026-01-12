@@ -1,0 +1,24 @@
+# --- Web Framework ---
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+python-multipart>=0.0.6
+python-dotenv>=1.0.1
+requests>=2.31.0
+
+# --- Audio Processing (전처리) ---
+numpy>=1.26.3
+librosa>=0.10.1
+soundfile>=0.12.1
+# scipy는 librosa의 의존성으로 자동 설치되지만, 명시해주면 안전함
+scipy>=1.11.0 
+
+# --- AI & LLM ---
+openai>=1.12.0
+# LangChain을 쓴다면 아래 조합 권장 (최신 트렌드)
+langchain>=0.1.0
+langchain-openai>=0.0.5
+langchain-community>=0.0.10
+
+# --- (선택사항) OpenVidu v3 / LiveKit 연동 시 필수 ---
+# livekit-server-sdk-python>=1.0.0
+# livekit-api>=0.4.0
