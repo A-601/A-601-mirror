@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # 1. LiveKit (Media Server - OpenVidu v3 Base)
+  livekit:
+    image: livekit/livekit-server:latest
+    network_mode: host # 성능을 위해 호스트 네트워크 사용
+    command: --config /etc/livekit.yaml
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml
+    environment:
+      - "LIVEKIT_KEYS=${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+    deploy:
+      resources:
+        limits:
+          memory: 6G
+
+  # 2. Backend (Spring Boot)
+  backend:
+    build: ./backend
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      # Jenkins/Shell에서 주입되는 환경 변수
+      - RDS_ENDPOINT=${RDS_ENDPOINT}
+      - RDS_USERNAME=${RDS_USERNAME}
+      - RDS_PASSWORD=${RDS_PASSWORD}
+      - REDIS_HOST=${REDIS_HOST}
+      - AWS_ACCESS_KEY=${AWS_ACCESS_KEY}
+      - AWS_SECRET_KEY=${AWS_SECRET_KEY}
+      - LIVEKIT_URL=wss://${DOMAIN_NAME}
+      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY}
+      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
+    expose:
+      - "8080"
+
+  # 3. AI (FastAPI)
+  ai:
+    build: ./ai
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    expose:
+      - "8000"
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+
+  # 4. Frontend (Nginx Static Serving)
+  # Nginx가 Frontend 빌드 파일을 서빙하고 Reverse Proxy 수행
+  nginx:
+    build: ./nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./cert:/etc/nginx/cert
+    depends_on:
+      - backend
+      - ai

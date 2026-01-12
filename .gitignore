@@ -1,0 +1,27 @@
+# IDE & System
+.idea/
+.vscode/
+.DS_Store
+*.log
+
+# Environment Variables (보안 필수)
+.env
+.env.*
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
+
+# Backend
+backend/build/
+backend/.gradle/
+backend/out/
+
+# AI
+ai/__pycache__/
+ai/venv/
+ai/.pytest_cache/
+
+# Docker Volumes
+.docker_data/
