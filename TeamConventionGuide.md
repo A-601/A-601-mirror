@@ -1,5 +1,5 @@
-**Project A (E-236)** 프로젝트를 위한 통합 컨벤션 가이드라인입니다.
-Backend(Spring), Frontend(React), AI(Python) 팀원 모두가 동일한 규칙 아래 협업할 수 있도록 정리했습니다.
+ **프로젝트**를 위한 통합 컨벤션 가이드라인입니다.
+Backend(Spring), Frontend(React), AI(Python), common(Infra,문서) 팀원 모두가 동일한 규칙 아래 협업할 수 있도록 정리했습니다.
 
 ---
 
@@ -41,30 +41,42 @@ IDE 설정을 통일하여 불필요한 코드 변경(공백 차이 등)을 방�
 | `master` | 최종 배포 가능한 안정 버전 | Production (운영) | **Protected** (Lead만 Merge) |
 | `release` | 운영 배포 전 최종 테스트 버전 | Staging (테스트) | **Protected** |
 | `develop` | 개발 중인 기능이 통합되는 곳 | Local/Dev | **Protected** (PR로만 Merge) |
-| `feat/...` | 새로운 기능 개발 | Local | 개발자 개별 생성 |
-| `fix/...` | 버그 수정 | Local | 개발자 개별 생성 |
-| `refactor/...` | 코드 리팩토링 | Local | 개발자 개별 생성 |
-| `chore/...` | 설정 변경 및 기타 작업 | Local | 개발자 개별 생성 |
+| `hotfix` | 급하게 처리해야될 문제 | Local | 개발자 개별 생성 |
+| `[Part]/S14P11A601-이슈번호-기능명` | 새로운 기능 개발 | Local | 개발자 개별 생성 |
+| `[Part]/S14P11A601-이슈번호-기능명` | 버그 수정 | Local | 개발자 개별 생성 |
+| `[Part]/S14P11A601-이슈번호-기능명` | 코드 리팩토링 | Local | 개발자 개별 생성 |
+| `[Part]/S14P11A601-이슈번호-기능명` | 설정 변경 및 기타 작업 | Local | 개발자 개별 생성 |
+
+형식: [Part]/S14P11A601-이슈번호-기능명
+
+|Part  식별자   | 설명	                | 예시 브랜치명 |
+| :--- | :--- | :--- |
+|fe            | Frontend 작업	       | fe/S14P11A601-5-로그인-ui |
+|be            | Backend 작업	       | be/S14P11A601-12-인증-api |
+|ai            | AI/Data 작업	       | ai/S14P11A601-24-객체-탐지 |
+|common        | 공통 설정/문서/Infra   | common/S14P11A601-1-도커설정 |
+
 
 **👉 작업 흐름:**
-1. `develop`에서 `S14P11A601-이슈번호-기능명` 브랜치 생성 (예: `S14P11A601-5-개발`)
+1. `develop`에서 `[Part]/S14P11A601-이슈번호-기능명` 브랜치 생성 (예: `be/S14P11A601-5-개발`)
 2. 기능 개발 완료 후 `develop`으로 **Pull Request (PR)** 생성
 3. 코드 리뷰 후 Merge
 4. 스프린트 종료 시 `develop` -> `release` Merge 및 테스트
 5. 테스트 통과 시 `release` -> `master` Merge
 
 ### 2.2. 커밋 메시지 규칙 (Commit Message)
-**형식:** `[태그] - 메시지` (한글 작성 권장)
+**형식:** `[태그/파트] - 메시지` (한글 작성 권장)
 
 | 태그 | 설명 | 예시 |
 | :--- | :--- | :--- |
-| `[feat]` | 새로운 기능 추가 | `[feat] - 로그인 API 구현` |
-| `[fix]` | 버그 수정 | `[fix] - 회원가입 시 중복 체크 오류 수정` |
-| `[docs]` | 문서 수정 (README 등) | `[docs] - API 명세서 업데이트` |
-| `[style]` | 코드 포맷팅 (로직 변경 X) | `[style] - Prettier 적용` |
-| `[refactor]` | 코드 리팩토링 | `[refactor] - 사용자 조회 쿼리 최적화` |
-| `[test]` | 테스트 코드 추가/수정 | `[test] - 로그인 성공 테스트 케이스 추가` |
-| `[chore]` | 빌드, 패키지 매니저 설정 등 | `[chore] - 초기 개발 환경 구성` |
+| `[feat]` | 새로운 기능 추가 | `[feat/be] - 로그인 API 구현` |
+| `[fix]` | 버그 수정 | `[fix/be] - 회원가입 시 중복 체크 오류 수정` |
+| `[docs]` | 문서 수정 (README 등) | `[docs/common] - API 명세서 업데이트` |
+| `[style]` | 코드 포맷팅 (로직 변경 X) | `[style/fe] - Prettier 적용` |
+| `[refactor]` | 코드 리팩토링 | `[refactor/be] - 사용자 조회 쿼리 최적화` |
+| `[test]` | 테스트 코드 추가/수정 | `[test/be] - 로그인 성공 테스트 케이스 추가` |
+| `[chore]` | 빌드, 패키지 매니저 설정 등 | `[chore/common] - 초기 개발 환경 구성` |
+| `[rename]` | 폴더 생성, 파일 이름 변경, 파일 이동 등 | `[rename/common] - 폴더 구조 생성` |
 
 ---
 
@@ -105,13 +117,11 @@ IDE 설정을 통일하여 불필요한 코드 변경(공백 차이 등)을 방�
 팀원이 **"로그인 기능"**을 개발할 때의 흐름입니다.
 
 1.  **[Jira]** 본인에게 할당된 **Story**("사용자는 로그인을 할 수 있다")를 확인하고 상태를 `In Progress`로 변경.
-2.  **[Git]** 로컬에서 `feat/JIRA-101-login` 브랜치 생성.
+2.  **[Git]** 로컬에서 `be/S14P11A601-이슈번호-기능명` 브랜치 생성.
 3.  **[Dev]** 코드 작성.
-4.  **[Git]** 커밋 작성: `[feat] - JWT 발급 로직 구현`
+4.  **[Git]** 커밋 작성: `[feat/be] - JWT 발급 로직 구현`
 5.  **[Git]** 작업 완료 후 `develop` 브랜치로 **Pull Request (PR)** 생성.
-    *   *PR 제목:* `[feat] 로그인 기능 구현 (Jira-101)`
+    *   *PR 제목:* `[common] - PR용 템플릿 컨벤션 생성`
 6.  **[Jira]** 이슈 상태를 `Code Review`로 변경 및 PR 링크 첨부.
 7.  **[Team]** 코드 리뷰 승인 후 `develop`에 Merge.
 8.  **[Jira]** 이슈 상태를 `Done`으로 변경.
-
-이 가이드를 기반으로 프로젝트를 시작하시면 혼선 없이 체계적인 개발이 가능할 것입니다.
