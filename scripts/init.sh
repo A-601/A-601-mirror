@@ -38,6 +38,11 @@ AWS_REGION=ap-northeast-2
 
 # [Domain]
 DOMAIN_NAME=your-domain.com
+
+# [JWT]
+JWT_SECRET=c3JmaWdkc2hmc2Rqa2Zoc2Rma2phc2Rua2puYXNkbmtqZm5za2RmbmFrc2RuZmtjanNhZG5m
+JWT_ACCESS_EXPIRATION=3600000
+JWT_REFRESH_EXPIRATION=86400000
 EOF
   echo "✅ .env 파일 생성됨. (필요 시 키 값을 수정하세요)"
 else
