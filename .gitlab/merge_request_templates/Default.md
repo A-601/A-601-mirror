@@ -1,4 +1,4 @@
-## 🔍 What is this PR?
+## 🔍 Pull Request
 - **Jira Ticket:** [S14P11A601-NUM](https://jira.ssafy.com/browse/S14P11A601-NUM)
 - **Description:** 
   <!-- 작업한 내용을 간략하게 요약해서 작성해주세요. "왜" 수정했는지 포함하면 더 좋습니다. -->
