@@ -97,4 +97,10 @@ public class JwtProvider {
                 .parseSignedClaims(token)
                 .getPayload();
     }
+
+
+    //웹소켓
+    public SecretKey getSecretKey() {
+        return this.secretKey;
+    }
 }
