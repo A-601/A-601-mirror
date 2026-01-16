@@ -2,6 +2,7 @@ package com.project.controller;
 
 import com.project.dto.RoomConnectRequest;
 import com.project.dto.RoomConnectResponse;
+import com.project.service.GamePhaseService;
 import com.project.service.RoomBroadcastService;
 import com.project.service.RoomConnectionService;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +40,7 @@ public class WebSocketController {
     private final RoomConnectionService roomConnectionService;
     private final RoomBroadcastService broadcastService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final GamePhaseService gamePhaseService;
 
     /**
      * 방 연결 요청 핸들러
@@ -245,8 +247,47 @@ public class WebSocketController {
             messagingTemplate.convertAndSend(destination, gameStartMessage);
             log.info("✅ 게임 시작 메시지 브로드캐스트 - destination: {}", destination);
 
+            // Phase 순환 시작
+            gamePhaseService.startGame(roomId);
+
         } catch (Exception e) {
             log.error("게임 시작 중 오류 - userId: {}, roomId: {}, error: {}", userId, roomId, e.getMessage());
+        }
+    }
+
+    /**
+     * 게임 종료 핸들러 (방장만 가능)
+     *
+     * 클라이언트 요청:
+     * client.send("/app/room/{roomId}/stop", {}, null);
+     *
+     * 브로드캐스트:
+     * 같은 방의 모든 클라이언트가 /topic/room/{roomId}/game-end에서 수신
+     *
+     * @param roomId 게임을 종료할 방 ID
+     * @param headerAccessor WebSocket 헤더 정보
+     */
+    @MessageMapping("/room/{roomId}/stop")
+    public void handleGameStop(
+            @DestinationVariable String roomId,
+            SimpMessageHeaderAccessor headerAccessor) {
+
+        String userId = (String) headerAccessor.getSessionAttributes().get("userId");
+        
+        if (userId == null) {
+            log.error("❌ 게임 종료 처리 실패: 세션에 userId가 없습니다.");
+            return;
+        }
+
+        log.info("🛑 게임 종료 요청 - userId: {}, roomId: {}", userId, roomId);
+
+        try {
+            // Phase 순환 중단
+            gamePhaseService.stopGame(roomId);
+            log.info("✅ 게임 종료 완료 - roomId: {}", roomId);
+
+        } catch (Exception e) {
+            log.error("게임 종료 중 오류 - userId: {}, roomId: {}, error: {}", userId, roomId, e.getMessage());
         }
     }
 
