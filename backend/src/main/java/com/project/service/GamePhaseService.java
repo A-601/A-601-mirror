@@ -33,6 +33,9 @@ public class GamePhaseService {
     private final RedisRoomRepository redisRoomRepository;
     private final SimpMessagingTemplate messagingTemplate;
     
+    private static final long PHASE_DURATION_MS = 10_000L; // 10초
+    private static final long PHASE_DURATION_SEC = 10L;
+
     // 방별 스케줄러 관리
     private final Map<String, ScheduledFuture<?>> roomSchedulers = new ConcurrentHashMap<>();
     private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(10);
@@ -57,8 +60,8 @@ public class GamePhaseService {
         // 10초마다 Phase 순환 스케줄링
         ScheduledFuture<?> future = scheduler.scheduleAtFixedRate(
                 () -> cyclePhase(roomId),
-                3,  // 첫 실행까지 10초 대기
-                3,  // 이후 10초마다 반복
+            PHASE_DURATION_SEC,  // 첫 실행까지 대기
+            PHASE_DURATION_SEC,  // 이후 반복
                 TimeUnit.SECONDS
         );
 
@@ -129,6 +132,7 @@ public class GamePhaseService {
                     message = "낮입니다.";
                     // 턴 증가
                     room.setCurrentTurn(room.getCurrentTurn() + 1);
+                    redisRoomRepository.saveRoomInfo(roomId, room); // 턴 증가 반영
                     break;
                 default:
                     nextPhase = "DAY";
@@ -152,26 +156,34 @@ public class GamePhaseService {
     private void changePhase(String roomId, String phase, String message) {
         // Redis 업데이트
         Optional<RoomInfo> roomOpt = redisRoomRepository.findRoom(roomId);
+        int currentUsers = redisRoomRepository.getRoomPlayerCount(roomId);
+        long now = System.currentTimeMillis();
+        long timerEnd = now + PHASE_DURATION_MS;
+
         if (roomOpt.isPresent()) {
             RoomInfo room = roomOpt.get();
             room.setPhase(phase);
+            room.setTimerEndTime(timerEnd);
             redisRoomRepository.saveRoomInfo(roomId, room);
             log.info("🔄 Phase 변경 - roomId: {}, phase: {} → {}, turn: {}", 
-                    roomId, room.getPhase(), phase, room.getCurrentTurn());
+                roomId, room.getPhase(), phase, room.getCurrentTurn());
         }
 
-        // 브로드캐스트
-        Map<String, Object> phaseMessage = new HashMap<>();
-        phaseMessage.put("event", "PHASE_CHANGE");
-        phaseMessage.put("roomId", roomId);
-        phaseMessage.put("phase", phase);
-        phaseMessage.put("message", message);
-        phaseMessage.put("timestamp", System.currentTimeMillis());
+        // 브로드캐스트 (요구 포맷)
+        Map<String, Object> data = new HashMap<>();
+        data.put("currentUsers", currentUsers);
+        data.put("phase", phase);
+        data.put("timerEnd", String.valueOf(timerEnd));
+        data.put("currentTurn", roomOpt.map(RoomInfo::getCurrentTurn).orElse(1));
+
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("type", "GAME_STATUS");
+        payload.put("data", data);
 
         String destination = "/topic/room/" + roomId + "/game-phase";
-        messagingTemplate.convertAndSend(destination, phaseMessage);
-        log.info("📢 Phase 변경 브로드캐스트 - destination: {}, phase: {}, message: {}", 
-                destination, phase, message);
+        messagingTemplate.convertAndSend(destination, payload);
+        log.info("📢 Phase 변경 브로드캐스트 - destination: {}, phase: {}, users: {}, timerEnd: {}", 
+            destination, phase, currentUsers, timerEnd);
     }
 
     /**
