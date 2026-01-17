@@ -5,7 +5,7 @@ import com.project.domain.redis.RoomPlayer;
 import com.project.domain.redis.SocketSessionInfo;
 import com.project.domain.type.RoomStatus;
 import com.project.domain.user.User;
-import com.project.dto.*;
+import com.project.dto.room.*;
 import java.util.*;
 import java.util.stream.Collectors;
 
