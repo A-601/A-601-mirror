@@ -1,4 +1,4 @@
-package com.project.dto;
+package com.project.dto.room;
 
 import lombok.Builder;
 import lombok.Getter;
