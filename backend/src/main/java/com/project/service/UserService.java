@@ -3,9 +3,14 @@ package com.project.service;
 import com.project.domain.user.User;
 import com.project.dto.user.EmailCodeVerificationRequest;
 import com.project.dto.user.EmailVerificationRequest;
+import com.project.dto.user.LoginRequest;
+import com.project.dto.user.ReissueRequest;
+import com.project.dto.user.ReissueResponse;
+import com.project.dto.user.TokenResponse;
 import com.project.dto.user.UserSignupRequest;
 import com.project.repository.RedisAuthRepository;
 import com.project.repository.UserRepository;
+import com.project.common.auth.JwtProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -23,6 +28,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final RedisAuthRepository redisAuthRepository; // 명세의 Repository 역할(Redis)
     private final PasswordEncoder passwordEncoder;
+    private final JwtProvider jwtProvider;
     private final org.springframework.mail.javamail.JavaMailSender mailSender;
 
     /**
@@ -105,6 +111,75 @@ public class UserService {
         redisAuthRepository.deleteVerifiedStatus(request.getEmail(), "SIGNUP");
 
         return savedUser.getId();
+    }
+
+    // --- Login / Logout / Reissue ---
+
+    @Transactional
+    public TokenResponse login(LoginRequest request) {
+        // 1. Check Login ID
+        User user = userRepository.findByLoginId(request.getLoginId())
+                .orElseThrow(() -> new IllegalArgumentException("아이디 또는 비밀번호가 일치하지 않습니다."));
+
+        // 2. Check Password
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            throw new IllegalArgumentException("아이디 또는 비밀번호가 일치하지 않습니다.");
+        }
+
+        // 3. Create Tokens
+        String accessToken = jwtProvider.createAccessToken(user.getId(), "USER");
+        String refreshToken = jwtProvider.createRefreshToken(user.getId());
+
+        // 4. Save Refresh Token in Redis
+        long refreshTokenExpirationMillis = jwtProvider.getRefreshTokenExpirationMillis();
+        redisAuthRepository.saveRefreshToken(String.valueOf(user.getId()), refreshToken, refreshTokenExpirationMillis);
+
+        return TokenResponse.builder()
+                .id(user.getId())
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .build();
+    }
+
+    @Transactional
+    public void logout(String accessToken) {
+        // 1. Verify Token (handled by Filter, but good to double check or extract
+        // claims)
+        // Extract userId and expiration
+        Long userId = jwtProvider.getUserId(accessToken);
+        long remainingTime = jwtProvider.getRemainingTime(accessToken);
+
+        // 2. Blacklist Access Token
+        if (remainingTime > 0) {
+            redisAuthRepository.saveBlacklist(accessToken, remainingTime);
+        }
+
+        // 3. Delete Refresh Token
+        redisAuthRepository.deleteRefreshToken(String.valueOf(userId));
+    }
+
+    @Transactional
+    public ReissueResponse reissue(ReissueRequest request) {
+        String refreshToken = request.getRefreshToken();
+
+        // 1. Validate Refresh Token
+        if (!jwtProvider.validateToken(refreshToken)) {
+            throw new IllegalArgumentException("유효하지 않거나 만료된 Refresh Token입니다.");
+        }
+
+        // 2. Get User ID
+        Long userId = jwtProvider.getUserId(refreshToken);
+
+        // 3. Check Redis
+        String storedRefreshToken = redisAuthRepository.getRefreshToken(String.valueOf(userId));
+        if (storedRefreshToken == null || !storedRefreshToken.equals(refreshToken)) {
+            throw new IllegalArgumentException("토큰 정보가 일치하지 않습니다.");
+        }
+
+        // 4. Issue New Access Token
+        String newAccessToken = jwtProvider.createAccessToken(userId, "USER");
+
+        return new ReissueResponse(newAccessToken);
     }
 
     // --- Helper Methods ---

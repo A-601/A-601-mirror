@@ -5,8 +5,11 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+
 @Getter
 @NoArgsConstructor
+@JsonPropertyOrder({ "email" })
 public class EmailVerificationRequest {
     @NotBlank(message = "이메일은 필수 입력 값입니다.")
     @Email(message = "올바른 이메일 형식이 아닙니다.")

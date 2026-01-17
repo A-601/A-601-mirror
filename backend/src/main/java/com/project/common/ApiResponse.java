@@ -22,6 +22,11 @@ public class ApiResponse<T> {
         return new ApiResponse<>(true, 1000, "요청에 성공하였습니다.", result);
     }
 
+    // 성공 (결과 있음, 커스텀 메시지)
+    public static <T> ApiResponse<T> onSuccess(T result, String message) {
+        return new ApiResponse<>(true, 1000, message, result);
+    }
+
     // 성공 (결과 없음)
     public static ApiResponse<Void> onSuccess() {
         return new ApiResponse<>(true, 1000, "요청에 성공하였습니다.", null);

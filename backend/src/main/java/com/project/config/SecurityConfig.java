@@ -47,8 +47,13 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 // 접근 권한 설정
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-resources/**").permitAll()
-                        .requestMatchers("/api/auth/**", "/api/users/signup/**", "/api/users/check-nickname").permitAll()
+                        .requestMatchers("/api/users/login", "/api/users/token/refresh", "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-resources/**")
+                        .permitAll()
+                        .requestMatchers("/api/users/signup", "/api/users/signup/**", "/api/users/check-nickname",
+                                "/error")
+                        .permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

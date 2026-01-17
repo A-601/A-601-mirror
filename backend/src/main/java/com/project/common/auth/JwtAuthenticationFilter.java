@@ -1,5 +1,6 @@
 package com.project.common.auth;
 
+import com.project.repository.RedisAuthRepository;
 import com.project.service.CustomUserDetailsService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -23,24 +24,31 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtProvider jwtProvider;
     private final CustomUserDetailsService userDetailsService;
+    private final RedisAuthRepository redisAuthRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        
+
         try {
             String token = getJwtFromRequest(request);
 
             if (token != null && jwtProvider.validateToken(token)) {
-                Long userId = jwtProvider.getUserId(token);
-                UserDetails userDetails = userDetailsService.loadUserById(userId);
+                // Check Blacklist
+                if (redisAuthRepository.isBlacklisted(token)) {
+                    log.info("Blocked access with blacklisted token");
+                    // Optionally handle error response here or let it fail
+                } else {
+                    Long userId = jwtProvider.getUserId(token);
+                    UserDetails userDetails = userDetailsService.loadUserById(userId);
 
-                UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                        userDetails, null, userDetails.getAuthorities());
-                
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                            userDetails, null, userDetails.getAuthorities());
 
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                }
             }
         } catch (Exception ex) {
             log.error("Could not set user authentication in security context", ex);

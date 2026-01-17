@@ -17,7 +17,7 @@ public class JwtProvider {
 
     @Value("${jwt.secret}")
     private String secretKeyString;
-    
+
     @Value("${jwt.access-token-expiration}")
     private long accessTokenExpiration;
 
@@ -88,6 +88,19 @@ public class JwtProvider {
      */
     public Long getUserId(String token) {
         return Long.parseLong(getClaims(token).getSubject());
+    }
+
+    /**
+     * 토큰 남은 유효시간(밀리초) 반환
+     */
+    public long getRemainingTime(String token) {
+        Date expiration = getClaims(token).getExpiration();
+        long now = new Date().getTime();
+        return expiration.getTime() - now;
+    }
+
+    public long getRefreshTokenExpirationMillis() {
+        return refreshTokenExpiration;
     }
 
     private Claims getClaims(String token) {
