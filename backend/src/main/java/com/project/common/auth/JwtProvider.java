@@ -36,23 +36,23 @@ public class JwtProvider {
     /**
      * Access Token 생성
      */
-    public String createAccessToken(Long userId, String role) {
+    public String createAccessToken(String userId, String role) {
         return createToken(userId, role, accessTokenExpiration);
     }
 
     /**
      * Refresh Token 생성
      */
-    public String createRefreshToken(Long userId) {
+    public String createRefreshToken(String userId) {
         return createToken(userId, null, refreshTokenExpiration);
     }
 
-    private String createToken(Long userId, String role, long expiration) {
+    private String createToken(String userId, String role, long expiration) {
         Date now = new Date();
         Date validity = new Date(now.getTime() + expiration);
 
         JwtBuilder builder = Jwts.builder()
-                .subject(userId.toString())
+                .subject(userId) // Now storing String LoginId
                 .issuedAt(now)
                 .expiration(validity)
                 .signWith(secretKey);
@@ -69,25 +69,19 @@ public class JwtProvider {
      */
     public boolean validateToken(String token) {
         try {
-            Jwts.parser().verifyWith(secretKey).build().parseSignedClaims(token);
+            getClaims(token);
             return true;
-        } catch (SecurityException | MalformedJwtException e) {
-            log.info("잘못된 JWT 서명입니다.");
-        } catch (ExpiredJwtException e) {
-            log.info("만료된 JWT 토큰입니다.");
-        } catch (UnsupportedJwtException e) {
-            log.info("지원되지 않는 JWT 토큰입니다.");
-        } catch (IllegalArgumentException e) {
-            log.info("JWT 토큰이 잘못되었습니다.");
+        } catch (Exception e) {
+            log.info("JWT Validation Failed: {}", e.getMessage());
+            return false;
         }
-        return false;
     }
 
     /**
-     * 토큰에서 UserId 추출
+     * 토큰에서 Subject(LoginId) 추출
      */
-    public Long getUserId(String token) {
-        return Long.parseLong(getClaims(token).getSubject());
+    public String getSubject(String token) {
+        return getClaims(token).getSubject();
     }
 
     private Claims getClaims(String token) {
