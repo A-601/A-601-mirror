@@ -14,6 +14,8 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import com.project.domain.redis.SocketSessionInfo;
+
 @Repository
 @RequiredArgsConstructor
 public class RedisRoomRepository {
@@ -26,11 +28,20 @@ public class RedisRoomRepository {
     private String getKeyRoomActions(String roomId, int turn) { return "room:" + roomId + ":actions:" + turn; }
     private String getKeyRoomDefense(String roomId, int turn) { return "room:" + roomId + ":defense:" + turn; }
     private String getKeyRoomLogs(String roomId) { return "room:" + roomId + ":logs"; }
+    private String getKeyRoomList() { return "room:list"; }
+    private String getKeyRoomTitles() { return "room:titles"; }
 
     // --- Room Info (Value) ---
     public void saveRoomInfo(String roomId, RoomInfo info) {
         redisTemplate.opsForValue().set(getKeyRoomInfo(roomId), info);
         redisTemplate.expire(getKeyRoomInfo(roomId), 24, TimeUnit.HOURS);
+        redisTemplate.opsForSet().add(getKeyRoomList(), roomId);
+    }
+
+    public void deleteRoomInfo(String roomId) {
+        redisTemplate.delete(getKeyRoomInfo(roomId));
+        redisTemplate.opsForSet().remove(getKeyRoomList(), roomId);
+        redisTemplate.delete(getKeyRoomLogs(roomId));
     }
 
     public RoomInfo getRoomInfo(String roomId) {
@@ -53,6 +64,24 @@ public class RedisRoomRepository {
                         e -> (String) e.getKey(),
                         e -> (RoomPlayer) e.getValue()
                 ));
+    }
+
+    public java.util.Set<String> getAllRoomIds() {
+        java.util.Set<Object> members = redisTemplate.opsForSet().members(getKeyRoomList());
+        if (members == null) return java.util.Collections.emptySet();
+        return members.stream().map(Object::toString).collect(Collectors.toSet());
+    }
+
+    public boolean isTitleExists(String title) {
+        return Boolean.TRUE.equals(redisTemplate.opsForSet().isMember(getKeyRoomTitles(), title));
+    }
+
+    public void addTitle(String title) {
+        redisTemplate.opsForSet().add(getKeyRoomTitles(), title);
+    }
+
+    public void removeTitle(String title) {
+        redisTemplate.opsForSet().remove(getKeyRoomTitles(), title);
     }
 
     public void removePlayer(String roomId, String userId) {
@@ -99,5 +128,29 @@ public class RedisRoomRepository {
         return rawList.stream()
                 .map(obj -> (RoomLog) obj)
                 .collect(Collectors.toList());
+    }
+
+    public void saveSocketSession(String sessionId, String roomId, String userId) {
+        SocketSessionInfo info = new SocketSessionInfo(roomId, userId);
+        redisTemplate.opsForValue().set("socket:" + sessionId, info);
+        redisTemplate.expire("socket:" + sessionId, 24, TimeUnit.HOURS);
+    }
+
+    public SocketSessionInfo getSocketSession(String sessionId) {
+        try {
+            Object obj = redisTemplate.opsForValue().get("socket:" + sessionId);
+            if (obj instanceof SocketSessionInfo) {
+                return (SocketSessionInfo) obj;
+            }
+        } catch (Exception e) {
+            // Deserialization failed (likely old/incompatible data format)
+            // Clean up to prevent persistent errors
+            redisTemplate.delete("socket:" + sessionId);
+        }
+        return null;
+    }
+
+    public void deleteSocketSession(String sessionId) {
+        redisTemplate.delete("socket:" + sessionId);
     }
 }
