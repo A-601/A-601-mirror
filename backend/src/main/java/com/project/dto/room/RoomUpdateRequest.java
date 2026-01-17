@@ -1,4 +1,4 @@
-package com.project.dto;
+package com.project.dto.room;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -6,7 +6,7 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor
 public class RoomUpdateRequest {
-    private String roomId; 
+    private String roomId;
     private String title;
     private int maxUsers;
     private Boolean isPrivate;

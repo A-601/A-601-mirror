@@ -1,16 +1,15 @@
 package com.project.controller;
 
 import com.project.common.auth.CustomUserDetails;
-import com.project.dto.*;
-import com.project.dto.RoomCheckJoinResponse;
-import com.project.dto.RoomCheckTitleRequest;
-import com.project.dto.RoomCheckTitleResponse;
-import com.project.dto.RoomCreateRequest;
-import com.project.dto.RoomCreateResponse;
-import com.project.dto.RoomDetailResponse;
-import com.project.dto.RoomJoinRequest;
-import com.project.dto.RoomJoinResponse;
-import com.project.dto.RoomUpdateRequest;
+import com.project.dto.room.RoomCheckJoinResponse;
+import com.project.dto.room.RoomCheckTitleRequest;
+import com.project.dto.room.RoomCheckTitleResponse;
+import com.project.dto.room.RoomCreateRequest;
+import com.project.dto.room.RoomCreateResponse;
+import com.project.dto.room.RoomDetailResponse;
+import com.project.dto.room.RoomJoinRequest;
+import com.project.dto.room.RoomJoinResponse;
+import com.project.dto.room.RoomUpdateRequest;
 import com.project.dto.room.RoomListResponse;
 import com.project.service.RoomService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,15 +32,15 @@ public class RoomController {
     @Operation(summary = "방 목록 조회")
     @GetMapping("/rooms/list")
     public ResponseEntity<RoomListResponse> getRoomList(@RequestParam(defaultValue = "1") int page) {
-        return ResponseEntity.ok(roomService.getRoomList(page, 6)); 
+        return ResponseEntity.ok(roomService.getRoomList(page, 6));
     }
-    
-    
-//    @Operation(summary = "방 검색")
-//    @GetMapping("/rooms/search")
-//    public ResponseEntity<RoomListResponse> searchRooms(@RequestParam String title, @RequestParam(defaultValue = "1") int page) {
-//        return ResponseEntity.ok(roomService.searchRooms(title, page, 6));
-//    }
+
+    // @Operation(summary = "방 검색")
+    // @GetMapping("/rooms/search")
+    // public ResponseEntity<RoomListResponse> searchRooms(@RequestParam String
+    // title, @RequestParam(defaultValue = "1") int page) {
+    // return ResponseEntity.ok(roomService.searchRooms(title, page, 6));
+    // }
 
     @Operation(summary = "방 이름 중복체크")
     @PostMapping("/rooms/title")
@@ -51,13 +50,15 @@ public class RoomController {
 
     @Operation(summary = "방 생성")
     @PostMapping("/rooms")
-    public ResponseEntity<RoomCreateResponse> createRoom(@RequestBody RoomCreateRequest request, @AuthenticationPrincipal CustomUserDetails userDetails) {
+    public ResponseEntity<RoomCreateResponse> createRoom(@RequestBody RoomCreateRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
         return ResponseEntity.ok(roomService.createRoom(request, userDetails.getUser()));
     }
 
     @Operation(summary = "방 설정 변경")
     @PatchMapping("/rooms")
-    public ResponseEntity<RoomCreateResponse> updateRoom(@RequestBody RoomUpdateRequest request, @AuthenticationPrincipal CustomUserDetails userDetails) {
+    public ResponseEntity<RoomCreateResponse> updateRoom(@RequestBody RoomUpdateRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
         return ResponseEntity.ok(roomService.updateRoom(request, userDetails.getUser()));
     }
 
@@ -79,7 +80,7 @@ public class RoomController {
             @PathVariable String roomId,
             @RequestBody(required = false) RoomJoinRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        
+
         if (request == null) {
             request = new RoomJoinRequest();
         }
@@ -90,7 +91,8 @@ public class RoomController {
 
     @Operation(summary = "방 나가기")
     @PostMapping("/room/leave/{roomId}")
-    public ResponseEntity<Void> leaveRoom(@PathVariable String roomId, @AuthenticationPrincipal CustomUserDetails userDetails) {
+    public ResponseEntity<Void> leaveRoom(@PathVariable String roomId,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
         roomService.leaveRoom(roomId, userDetails.getUser().getLoginId());
         return ResponseEntity.ok().build();
     }
