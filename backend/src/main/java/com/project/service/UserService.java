@@ -63,7 +63,7 @@ public class UserService {
         redisAuthRepository.sendVerificationCode(email, code, purpose);
 
         sendEmail(email, code);
-        log.info(">>>> [Email Verification] Email: {}, Code: {} <<<<", email, code);
+        log.info(">>>> [Email Verification] Code sent to Email: {} <<<<", maskEmail(email));
     }
 
     private void sendEmail(String toEmail, String code) {
@@ -115,6 +115,13 @@ public class UserService {
                 .build();
 
         User savedUser = userRepository.save(user);
+
+        // UserStats 생성 (0으로 초기화)
+        // 로컬 회원가입 시에도 소셜 로그인과 동일하게 통계 정보 생성 보장
+        UserStats stats = UserStats.builder()
+                .userId(savedUser.getId())
+                .build();
+        userStatsRepository.save(stats);
 
         // 인증 상태 삭제
         redisAuthRepository.deleteVerifiedStatus(request.getEmail(), "SIGNUP");
@@ -316,5 +323,24 @@ public class UserService {
         SecureRandom random = new SecureRandom();
         int code = 100000 + random.nextInt(900000);
         return String.valueOf(code);
+    }
+
+    private String maskEmail(String email) {
+        if (email == null) {
+            return null;
+        }
+
+        int atIndex = email.indexOf("@");
+        if (atIndex <= 0) {
+            // '@'가 없거나 맨 앞이면 유효한 이메일로 보기 어려움 -> 전체 마스킹
+            return "***";
+        }
+
+        String local = email.substring(0, atIndex);
+        String domain = email.substring(atIndex); // includes '@'
+
+        // 앞 3글자만 남기고 나머지는 마스킹 (3글자 미만이면 가능한 만큼 남김)
+        int keep = Math.min(3, local.length());
+        return local.substring(0, keep) + "***" + domain;
     }
 }
