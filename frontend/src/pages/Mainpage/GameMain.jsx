@@ -1,4 +1,4 @@
-import RoomList from "../../components/MainPage/RoomList";
+import RoomList from "../../containers/RoomListContainer";
 
 export default function GameMain() {
   return (

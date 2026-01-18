@@ -1,6 +1,6 @@
 // src/components/MainPage/RoomList.jsx
-import RoomListWrapper from "../common/RoomListWrapper";
-import RoomCard from "./RoomCard";
+import RoomListWrapper from "../components/common/RoomListWrapper";
+import RoomCard from "../components/MainPage/RoomCard";
 
 const RoomList = () => {
     // 임시 방 데이터
