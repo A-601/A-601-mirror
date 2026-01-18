@@ -115,7 +115,7 @@ const useStyles = createStyles(() => ({
   container: {
     width: '100%',
     maxWidth: '1200px',
-    minWidth: '1000px',
+    minWidth: '800px',
     // backgroundColor: '#0a0a1a',
     borderRadius: '12px',
     padding: '24px',
