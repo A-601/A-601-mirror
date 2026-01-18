@@ -5,6 +5,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import com.project.common.exception.GoogleApiErrorException;
+import com.project.common.exception.InvalidTokenException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -44,6 +46,22 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(ApiResponse.onFailure(400, e.getMessage()));
+    }
+
+    // 4. InvalidTokenException (401)
+    @ExceptionHandler(InvalidTokenException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInvalidTokenException(InvalidTokenException e) {
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(ApiResponse.onFailure(401, e.getMessage()));
+    }
+
+    // 5. GoogleApiErrorException (502)
+    @ExceptionHandler(GoogleApiErrorException.class)
+    public ResponseEntity<ApiResponse<Void>> handleGoogleApiErrorException(GoogleApiErrorException e) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_GATEWAY)
+                .body(ApiResponse.onFailure(502, e.getMessage()));
     }
 
     // 4. General Exception (500)

@@ -10,7 +10,14 @@ import com.project.dto.user.TokenResponse;
 import com.project.dto.user.UserSignupRequest;
 import com.project.repository.RedisAuthRepository;
 import com.project.repository.UserRepository;
+import com.project.repository.UserStatsRepository;
 import com.project.common.auth.JwtProvider;
+import com.project.common.auth.GoogleIdTokenVerifier;
+import com.project.common.auth.GooglePayload;
+import com.project.domain.user.UserStats;
+import com.project.dto.user.GoogleLoginRequest;
+import com.project.dto.user.GoogleLoginResponse;
+import org.springframework.dao.DataIntegrityViolationException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,9 +33,11 @@ import java.security.SecureRandom;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final UserStatsRepository userStatsRepository;
     private final RedisAuthRepository redisAuthRepository; // 명세의 Repository 역할(Redis)
     private final PasswordEncoder passwordEncoder;
     private final JwtProvider jwtProvider;
+    private final GoogleIdTokenVerifier googleIdTokenVerifier;
     private final org.springframework.mail.javamail.JavaMailSender mailSender;
 
     /**
@@ -113,7 +122,96 @@ public class UserService {
         return savedUser.getId();
     }
 
+    /**
+     * 구글 로그인
+     */
+    @Transactional
+    public GoogleLoginResponse googleLogin(GoogleLoginRequest request) {
+        if (request.getCredential() == null || request.getCredential().isBlank()) {
+            throw new IllegalArgumentException("credential은 필수입니다.");
+        }
+
+        // 1. Google ID Token 검증
+        GooglePayload payload = googleIdTokenVerifier.verify(request.getCredential());
+
+        // 2. 기존 회원 조회
+        return userRepository.findByProviderAndProviderIdAndDeletedAtIsNull("GOOGLE", payload.getSub())
+                .map(user -> createGoogleLoginResponse(user, false))
+                // 3. 신규 회원 가입
+                .orElseGet(() -> signupGoogleUser(payload));
+    }
+
+    private static final String GOOGLE_DEFAULT_NICK_PREFIX = "귀여운연구원";
+    private static final int NICKNAME_MAX_RETRY = 50;
+
+    private GoogleLoginResponse signupGoogleUser(GooglePayload payload) {
+        // 이미 가입된 이메일인지방어 로직 (DataIntegrityViolationException이 닉네임 충돌인지 명확히 하기 위함)
+        if (userRepository.existsByEmail(payload.getEmail())) {
+            throw new IllegalStateException("이미 가입된 이메일입니다.");
+        }
+
+        long start = userRepository.countByNicknameStartingWith(GOOGLE_DEFAULT_NICK_PREFIX) + 1;
+
+        User savedUser = null;
+
+        for (long i = 0; i < NICKNAME_MAX_RETRY; i++) {
+            long number = start + i;
+            String nickname = GOOGLE_DEFAULT_NICK_PREFIX + number;
+
+            try {
+                User user = User.builder()
+                        .email(payload.getEmail())
+                        .nickname(nickname)
+                        .provider("GOOGLE")
+                        .providerId(payload.getSub())
+                        .profileImgId(1) // 기본 프로필
+                        .build();
+
+                // Flush immediately to catch unique constraint violation
+                savedUser = userRepository.saveAndFlush(user);
+                break;
+            } catch (DataIntegrityViolationException e) {
+                // nickname UNIQUE 충돌 가능성 (동시성 or 기존 데이터) -> 재시도
+                continue;
+            }
+        }
+
+        if (savedUser == null) {
+            throw new IllegalStateException("기본 닉네임 생성에 실패했습니다. 잠시 후 다시 시도해주세요.");
+        }
+
+        // UserStats 생성 (0으로 초기화)
+        UserStats stats = UserStats.builder()
+                .userId(savedUser.getId())
+                .build();
+        userStatsRepository.save(stats);
+
+        return createGoogleLoginResponse(savedUser, true);
+    }
+
     // --- Login / Logout / Reissue ---
+
+    private GoogleLoginResponse createGoogleLoginResponse(User user, boolean isNewMember) {
+        String accessToken = jwtProvider.createAccessToken(user.getId(), "USER");
+        String refreshToken = jwtProvider.createRefreshToken(user.getId());
+
+        long refreshTokenExpirationMillis = jwtProvider.getRefreshTokenExpirationMillis();
+        redisAuthRepository.saveRefreshToken(String.valueOf(user.getId()), refreshToken, refreshTokenExpirationMillis);
+
+        GoogleLoginResponse.UserSummary userSummary = GoogleLoginResponse.UserSummary.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .nickname(user.getNickname())
+                .provider(user.getProvider())
+                .build();
+
+        return GoogleLoginResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .isNewMember(isNewMember)
+                .user(userSummary)
+                .build();
+    }
 
     @Transactional
     public TokenResponse login(LoginRequest request) {

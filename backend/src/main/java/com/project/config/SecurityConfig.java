@@ -47,7 +47,8 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 // 접근 권한 설정
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/users/login", "/api/users/token/refresh", "/v3/api-docs/**",
+                        .requestMatchers("/api/users/login", "/api/users/token/refresh", "/api/users/oauth/google",
+                                "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-resources/**")
                         .permitAll()
