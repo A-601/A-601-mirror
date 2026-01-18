@@ -2,6 +2,9 @@ package com.project.common.auth;
 
 import com.project.repository.RedisAuthRepository;
 import com.project.service.CustomUserDetailsService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.project.common.ApiResponse;
+import io.jsonwebtoken.ExpiredJwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,6 +28,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtProvider jwtProvider;
     private final CustomUserDetailsService userDetailsService;
     private final RedisAuthRepository redisAuthRepository;
+    private final ObjectMapper objectMapper;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -33,23 +37,33 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String token = getJwtFromRequest(request);
 
-            if (token != null && jwtProvider.validateToken(token)) {
+            if (token != null) {
+                // validateToken throws exception if invalid
+                jwtProvider.validateToken(token);
+
                 // Check Blacklist
                 if (redisAuthRepository.isBlacklisted(token)) {
                     log.info("Blocked access with blacklisted token");
-                    // Optionally handle error response here or let it fail
-                } else {
-                    Long userId = jwtProvider.getUserId(token);
-                    UserDetails userDetails = userDetailsService.loadUserById(userId);
-
-                    UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                            userDetails, null, userDetails.getAuthorities());
-
-                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-
-                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                    throw new IllegalStateException("Logout or Blacklisted Token");
                 }
+
+                Long userId = jwtProvider.getUserId(token);
+                UserDetails userDetails = userDetailsService.loadUserById(userId);
+
+                UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                        userDetails, null, userDetails.getAuthorities());
+
+                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+
+                SecurityContextHolder.getContext().setAuthentication(authentication);
             }
+        } catch (ExpiredJwtException ex) {
+            log.info("Expired JWT Token", ex);
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json;charset=UTF-8");
+            // "TOKEN_EXPIRED" code as requested
+            response.getWriter().write(objectMapper.writeValueAsString(ApiResponse.onFailure(401, "TOKEN_EXPIRED")));
+            return; // Stop filter chain
         } catch (Exception ex) {
             log.error("Could not set user authentication in security context", ex);
         }

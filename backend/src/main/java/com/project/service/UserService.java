@@ -163,7 +163,9 @@ public class UserService {
         String refreshToken = request.getRefreshToken();
 
         // 1. Validate Refresh Token
-        if (!jwtProvider.validateToken(refreshToken)) {
+        try {
+            jwtProvider.validateToken(refreshToken);
+        } catch (Exception e) {
             throw new IllegalArgumentException("유효하지 않거나 만료된 Refresh Token입니다.");
         }
 
