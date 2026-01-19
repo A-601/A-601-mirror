@@ -3,26 +3,16 @@ package com.project.service;
 import com.project.domain.redis.RoomInfo;
 import com.project.domain.redis.RoomPlayer;
 import com.project.domain.redis.SocketSessionInfo;
+import com.project.domain.type.RoomPhases;
 import com.project.domain.type.RoomStatus;
 import com.project.domain.user.User;
 import com.project.dto.room.*;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import com.project.dto.room.RoomCheckJoinResponse;
-import com.project.dto.room.RoomCheckTitleResponse;
-import com.project.dto.room.RoomCreateRequest;
-import com.project.dto.room.RoomCreateResponse;
-import com.project.dto.room.RoomDetailResponse;
-import com.project.dto.room.RoomJoinRequest;
-import com.project.dto.room.RoomJoinResponse;
-import com.project.dto.room.RoomUpdateRequest;
-import com.project.dto.room.RoomDto;
-import com.project.dto.room.RoomListResponse;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -32,71 +22,48 @@ public class RoomService {
 
     private final RedisRoomRepository redisRoomRepository;
     private final LiveKitService liveKitService;
-    // private final SimpMessageSendingOperations messagingTemplate;
+    private final RoomBroadcastService roomBroadcastService;
+    private final RoomConnectionService roomConnectionService; // 추가
 
     private static final int ROOM_CAPACITY_6 = 6;
     private static final int ROOM_CAPACITY_8 = 8;
 
-    // public void syncPlayerSession(String roomId, String userId, String sessionId)
-    // {
-    // RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
-    // if (player != null) {
-    // player.setSocketSessionId(sessionId);
-    // player.setStatus("ONLINE");
-    // redisRoomRepository.addPlayer(roomId, player);
-    //
-    // // Save Session Mapping for Disconnect Handling
-    // redisRoomRepository.saveSocketSession(sessionId, roomId, userId);
-    //
-    // log.info("Mapped Session ID {} to User {} in Room {}", sessionId, userId,
-    // roomId);
-    //
-    // // Send update to room subscribers
-    // messagingTemplate.convertAndSend("/sub/room/" + roomId,
-    // Map.of("type", "PLAYER_UPDATE", "roomId", roomId, "player", player)
-    // );
-    // } else {
-    // log.warn("Sync Session failed: Player {} not found in Room {}", userId,
-    // roomId);
-    // }
-    // }
+
 
     public RoomListResponse getRoomList(int page, int size) {
-        List<RoomDto> allRooms = getAllRooms();
-        int start = (page - 1) * size;
-        int end = Math.min(start + size, allRooms.size());
-        List<RoomDto> pagedContent = new ArrayList<>();
-        if (start < allRooms.size()) {
-            pagedContent = allRooms.subList(start, end);
-        }
-        return RoomListResponse.builder().content(pagedContent)
-                .totalPage((int) Math.ceil((double) allRooms.size() / size)).totalElements(allRooms.size()).build();
+        return createPagedResponse(getAllRooms(), page, size);
     }
 
-    // public RoomListResponse searchRooms(String keyword, int page, int size) {
-    // List<RoomDto> allRooms = getAllRooms();
-    // List<RoomDto> filtered = allRooms.stream().filter(r ->
-    // r.getTitle().contains(keyword)).collect(Collectors.toList());
-    // int start = (page - 1) * size;
-    // int end = Math.min(start + size, filtered.size());
-    // List<RoomDto> pagedContent = new ArrayList<>();
-    // if (start < filtered.size()) {
-    // pagedContent = filtered.subList(start, end);
-    // }
-    // return RoomListResponse.builder().content(pagedContent).totalPage((int)
-    // Math.ceil((double) filtered.size() /
-    // size)).totalElements(filtered.size()).build();
-    // }
+    public RoomListResponse searchRooms(String keyword, int page, int size) {
+        List<RoomDto> allRooms = getAllRooms();
+        List<RoomDto> filtered = allRooms.stream()
+                .filter(r -> r.getTitle().contains(keyword))
+                .collect(Collectors.toList());
+        return createPagedResponse(filtered, page, size);
+    }
+
+    private RoomListResponse createPagedResponse(List<RoomDto> rooms, int page, int size) {
+        int start = (page - 1) * size;
+        int end = Math.min(start + size, rooms.size());
+        List<RoomDto> pagedContent = new ArrayList<>();
+
+        if (start < rooms.size()) {
+            pagedContent = rooms.subList(start, end);
+        }
+
+        return RoomListResponse.builder()
+                .content(pagedContent)
+                .totalPage((int) Math.ceil((double) rooms.size() / size))
+                .totalElements(rooms.size())
+                .build();
+    }
 
     private List<RoomDto> getAllRooms() {
         return redisRoomRepository.getAllRoomIds().stream().map(id -> {
             RoomInfo info = redisRoomRepository.getRoomInfo(id);
-            if (info == null)
-                return null;
+            if (info == null) return null;
             int currUsers = redisRoomRepository.getAllPlayers(id).size();
-            return RoomDto.builder().roomId(id).title(info.getTitle())
-                    .isPrivate(info.getPassword() != null && !info.getPassword().isEmpty()).currUsers(currUsers)
-                    .maxUsers(info.getMaxUsers()).status(info.getStatus()).build();
+            return RoomDto.builder().roomId(id).title(info.getTitle()).isPrivate(info.getPassword() != null && !info.getPassword().isEmpty()).currUsers(currUsers).maxUsers(info.getMaxUsers()).status(info.getStatus() != null ? info.getStatus().name() : null).build();
         }).filter(Objects::nonNull).collect(Collectors.toList());
     }
 
@@ -112,67 +79,67 @@ public class RoomService {
             throw new IllegalArgumentException("방 제목이 이미 존재합니다.");
         }
         String roomId = UUID.randomUUID().toString();
-        RoomInfo roomInfo = RoomInfo.builder().hostId(user.getLoginId()).title(request.getTitle())
-                .password(Boolean.TRUE.equals(request.getIsPrivate()) ? request.getPin() : null)
-                .maxUsers(request.getMaxUsers()).status(RoomStatus.WAITING.name()).phase("DAY").currentTurn(1).build();
+        RoomInfo roomInfo = RoomInfo.builder().hostId(user.getLoginId()).title(request.getTitle()).password(Boolean.TRUE.equals(request.getIsPrivate()) ? request.getPin() : null).maxUsers(request.getMaxUsers()).status(RoomStatus.WAITING).phase(RoomPhases.DAY).currentTurn(1).build();
         redisRoomRepository.saveRoomInfo(roomId, roomInfo);
         redisRoomRepository.addTitle(request.getTitle());
+
+        // [추가] 방 생성자를 즉시 플레이어로 등록
+        // createRoom과 joinRoom 사이의 공백 기간 동안 방이 비어있는 상태 방지
+        RoomPlayer hostPlayer = RoomPlayer.builder()
+                .userId(user.getLoginId())
+                .nickname(user.getNickname())
+                .profileImg(String.valueOf(user.getProfileImgId()))
+                .role("NONE")
+                .isAlive(true)
+                .status("ONLINE")
+                .socketSessionId(null)
+                .build();
+        redisRoomRepository.addPlayer(roomId, hostPlayer);
+
         return RoomCreateResponse.builder().roomId(roomId).title(request.getTitle()).build();
     }
 
     public RoomCreateResponse updateRoom(RoomUpdateRequest request, User user) {
-        String roomId = null;
-        RoomInfo targetRoom = null;
-        for (String id : redisRoomRepository.getAllRoomIds()) {
-            RoomInfo info = redisRoomRepository.getRoomInfo(id);
-            if (info != null && info.getHostId().equals(user.getLoginId())) {
-                roomId = id;
-                targetRoom = info;
-                break;
-            }
-        }
-        if (targetRoom == null)
-            throw new IllegalArgumentException("해당 방 정보가 redis에 존재하지 않습니다.");
-        if (request.getTitle() != null && !request.getTitle().equals(targetRoom.getTitle())) {
-            if (redisRoomRepository.isTitleExists(request.getTitle()))
-                throw new IllegalArgumentException("방 제목이 이미 존재합니다.");
-            redisRoomRepository.removeTitle(targetRoom.getTitle());
-            targetRoom.setTitle(request.getTitle());
-            redisRoomRepository.addTitle(request.getTitle());
-        }
-        if (request.getMaxUsers() > 0) {
-            if (request.getMaxUsers() != ROOM_CAPACITY_6 && request.getMaxUsers() != ROOM_CAPACITY_8) {
-                throw new IllegalArgumentException(
-                        "방 인원은 " + ROOM_CAPACITY_6 + "명 또는 " + ROOM_CAPACITY_8 + "명만 가능합니다.");
-            }
-            targetRoom.setMaxUsers(request.getMaxUsers());
-        }
-        if (request.getIsPrivate() != null) {
-            if (request.getIsPrivate())
-                targetRoom.setPassword(request.getPin());
-            else
-                targetRoom.setPassword(null);
-        }
-        redisRoomRepository.saveRoomInfo(roomId, targetRoom);
-        return RoomCreateResponse.builder().roomId(roomId).title(targetRoom.getTitle()).build();
+         String roomId = null;
+         RoomInfo targetRoom = null;
+         for (String id : redisRoomRepository.getAllRoomIds()) {
+             RoomInfo info = redisRoomRepository.getRoomInfo(id);
+             if (info != null && info.getHostId().equals(user.getLoginId())) {
+                 roomId = id; targetRoom = info; break;
+             }
+         }
+         if (targetRoom == null) throw new IllegalArgumentException("해당 방 정보가 redis에 존재하지 않습니다.");
+         if (request.getTitle() != null && !request.getTitle().equals(targetRoom.getTitle())) {
+             if (redisRoomRepository.isTitleExists(request.getTitle())) throw new IllegalArgumentException("방 제목이 이미 존재합니다.");
+             redisRoomRepository.removeTitle(targetRoom.getTitle());
+             targetRoom.setTitle(request.getTitle());
+             redisRoomRepository.addTitle(request.getTitle());
+         }
+         if (request.getMaxUsers() > 0) {
+             if (request.getMaxUsers() != ROOM_CAPACITY_6 && request.getMaxUsers() != ROOM_CAPACITY_8) {
+                 throw new IllegalArgumentException("방 인원은 " + ROOM_CAPACITY_6 + "명 또는 " + ROOM_CAPACITY_8 + "명만 가능합니다.");
+             }
+             targetRoom.setMaxUsers(request.getMaxUsers());
+         }
+         if (request.getIsPrivate() != null) {
+             if (request.getIsPrivate()) targetRoom.setPassword(request.getPin());
+             else targetRoom.setPassword(null);
+         }
+         redisRoomRepository.saveRoomInfo(roomId, targetRoom);
+         return RoomCreateResponse.builder().roomId(roomId).title(targetRoom.getTitle()).build();
     }
 
     public RoomCheckJoinResponse checkJoin(String roomId) {
         RoomInfo info = redisRoomRepository.getRoomInfo(roomId);
-        if (info == null)
-            return RoomCheckJoinResponse.builder().canJoin(false).build();
+        if (info == null) return RoomCheckJoinResponse.builder().canJoin(false).build();
         int curr = redisRoomRepository.getAllPlayers(roomId).size(); // Note: getAllPlayers is correct
-        return RoomCheckJoinResponse.builder()
-                .canJoin(curr < info.getMaxUsers() && RoomStatus.WAITING.name().equals(info.getStatus())).build();
+        return RoomCheckJoinResponse.builder().canJoin(curr < info.getMaxUsers() && RoomStatus.WAITING.equals(info.getStatus())).build();
     }
 
     public RoomDetailResponse getRoomInfo(String roomId) {
         RoomInfo info = redisRoomRepository.getRoomInfo(roomId);
-        if (info == null)
-            throw new IllegalArgumentException("해당 방 정보가 redis에 존재하지 않습니다.");
-        return RoomDetailResponse.builder().title(info.getTitle()).maxUsers(info.getMaxUsers())
-                .isPrivate(info.getPassword() != null && !info.getPassword().isEmpty())
-                .pin(info.getPassword() == null ? "" : info.getPassword()).build();
+        if (info == null) throw new IllegalArgumentException("해당 방 정보가 redis에 존재하지 않습니다.");
+        return RoomDetailResponse.builder().title(info.getTitle()).maxUsers(info.getMaxUsers()).isPrivate(info.getPassword() != null && !info.getPassword().isEmpty()).pin(info.getPassword() == null ? "" : info.getPassword()).build();
     }
 
     public RoomJoinResponse joinRoom(String roomId, RoomJoinRequest request, User user) {
@@ -181,7 +148,7 @@ public class RoomService {
         RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
 
         if (roomInfo == null) {
-            return RoomJoinResponse.builder().message("해당 방은 존재하지 않습니다.").build();
+             return RoomJoinResponse.builder().message("해당 방은 존재하지 않습니다.").build();
         }
 
         if (roomInfo.getPassword() != null && !roomInfo.getPassword().isEmpty()) {
@@ -212,8 +179,8 @@ public class RoomService {
 
         // 정원 초과 시 상태 변경 (WAITING -> FULL)
         int updatedCount = redisRoomRepository.getAllPlayers(roomId).size();
-        if (RoomStatus.WAITING.name().equals(roomInfo.getStatus()) && updatedCount >= roomInfo.getMaxUsers()) {
-            roomInfo.setStatus(RoomStatus.FULL.name());
+        if (RoomStatus.WAITING.equals(roomInfo.getStatus()) && updatedCount >= roomInfo.getMaxUsers()) {
+            roomInfo.setStatus(RoomStatus.FULL);
             redisRoomRepository.saveRoomInfo(roomId, roomInfo);
         }
 
@@ -230,8 +197,12 @@ public class RoomService {
 
     public void leaveRoom(String roomId, String userId) {
         RoomInfo info = redisRoomRepository.getRoomInfo(roomId);
-        if (info == null)
-            return;
+        if (info == null) return;
+        
+        // 소켓 세션 정보도 함께 정리 (RoomConnectionService 사용 예시)
+        // roomConnectionService.disconnectFromRoom(roomId, userId, null); 
+        // -> 현재 disconnectFromRoom은 비즈니스 로직이 없으므로 직접 호출하지 않아도 무방하나, 
+        //    추후 세션 정리 로직이 필요하면 여기서 호출.
 
         redisRoomRepository.removePlayer(roomId, userId);
 
@@ -248,69 +219,39 @@ public class RoomService {
             }
 
             // FULL 상태였다면 다시 WAITING으로 변경
-            if (RoomStatus.FULL.name().equals(info.getStatus())) {
-                info.setStatus(RoomStatus.WAITING.name());
+            if (RoomStatus.FULL.equals(info.getStatus())) {
+                info.setStatus(RoomStatus.WAITING);
             }
             // 변경된 정보 저장
             redisRoomRepository.saveRoomInfo(roomId, info);
         }
         // 방 유저에게 알리기
-        // try {
-        // messagingTemplate.convertAndSend("/sub/room/" + roomId,
-        // Map.of("type", "PLAYER_LEFT", "roomId", roomId, "userId", userId)
-        // );
-        // } catch (Exception e) {
-        // log.error("Failed to broadcast leave message", e);
-        // }
+        roomBroadcastService.notifyUserLeft(roomId, userId);
     }
 
-    // public void cleanUpDisconnectedSession(String sessionId) {
-    // SocketSessionInfo sessionInfo =
-    // redisRoomRepository.getSocketSession(sessionId);
-    // if (sessionInfo != null) {
-    // String roomId = sessionInfo.getRoomId();
-    // String userId = sessionInfo.getUserId();
-    //
-    // RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
-    //
-    // // 방 정보가 존재할 때만 로직 수행
-    // if (roomInfo != null) {
-    // // 1. 대기 상태(WAITING or FULL) -> 즉시 퇴장 및 방장 위임/방 삭제 처리
-    // if (RoomStatus.WAITING.name().equals(roomInfo.getStatus()) ||
-    // RoomStatus.FULL.name().equals(roomInfo.getStatus())) {
-    // log.info("User {} disconnected from LOBBY (WAITING/FULL) room {}. Removing
-    // user.", userId, roomId);
-    // leaveRoom(roomId, userId);
-    // }
-    // // 2. 게임 중(INGAME) -> 플레이어 삭제하지 않고 OFFLINE 상태로 변경 (재접속/AI 대타 등 고려)
-    // else {
-    // log.info("User {} disconnected from INGAME room {}. Marking OFFLINE only.",
-    // userId, roomId);
-    // handleInGameDisconnect(roomId, userId);
-    // }
-    // } else {
-    // log.warn("Room {} info not found for disconnected user {}", roomId, userId);
-    // }
-    //
-    // // 3. 소켓 세션 매핑은 무조건 삭제 (해당 연결은 종료됨)
-    // redisRoomRepository.deleteSocketSession(sessionId);
-    // } else {
-    // log.warn("Disconnected Session ID {} had no mapped User/Room info in Redis.",
-    // sessionId);
-    // }
-    // }
+    public void syncPlayerSession(String roomId, String userId, String sessionId) {
+        RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
+        if (player != null) {
+            player.setSocketSessionId(sessionId);
+            player.setStatus("ONLINE");
+            redisRoomRepository.addPlayer(roomId, player);
+            redisRoomRepository.saveSocketSession(sessionId, roomId, userId);
+            log.info("Synced player session - roomId: {}, userId: {}, sessionId: {}", roomId, userId, sessionId);
+        } else {
+            log.warn("Cannot sync session: Player not found in room. roomId: {}, userId: {}", roomId, userId);
+        }
+    }
 
-    // private void handleInGameDisconnect(String roomId, String userId) {
-    // RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
-    // if (player != null) {
-    // player.setStatus("OFFLINE");
-    // player.setSocketSessionId(null);
-    // redisRoomRepository.addPlayer(roomId, player);
-    //
-    // // 다른 플레이어들에게 연결 끊김 알림 (UI 표시용)
-    // messagingTemplate.convertAndSend("/sub/room/" + roomId,
-    // Map.of("type", "PLAYER_OFFLINE", "roomId", roomId, "userId", userId)
-    // );
-    // }
-    // }
+    public void cleanUpDisconnectedSession(String sessionId) {
+        SocketSessionInfo sessionInfo = redisRoomRepository.getSocketSession(sessionId);
+        if (sessionInfo != null) {
+            String roomId = sessionInfo.getRoomId();
+            String userId = sessionInfo.getUserId();
+
+            log.info("Auto-leaving room due to disconnect - userId: {}, roomId: {}", userId, roomId);
+
+            leaveRoom(roomId, userId);
+            redisRoomRepository.deleteSocketSession(sessionId);
+        }
+    }
 }

@@ -1,9 +1,10 @@
 package com.project.config;
 
-import com.project.common.auth.JwtUtil;
+import com.project.common.auth.CustomUserDetails;
+import com.project.common.auth.JwtProvider;
 import com.project.common.auth.StompPrincipal;
 import com.project.repository.RedisAuthRepository;
-import io.jsonwebtoken.Claims;
+import com.project.service.CustomUserDetailsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.Message;
@@ -22,14 +23,10 @@ import org.springframework.stereotype.Component;
  *
  * 플로우:
  * 1. Authorization 헤더에서 JWT 토큰 추출
- * 2. 토큰 유효성 검증 (JwtUtil.validateToken)
- * 3. 토큰에서 userId 추출
- * 4. StompPrincipal에 userId 저장
+ * 2. 토큰 유효성 검증 (JwtProvider.validateToken)
+ * 3. 토큰에서 userId(PK) 추출 -> DB에서 사용자 조회 -> loginId 획득
+ * 4. StompPrincipal에 loginId 저장 (RoomService와 통일)
  * 5. 이후 @MessageMapping에서 accessor.getUser().getName()으로 접근 가능
- *
- * 현재 상황:
- * - Mock 토큰으로 테스트 가능
- * - 로그인 팀이 JwtProvider 완료 후 실제 JWT로 전환
  */
 @Component
 @RequiredArgsConstructor
@@ -37,9 +34,8 @@ import org.springframework.stereotype.Component;
 public class StompChannelInterceptor implements ChannelInterceptor {
 
     private final RedisAuthRepository redisAuthRepository;
-
-    // 로그인 팀이 JwtProvider 완료 후 주입 (현재는 선택사항)
-    private final JwtUtil jwtUtil;
+    private final JwtProvider jwtProvider;
+    private final CustomUserDetailsService userDetailsService;
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -65,37 +61,25 @@ public class StompChannelInterceptor implements ChannelInterceptor {
 
                 String token = authHeader.substring(7);
 
-                // ========== 현재: Mock 토큰으로 테스트 ==========
-                // mock-token-1, mock-token-2, ... mock-token-8 지원
-                if (token.startsWith("mock-token-")) {
-                    String userIdStr = token.replace("mock-token-", "");
-                    accessor.setUser(new StompPrincipal(userIdStr));
-                    // 세션 속성에도 저장 (MESSAGE 프레임에서 사용)
-                    accessor.getSessionAttributes().put("userId", userIdStr);
-                    log.info("✅ Mock 토큰으로 연결 - userId: {}, sessionId: {}", userIdStr, accessor.getSessionId());
-                    return message;
+                // 블랙리스트 확인
+                if (redisAuthRepository.isBlacklisted(token)) {
+                    log.warn("❌ 로그아웃된 토큰");
+                    throw new IllegalArgumentException("로그아웃된 토큰입니다.");
                 }
 
-                // ========== 추후: 실제 JWT 검증 ==========
-                try {
-                    // 블랙리스트 확인
-                    if (redisAuthRepository.isBlacklisted(token)) {
-                        log.warn("❌ 로그아웃된 토큰");
-                        throw new IllegalArgumentException("로그아웃된 토큰입니다.");
-                    }
+                // JWT 검증
+                if (jwtProvider.validateToken(token)) {
+                    Long userIdPk = jwtProvider.getUserId(token);
+                    
+                    // DB에서 사용자 정보 조회하여 loginId 획득 (RoomService와 식별자 통일)
+                    CustomUserDetails userDetails = (CustomUserDetails) userDetailsService.loadUserById(userIdPk);
+                    // RoomService와 RoomConnectionService는 loginId를 식별자로 사용함.
+                    String loginId = userDetails.getUser().getLoginId();
 
-                    // JWT 검증 (JwtUtil 사용)
-                    Claims claims = jwtUtil.validateToken(token);
-                    String userId = claims.getSubject();
-
-                    accessor.setUser(new StompPrincipal(userId));
+                    accessor.setUser(new StompPrincipal(loginId));
                     // 세션 속성에도 저장 (MESSAGE 프레임에서 사용)
-                    accessor.getSessionAttributes().put("userId", userId);
-                    log.info("✅ JWT 토큰 검증 성공 - userId: {}, sessionId: {}", userId, accessor.getSessionId());
-
-                } catch (IllegalArgumentException e) {
-                    log.warn("❌ JWT 검증 실패: {}", e.getMessage());
-                    throw e;
+                    accessor.getSessionAttributes().put("userId", loginId);
+                    log.info("✅ JWT 토큰 검증 성공 - loginId: {}, sessionId: {}", loginId, accessor.getSessionId());
                 }
 
             } catch (Exception e) {
