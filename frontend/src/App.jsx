@@ -26,26 +26,30 @@ function App() {
         onClose={() => setIsModalOpen(false)}
       /> */}
 
-      {/* <CreateRoomModal
+      <CreateRoomModal
       isOpen={isModalOpen}
       onClose={() => setIsModalOpen(false)}
-      /> */}
+      />
 
       {/* <RuleModal
       isOpen={isModalOpen}
       onClose={()=> setIsModalOpen(false)}
       />  */}
 
+      {/* <JoinRoomModal
+      isOpen={isModalOpen}
+      onClose={setIsModalOpen}
+      /> */}
 
       {/* <SelectProfileModal
       isOpen={isModalOpen}
       onClose={setIsModalOpen}
       /> */}
 
-      <DeviceSettingModal
+      {/* <DeviceSettingModal
       isOpen={isModalOpen}
       onClose={setIsModalOpen}
-      />
+      /> */}
         
       
     </div>

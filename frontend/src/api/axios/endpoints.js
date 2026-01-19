@@ -1,4 +1,6 @@
 // API 엔드포인트 상수 작성
+// src/api/axios/endpoint.js
+// API 엔드포인트 상수 작성
 export const ENDPOINTS = {
     USER: {
         DUPLICATE: {
@@ -18,7 +20,7 @@ export const ENDPOINTS = {
         },
         AUTH: {
             LOGIN: '/users/login',
-            SOCIAL_LOGINL: '/users/oauth/google',
+            SOCIAL_LOGIN: '/users/oauth/google',
             LOGOUT: '/users/logout',
         }, 
     },
