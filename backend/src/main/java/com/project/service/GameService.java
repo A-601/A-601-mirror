@@ -1,7 +1,7 @@
 package com.project.service;
 
-import com.project.dto.GameRuleResponse;
-import com.project.dto.GameStorageResponse;
+import com.project.dto.game.GameRuleResponse;
+import com.project.dto.game.GameStorageResponse;
 import org.springframework.stereotype.Service;
 
 import java.util.Arrays;

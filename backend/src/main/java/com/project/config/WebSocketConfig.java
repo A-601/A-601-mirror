@@ -25,8 +25,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        registry.enableSimpleBroker("/sub"); // 구독 경로
-        registry.setApplicationDestinationPrefixes("/pub"); // 발행 경로
+        // Frontend는 /topic/* 으로 구독하고 /app/* 으로 발행하므로 브로커 프리픽스 정합성을 맞춘다
+        registry.enableSimpleBroker("/topic", "/queue");
+        registry.setApplicationDestinationPrefixes("/app");
+        registry.setUserDestinationPrefix("/user");
     }
 
     @Override

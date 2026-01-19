@@ -3,7 +3,6 @@ import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import {
   LiveKitRoom,
   VideoConference,
-  useChat,
 } from '@livekit/components-react';
 import '@livekit/components-styles';
 import api from '../lib/api';
@@ -19,6 +18,67 @@ export default function GameRoom() {
   const [token, setToken] = useState('');
   const [liveKitUrl, setLiveKitUrl] = useState('');
   const [error, setError] = useState(null);
+  const [stompClient, setStompClient] = useState(null);
+  const [gamePhase, setGamePhase] = useState(null);
+  const [currentTurn, setCurrentTurn] = useState(null);
+  const [currentUsers, setCurrentUsers] = useState(null);
+  const [timerEnd, setTimerEnd] = useState(null);
+  const [isRoomOwner, setIsRoomOwner] = useState(false);
+  const [gameStatus, setGameStatus] = useState('WAITING');
+  const [logs, setLogs] = useState([]);
+
+  const addLog = (msg) => setLogs((prev) => [...prev, msg]);
+
+  // 방 토픽 구독 함수
+  const subscribeToRoomTopics = (client, roomId) => {
+    // 사용자 입장
+    client.subscribe(`/topic/room/${roomId}/user-joined`, (message) => {
+      const event = JSON.parse(message.body);
+      addLog(`👥 ${event.userId} 입장`);
+    });
+
+    // 사용자 퇴장
+    client.subscribe(`/topic/room/${roomId}/user-left`, (message) => {
+      const event = JSON.parse(message.body);
+      addLog(`👤 ${event.userId} 퇴장`);
+    });
+
+    // 채팅 메시지
+    client.subscribe(`/topic/room/${roomId}/chat`, (message) => {
+      const msg = JSON.parse(message.body);
+      addLog(`💬 [${msg.userId}]: ${msg.content}`);
+    });
+
+    // 게임 페이즈 변경
+    client.subscribe(`/topic/room/${roomId}/game-phase`, (message) => {
+      const payload = JSON.parse(message.body);
+      const data = payload.data || {};
+      setGamePhase(data.phase);
+      setCurrentTurn(data.currentTurn);
+      setCurrentUsers(data.currentUsers);
+      if (data.timerEnd) {
+        setTimerEnd(new Date(Number(data.timerEnd)));
+      }
+      const phaseText = data.phase === 'DAY' ? '☀️ 낮' : '🌙 밤';
+      addLog(`🔄 ${phaseText} (턴: ${data.currentTurn})`);
+    });
+
+    // 게임 시작
+    client.subscribe(`/topic/room/${roomId}/game-start`, (message) => {
+      const event = JSON.parse(message.body);
+      setGameStatus('PLAYING');
+      addLog(`🎮 게임 시작: ${event.message}`);
+    });
+
+    // 게임 종료
+    client.subscribe(`/topic/room/${roomId}/game-end`, (message) => {
+      const event = JSON.parse(message.body);
+      setGameStatus('WAITING');
+      addLog(`🏁 게임 종료: ${event.message}`);
+    });
+
+    addLog('✅ 모든 방 토픽 구독 완료');
+  };
 
   useEffect(() => {
     const initRoom = async () => {
@@ -41,9 +101,11 @@ export default function GameRoom() {
              throw new Error(res.data.message || "입장 실패");
         }
         
-        const { token, liveKitUrl } = res.data;
+        const { token, liveKitUrl, isHost } = res.data;
         setToken(token);
         setLiveKitUrl(liveKitUrl);
+        setIsRoomOwner(isHost || false);  // 방장 여부 설정
+        addLog(isHost ? '👑 당신은 방장입니다' : '📝 참가자로 입장했습니다');
 
       } catch (err) {
         console.error(err);
@@ -63,9 +125,6 @@ export default function GameRoom() {
   useEffect(() => {
     if (!token || !roomId) return;
 
-    // VITE_API_URL이 정의되어 있으면 사용, 없으면 빈 문자열(상대 경로) 사용
-    // Proxy가 설정되어 있다면 '/ws-stomp'로 충분함
-    // 만약 절대 경로가 필요하다면 'http://localhost:8080/ws-stomp'가 되어야 함 ('/api' 아님)
     const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080';
     const socketUrl = `${baseUrl.replace('/api', '')}/ws-stomp`;
     
@@ -75,7 +134,7 @@ export default function GameRoom() {
     let connectionTimeout;
 
     const handleConnectionFailure = async () => {
-        alert("게임 서버 연결에 실패했습니다. (시간 초과 또는 토큰 만료)");
+        addLog('❌ 게임 서버 연결 실패');
         try {
             await api.post(`/room/leave/${roomId}`);
         } catch (error) {
@@ -84,49 +143,70 @@ export default function GameRoom() {
         navigate('/rooms');
     };
 
-    const stompClient = new Client({
+    const client = new Client({
       webSocketFactory: () => socket,
       connectHeaders: {
         Authorization: `Bearer ${sessionStorage.getItem('accessToken')}`
       },
       onConnect: () => {
-        clearTimeout(connectionTimeout); // 연결 성공 시 타임아웃 해제
-        console.log('Connected to WS for room tracking');
-        // Subscribe to room updates (updates mapping in backend session)
-        stompClient.subscribe(`/sub/room/${roomId}`, (message) => {
-            // Optional: Handle room updates like user count change
+        clearTimeout(connectionTimeout);
+        addLog('✅ 게임 서버 연결 성공');
+        console.log('Connected to WS');
+
+        // 개인 응답 토픽 구독 먼저
+        const userId = sessionStorage.getItem('userId') || 'unknown';
+        client.subscribe(`/topic/connect-response/${userId}`, (message) => {
+          try {
+            const response = JSON.parse(message.body);
+            console.log('방 연결 응답:', response);
+            
+            if (response.success) {
+              addLog('✅ 방 WebSocket 연결 완료');
+              // 방 토픽 구독
+              subscribeToRoomTopics(client, roomId);
+            } else {
+              addLog('❌ 방 연결 실패: ' + response.message);
+            }
+          } catch (e) {
+            console.error('응답 파싱 오류:', e);
+          }
         });
+
+        // 방 연결 요청 전송
+        client.send('/app/room/connect', {}, JSON.stringify({
+          roomId: roomId,
+          password: roomPassword || null
+        }));
+
+        setStompClient(client);
       },
       onStompError: (frame) => {
         console.error('Broker reported error: ' + frame.headers['message']);
-        console.error('Additional details: ' + frame.body);
+        addLog('❌ WebSocket 오류: ' + frame.headers['message']);
         handleConnectionFailure();
       },
     });
 
-    // 재연결 시마다 토큰을 갱신해서 가져오도록 설정
-    stompClient.beforeConnect = () => {
-        const token = sessionStorage.getItem('accessToken');
-        stompClient.connectHeaders = {
-            Authorization: `Bearer ${token}`
+    client.beforeConnect = () => {
+        const accessToken = sessionStorage.getItem('accessToken');
+        client.connectHeaders = {
+            Authorization: `Bearer ${accessToken}`
         };
     };
 
-    stompClient.activate();
+    client.activate();
 
-    // 10초 내에 연결 안 되면 에러 처리 및 퇴장
     connectionTimeout = setTimeout(() => {
-        if (!stompClient.connected) {
+        if (!client.connected) {
             console.error("WebSocket Connection Timeout");
             handleConnectionFailure();
         }
     }, 10000);
 
-    // Browser Close Detection: Explicitly Deactivate WS
     const handleBeforeUnload = () => {
-        if (stompClient && stompClient.connected) {
+        if (client && client.connected) {
              console.log("Browser closing -> Disconnecting WS");
-             stompClient.deactivate();
+             client.deactivate();
         }
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
@@ -134,19 +214,42 @@ export default function GameRoom() {
     return () => {
       clearTimeout(connectionTimeout);
       window.removeEventListener('beforeunload', handleBeforeUnload);
-      stompClient.deactivate();
+      if (client && client.connected) {
+        client.deactivate();
+      }
     };
-  }, [token, roomId]); // Only run when token (joined successfully) and roomId are available
+  }, [token, roomId]);
 
   const onLeave = async () => {
     try {
       if (token) {
          await api.post(`/room/leave/${roomId}`);
       }
+      if (stompClient && stompClient.connected) {
+        stompClient.deactivate();
+      }
     } catch (err) {
       console.error("Error leaving room:", err);
     }
     navigate('/rooms');
+  };
+
+  const startGame = () => {
+    if (stompClient && stompClient.connected) {
+      addLog('🎮 게임 시작 요청 중...');
+      stompClient.send(`/app/room/${roomId}/start`, {}, null);
+    } else {
+      alert('게임 서버에 연결되지 않았습니다');
+    }
+  };
+
+  const stopGame = () => {
+    if (stompClient && stompClient.connected) {
+      addLog('🛑 게임 종료 요청 중...');
+      stompClient.send(`/app/room/${roomId}/stop`, {}, null);
+    } else {
+      alert('게임 서버에 연결되지 않았습니다');
+    }
   };
 
   if (error) {
@@ -167,27 +270,168 @@ export default function GameRoom() {
       onDisconnected={onLeave}
       style={{ height: '100vh', display: 'flex' }}
     >
-      <GameContent roomId={roomId} onLeave={onLeave} />
+      <GameContent 
+        roomId={roomId} 
+        onLeave={onLeave}
+        isRoomOwner={isRoomOwner}
+        gameStatus={gameStatus}
+        gamePhase={gamePhase}
+        currentTurn={currentTurn}
+        currentUsers={currentUsers}
+        timerEnd={timerEnd}
+        logs={logs}
+        stompClient={stompClient}
+        onStartGame={startGame}
+        onStopGame={stopGame}
+      />
     </LiveKitRoom>
   );
 }
 
-function GameContent({ roomId, onLeave }) {
-  const { send, chatMessages, isSending } = useChat();
+function GameContent({ 
+  roomId, 
+  onLeave,
+  isRoomOwner,
+  gameStatus,
+  gamePhase,
+  currentTurn,
+  currentUsers,
+  timerEnd,
+  logs,
+  stompClient,
+  onStartGame,
+  onStopGame
+}) {
   const [msg, setMsg] = useState('');
 
-  const handleSend = async () => {
-    if (msg.trim()) {
-      await send(msg);
+  const sendChat = () => {
+    if (msg.trim() && stompClient && stompClient.connected) {
+      stompClient.send(`/app/room/${roomId}/chat`, {}, JSON.stringify(msg));
       setMsg('');
     }
   };
 
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendChat();
+    }
+  };
+
+  const formatTime = (timestamp) => {
+    if (!timestamp) return '';
+    return new Date(timestamp).toLocaleTimeString();
+  };
+
   return (
-    <>
-      <div className="flex-1 relative">
+    <div className="flex w-full h-full bg-gray-900">
+      {/* 왼쪽: LiveKit 영상 */}
+      <div className="flex-1 relative bg-black">
         <VideoConference />
       </div>
-    </>
+
+      {/* 오른쪽: 게임 정보 + 채팅 + 로그 */}
+      <div className="w-80 bg-gray-800 border-l border-gray-700 flex flex-col text-white">
+        {/* 게임 상태 표시 */}
+        <div className="p-4 border-b border-gray-700">
+          <div className="mb-3">
+            <div className="text-sm text-gray-400">방 ID: {roomId}</div>
+            <div className="text-lg font-bold mt-2">
+              {gamePhase === 'DAY' ? '☀️ 낮' : gamePhase === 'NIGHT' ? '🌙 밤' : '대기 중'}
+            </div>
+          </div>
+          
+          {gameStatus === 'PLAYING' && (
+            <div className="bg-gray-700 p-2 rounded text-sm">
+              <div>턴: {currentTurn}</div>
+              <div>인원: {currentUsers}</div>
+              {timerEnd && (
+                <div>타이머 종료: {formatTime(timerEnd)}</div>
+              )}
+            </div>
+          )}
+
+          {/* 방장 버튼 */}
+          {isRoomOwner && (
+            <div className="mt-3 flex gap-2">
+              <button
+                onClick={onStartGame}
+                disabled={gameStatus === 'PLAYING'}
+                className={`flex-1 py-2 rounded font-bold text-sm ${
+                  gameStatus === 'PLAYING'
+                    ? 'bg-gray-600 cursor-not-allowed'
+                    : 'bg-green-600 hover:bg-green-700'
+                }`}
+              >
+                🎮 시작
+              </button>
+              <button
+                onClick={onStopGame}
+                disabled={gameStatus !== 'PLAYING'}
+                className={`flex-1 py-2 rounded font-bold text-sm ${
+                  gameStatus !== 'PLAYING'
+                    ? 'bg-gray-600 cursor-not-allowed'
+                    : 'bg-red-600 hover:bg-red-700'
+                }`}
+              >
+                🛑 종료
+              </button>
+            </div>
+          )}
+
+          {/* 나가기 버튼 */}
+          <button
+            onClick={onLeave}
+            className="w-full mt-3 py-2 bg-gray-600 hover:bg-gray-700 rounded font-bold text-sm"
+          >
+            나가기
+          </button>
+        </div>
+
+        {/* 채팅 */}
+        <div className="flex-1 flex flex-col border-b border-gray-700">
+          <div className="px-4 py-2 font-bold text-sm border-b border-gray-700">
+            💬 채팅
+          </div>
+          <div className="flex-1 overflow-y-auto p-3 space-y-2">
+            {logs.filter(log => log.startsWith('💬')).map((log, i) => (
+              <div key={i} className="text-sm bg-gray-700 p-2 rounded">
+                {log.replace('💬 ', '')}
+              </div>
+            ))}
+          </div>
+          <div className="p-3 border-t border-gray-700 space-y-2">
+            <input
+              type="text"
+              placeholder="메시지 입력..."
+              value={msg}
+              onChange={(e) => setMsg(e.target.value)}
+              onKeyDown={handleKeyDown}
+              className="w-full p-2 rounded bg-gray-700 border border-gray-600 text-sm focus:outline-none"
+            />
+            <button
+              onClick={sendChat}
+              className="w-full py-2 bg-blue-600 hover:bg-blue-700 rounded font-bold text-sm"
+            >
+              전송
+            </button>
+          </div>
+        </div>
+
+        {/* 로그 */}
+        <div className="h-48 flex flex-col border-t border-gray-700">
+          <div className="px-4 py-2 font-bold text-sm border-b border-gray-700">
+            📜 로그
+          </div>
+          <div className="flex-1 overflow-y-auto p-3 space-y-1">
+            {logs.map((log, i) => (
+              <div key={i} className="text-xs text-gray-300 font-mono">
+                {log}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

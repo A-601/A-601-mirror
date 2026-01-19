@@ -64,9 +64,9 @@ public class StompHandler implements ChannelInterceptor {
         
         // 1-2. 구독(SUBSCRIBE) 시 Room ID 세션 저장 + Redis 상태 업데이트
         else if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
-            String destination = accessor.getDestination(); // e.g. /sub/room/{roomId}
-            if (destination != null && destination.startsWith("/sub/room/")) {
-                String roomId = destination.substring("/sub/room/".length());
+            String destination = accessor.getDestination(); // e.g. /topic/room/{roomId}
+            if (destination != null && destination.startsWith("/topic/room/")) {
+                String roomId = destination.substring("/topic/room/".length());
                 String sessionId = accessor.getSessionId();
                 
                 // Principal 또는 SessionAttribute에서 userId 획득
@@ -88,7 +88,8 @@ public class StompHandler implements ChannelInterceptor {
                 if (roomId != null && userId != null) {
                     try {
                         log.info("Processing SUBSCRIBE for User: {}, Room: {}, Session: {}", userId, roomId, sessionId);
-                        roomService.syncPlayerSession(roomId, userId, sessionId);
+                        // roomService.syncPlayerSession(roomId, userId, sessionId);
+                        // TODO: Implement if needed
                     } catch (Exception e) {
                         log.error("Failed to sync player session for user {} in room {}", userId, roomId, e);
                     }
@@ -110,7 +111,8 @@ public class StompHandler implements ChannelInterceptor {
 
         try {
             // Redis에 저장된 세션 정보를 기반으로 퇴장 처리
-            roomService.cleanUpDisconnectedSession(sessionId);
+            // roomService.cleanUpDisconnectedSession(sessionId);
+            // TODO: Implement if needed
         } catch (Exception e) {
             log.error("Error during auto-leave processing", e);
         }

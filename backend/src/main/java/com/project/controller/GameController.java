@@ -1,7 +1,7 @@
 package com.project.controller;
 
-import com.project.dto.GameRuleResponse;
-import com.project.dto.GameStorageResponse;
+import com.project.dto.game.GameRuleResponse;
+import com.project.dto.game.GameStorageResponse;
 import com.project.service.GameService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

@@ -11,10 +11,11 @@ const useAuthStore = create((set) => ({
       const { accessToken, refreshToken, nickname } = response.data;
       
       sessionStorage.setItem('accessToken', accessToken);
+      sessionStorage.setItem('userId', loginId);  // userId 저장
       if (refreshToken) {
         sessionStorage.setItem('refreshToken', refreshToken);
       }
-      const userData = { nickname };
+      const userData = { nickname, loginId };
       sessionStorage.setItem('user', JSON.stringify(userData));
       
       set({ isAuthenticated: true, user: userData });

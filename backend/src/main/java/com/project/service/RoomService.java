@@ -196,11 +196,15 @@ public class RoomService {
         // 5. LiveKit 토큰 발급
         String token = liveKitService.createToken(roomId, user.getLoginId(), null);
 
+        // 6. 방장 여부 확인
+        boolean isHost = roomInfo.getHostId().equals(user.getLoginId());
+
         return RoomJoinResponse.builder()
                 .message("참가 성공")
                 .roomId(roomId)
                 .liveKitUrl(liveKitService.getLiveKitUrl())
                 .token(token)
+                .isHost(isHost)
                 .build();
     }
 

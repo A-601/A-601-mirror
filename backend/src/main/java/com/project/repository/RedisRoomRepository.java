@@ -48,6 +48,11 @@ public class RedisRoomRepository {
         return (RoomInfo) redisTemplate.opsForValue().get(getKeyRoomInfo(roomId));
     }
 
+    public void updateRoomInfo(String roomId, RoomInfo info) {
+        // saveRoomInfo와 동일하지만 명확성을 위해 별도 메서드로 제공
+        saveRoomInfo(roomId, info);
+    }
+
     // --- Room Players (Hash: UserId -> PlayerDTO) ---
     public void addPlayer(String roomId, RoomPlayer player) {
         redisTemplate.opsForHash().put(getKeyRoomPlayers(roomId), player.getUserId(), player);
@@ -152,5 +157,10 @@ public class RedisRoomRepository {
 
     public void deleteSocketSession(String sessionId) {
         redisTemplate.delete("socket:" + sessionId);
+    }
+
+    public void removeSocketSession(String sessionId) {
+        // deleteSocketSession의 별칭
+        deleteSocketSession(sessionId);
     }
 }
