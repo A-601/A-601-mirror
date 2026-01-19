@@ -43,15 +43,47 @@ public class RedisAuthRepository {
     }
 
     // --- Email Verification ---
-    private String getEmailKey(String email) {
-        return "auth:email:" + email;
+    // 1. 인증 코드 발송 (저장) + 쿨타임 설정
+    public void sendVerificationCode(String email, String code, String purpose) {
+        // 인증 코드 저장 (3분)
+        String codeKey = "auth:email:code:" + purpose + ":" + email;
+        redisTemplate.opsForValue().set(codeKey, code, 3, TimeUnit.MINUTES);
+
+        // 쿨타임 설정 (1분) - 이 키가 있으면 발송 불가
+        String cooldownKey = "auth:email:cooldown:" + purpose + ":" + email;
+        redisTemplate.opsForValue().set(cooldownKey, "1", 1, TimeUnit.MINUTES);
     }
 
-    public void saveEmailCode(String email, String code, long durationSeconds) {
-        redisTemplate.opsForValue().set(getEmailKey(email), code, durationSeconds, TimeUnit.SECONDS);
+    // 2. 쿨타임 확인
+    public boolean hasCooldown(String email, String purpose) {
+        String cooldownKey = "auth:email:cooldown:" + purpose + ":" + email;
+        return Boolean.TRUE.equals(redisTemplate.hasKey(cooldownKey));
     }
 
-    public String getEmailCode(String email) {
-        return (String) redisTemplate.opsForValue().get(getEmailKey(email));
+    // 3. 인증 코드 검증
+    public boolean verificationCode(String email, String code, String purpose) {
+        String codeKey = "auth:email:code:" + purpose + ":" + email;
+        String storedCode = (String) redisTemplate.opsForValue().get(codeKey);
+
+        if (storedCode != null && storedCode.equals(code)) {
+            // 인증 성공 시: 코드 삭제 후 '인증됨' 상태 저장 (30분)
+            redisTemplate.delete(codeKey);
+            String verifiedKey = "auth:email:verified:" + purpose + ":" + email;
+            redisTemplate.opsForValue().set(verifiedKey, "true", 30, TimeUnit.MINUTES);
+            return true;
+        }
+        return false;
+    }
+
+    // 4. 인증 여부 확인
+    public boolean isVerified(String email, String purpose) {
+        String verifiedKey = "auth:email:verified:" + purpose + ":" + email;
+        return Boolean.TRUE.equals(redisTemplate.hasKey(verifiedKey));
+    }
+
+    // 5. 인증 상태 삭제 (가입 완료 시)
+    public void deleteVerifiedStatus(String email, String purpose) {
+        String verifiedKey = "auth:email:verified:" + purpose + ":" + email;
+        redisTemplate.delete(verifiedKey);
     }
 }

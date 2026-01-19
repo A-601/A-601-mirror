@@ -16,6 +16,8 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import com.project.domain.redis.SocketSessionInfo;
+
 @Repository
 @RequiredArgsConstructor
 public class RedisRoomRepository {
@@ -35,6 +37,13 @@ public class RedisRoomRepository {
     public void saveRoomInfo(String roomId, RoomInfo info) {
         redisTemplate.opsForValue().set(getKeyRoomInfo(roomId), info);
         redisTemplate.expire(getKeyRoomInfo(roomId), 24, TimeUnit.HOURS);
+        redisTemplate.opsForSet().add(getKeyRoomList(), roomId);
+    }
+
+    public void deleteRoomInfo(String roomId) {
+        redisTemplate.delete(getKeyRoomInfo(roomId));
+        redisTemplate.opsForSet().remove(getKeyRoomList(), roomId);
+        redisTemplate.delete(getKeyRoomLogs(roomId));
     }
 
     public RoomInfo getRoomInfo(String roomId) {
@@ -57,6 +66,24 @@ public class RedisRoomRepository {
                         e -> (String) e.getKey(),
                         e -> (RoomPlayer) e.getValue()
                 ));
+    }
+
+    public java.util.Set<String> getAllRoomIds() {
+        java.util.Set<Object> members = redisTemplate.opsForSet().members(getKeyRoomList());
+        if (members == null) return java.util.Collections.emptySet();
+        return members.stream().map(Object::toString).collect(Collectors.toSet());
+    }
+
+    public boolean isTitleExists(String title) {
+        return Boolean.TRUE.equals(redisTemplate.opsForSet().isMember(getKeyRoomTitles(), title));
+    }
+
+    public void addTitle(String title) {
+        redisTemplate.opsForSet().add(getKeyRoomTitles(), title);
+    }
+
+    public void removeTitle(String title) {
+        redisTemplate.opsForSet().remove(getKeyRoomTitles(), title);
     }
 
     public void removePlayer(String roomId, String userId) {
