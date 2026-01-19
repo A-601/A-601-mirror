@@ -1,6 +1,7 @@
 // src/components/Login/LoginForm.jsx
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useLoginManager } from '../../hooks/user/loginManager'
 
 const UI = {
     title: {
@@ -84,8 +85,8 @@ const UI = {
     const navigate = useNavigate()
     const [username, setUsername] = useState('')
     const [password, setPassword] = useState('')
-    const [loading, setLoading] = useState(false)
-    const [setError] = useState('')
+    const { login, isLoading } = useLoginManager() // ← 추가
+    const [error, setError] = useState('') // ← 수정
 
     const commonBoxStyle = {
         width: `${UI.field.width}px`,
@@ -96,17 +97,17 @@ const UI = {
     const onSubmit = async (e) => {
         e.preventDefault()
         setError('')
-        setLoading(true)
+
         try {
-        await new Promise((r) => setTimeout(r, 600))
-        sessionStorage.setItem('access_token', 'dummy-token')
-        navigate('/home', { replace: true })
-        } catch {
-        setError('아이디 또는 비밀번호가 올바르지 않습니다.')
-        } finally {
-        setLoading(false)
+            await login({
+            loginId: username,
+            password: password,
+            })
+            
+        } catch (err) {
+            setError(err.message || '아이디 또는 비밀번호가 올바르지 않습니다.')
         }
-    }
+        }
 
     const onGoogleLogin = () => {
         console.log('Google login')
@@ -136,12 +137,29 @@ const UI = {
 
         {/* Form */}
         <form onSubmit={onSubmit} className="grid gap-4 justify-items-center">
+            {error && (
+                <div
+                style={{
+                    width: `${UI.field.width}px`,
+                    padding: '12px',
+                    borderRadius: '8px',
+                    backgroundColor: 'rgba(255, 59, 48, 0.1)',
+                    border: '1px solid rgba(255, 59, 48, 0.3)',
+                    color: '#FF3B30',
+                    fontSize: '14px',
+                    textAlign: 'center',
+                }}
+                >
+                {error}
+                </div>
+            )}
             {/* 아이디 입력 */}
             <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder="아이디"
             autoComplete="username"
+            disabled={isLoading}
             className="block outline-none transition focus:ring-2 focus:ring-white/20"
             style={{
                 ...commonBoxStyle,
@@ -163,6 +181,7 @@ const UI = {
             onChange={(e) => setPassword(e.target.value)}
             placeholder="비밀번호"
             autoComplete="current-password"
+            disabled={isLoading}
             className="block outline-none transition focus:ring-2 focus:ring-white/20"
             style={{
                 ...commonBoxStyle,
@@ -180,7 +199,7 @@ const UI = {
             {/* 로그인 버튼 */}
             <button
             type="submit"
-            disabled={!username || !password || loading}
+            disabled={!username || !password || isLoading}
             className={[
                 UI.button.className,
                 'block select-none',
@@ -195,10 +214,10 @@ const UI = {
                 fontFamily: UI.button.font.family,
                 fontWeight: UI.button.font.weight,
                 fontSize: UI.button.font.size,
-                cursor: !username || !password || loading ? 'not-allowed' : 'pointer',
+                cursor: !username || !password || isLoading ? 'not-allowed' : 'pointer',
             }}
             >
-            {loading ? '로그인 중...' : '로그인'}
+            {isLoading ? '로그인 중...' : '로그인'}
             </button>
 
             {/* 로그인 버튼 아래 가로선 */}
@@ -225,6 +244,7 @@ const UI = {
             <button
                 type="button"
                 onClick={onGoogleLogin}
+                disabled={isLoading}
                 className="select-none transition active:scale-[0.99]"
                 style={{
                 width: `${UI.subButtons.width}px`,
@@ -236,7 +256,8 @@ const UI = {
                 fontFamily: UI.subButtons.font.family,
                 fontWeight: UI.subButtons.font.weight,
                 fontSize: UI.subButtons.font.size,
-                cursor: 'pointer',
+                cursor: isLoading ? 'not-allowed' : 'pointer',
+                opacity: isLoading ? 0.6 :1,
                 }}
             >
                 Google
@@ -245,6 +266,7 @@ const UI = {
             <button
                 type="button"
                 onClick={onSignup}
+                disabled={isLoading}
                 className="select-none transition active:scale-[0.99]"
                 style={{
                 width: `${UI.subButtons.width}px`,
@@ -256,7 +278,8 @@ const UI = {
                 fontFamily: UI.subButtons.font.family,
                 fontWeight: UI.subButtons.font.weight,
                 fontSize: UI.subButtons.font.size,
-                cursor: 'pointer',
+                cursor: isLoading ? 'not-allowed' : 'pointer', 
+    opacity:    isLoading ? 0.6 : 1, 
                 }}
             >
                 회원가입
