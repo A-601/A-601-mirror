@@ -1,6 +1,7 @@
 // src/components/Login/FindIdForm.jsx
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { findidManager } from '../../hooks/user/findidManager'
 
 const UI = {
     title: {
@@ -80,7 +81,7 @@ const UI = {
     },
 
     error: {
-        color: '#FFB4B4',
+        color: '#FFFFFF',
         fontSize: '14px',
         marginBottom: 12,
     },
@@ -99,6 +100,11 @@ const UI = {
 
     const [foundId, setFoundId] = useState('')
     const [showResult, setShowResult] = useState(false)
+
+    const isValidEmail = (value) => {
+        const v = (value ?? '').trim()
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+    }
 
     const duoInputStyle = {
         width: `${UI.duo.inputW}px`,
@@ -141,18 +147,19 @@ const UI = {
         setShowResult(false)
         setFoundId('')
 
-        if (!email) {
-        setError('이메일을 입력해주세요.')
-        return
-        }
+        const trimmedEmail = email.trim()
+        if (!trimmedEmail) return setError('이메일을 입력해주세요.')
+        if (!isValidEmail(trimmedEmail)) return setError('이메일 형식이 올바르지 않습니다.')
 
         try {
-        setSendCodeLoading(true)
-        await new Promise((r) => setTimeout(r, 600))
-        } catch {
-        setError('인증 코드를 전송하지 못했습니다.')
+            setSendCodeLoading(true)
+            await findidManager.sendEmailCode(trimmedEmail)
+            setCode('')
+            setError('인증 코드가 전송되었습니다.')
+        } catch (err) {
+            setError(err?.message || '인증 코드를 전송하지 못했습니다.')
         } finally {
-        setSendCodeLoading(false)
+            setSendCodeLoading(false)
         }
     }
 
@@ -161,22 +168,26 @@ const UI = {
         setShowResult(false)
         setFoundId('')
 
-        if (!email) return setError('이메일을 먼저 입력해주세요.')
-        if (!code) return setError('인증 코드를 입력해주세요.')
+        const trimmedEmail = email.trim()
+        const trimmedCode = code.trim()
+
+        if (!trimmedEmail) return setError('이메일을 먼저 입력해주세요.')
+        if (!isValidEmail(trimmedEmail)) return setError('이메일 형식이 올바르지 않습니다.')
+        if (!trimmedCode) return setError('인증 코드를 입력해주세요.')
 
         try {
-        setVerifyLoading(true)
-        await new Promise((r) => setTimeout(r, 600))
+            setVerifyLoading(true)
+            const loginId = await findidManager.findLoginIdByCode({ code: trimmedCode })
 
-        const dummyFoundId = 'SSAFY_USER_1234'
-        setFoundId(dummyFoundId)
-        setShowResult(true)
-        } catch {
-        setError('인증 코드가 올바르지 않습니다.')
-        setShowResult(false)
-        setFoundId('')
+            setFoundId(loginId)
+            setShowResult(true)
+            setError('')
+        } catch(err) {
+            setError(err?.message || '아이디 찾기에 실패했습니다.')
+            setShowResult(false)
+            setFoundId('')
         } finally {
-        setVerifyLoading(false)
+            setVerifyLoading(false)
         }
     }
 
@@ -188,20 +199,6 @@ const UI = {
         >
             {UI.title.text}
         </div>
-
-        {error && (
-            <div
-            style={{
-                width: `${UI.field.width}px`,
-                color: UI.error.color,
-                fontSize: UI.error.fontSize,
-                marginBottom: `${UI.error.marginBottom}px`,
-                fontFamily: 'Poppins, sans-serif',
-            }}
-            >
-            {error}
-            </div>
-        )}
 
         <div className="grid gap-4 justify-items-center">
             {/* 이메일 + 코드 전송 */}
@@ -236,6 +233,20 @@ const UI = {
                 {sendCodeLoading ? '전송 중...' : '코드 전송'}
             </button>
             </div>
+
+            {error && (
+            <div
+            style={{
+                width: `${UI.field.width}px`,
+                color: UI.error.color,
+                fontSize: UI.error.fontSize,
+                marginBottom: `${UI.error.marginBottom}px`,
+                fontFamily: 'Poppins, sans-serif',
+            }}
+            >
+            {error}
+            </div>
+        )}
 
             {/* 코드 + 확인 */}
             <div

@@ -23,6 +23,60 @@ const mapSignupErrorMessage = (status) => {
     }
 
     export const signupManager = {
+        async sendEmailCode(email) {
+            const bodyEmail = normalize(email)
+
+            try {
+            const res = await userService.sendSignupEmailCode(bodyEmail)
+            const ok = res?.status === 200 || res?.status === 201
+            if (!ok) throw new Error('Unexpected status')
+
+            const apiSuccess = Boolean(res?.data?.isSuccess)
+            if (!apiSuccess) throw new Error(res?.data?.message || 'Send code failed')
+
+            return true
+            } catch (err) {
+            const status = err?.response?.status
+            const serverMsg = err?.response?.data?.message
+            const message = serverMsg || mapSignupErrorMessage(status)
+
+            const e = new Error(message)
+            e.status = status
+            e.raw = err
+            throw e
+            }
+        },
+
+        async verifyEmailCode(email, code) {
+            const bodyEmail = normalize(email)
+            const bodyCode = normalize(code)
+
+            try {
+            const res = await userService.verifySignupEmailCode(bodyEmail, bodyCode)
+            const ok = res?.status === 200 || res?.status === 201
+            if (!ok) throw new Error('Unexpected status')
+
+            const apiSuccess = Boolean(res?.data?.isSuccess)
+            if (!apiSuccess) throw new Error(res?.data?.message || 'Verify code failed')
+
+            return true
+            } catch (err) {
+            const status = err?.response?.status
+            const serverMsg = err?.response?.data?.message
+
+            const message =
+                serverMsg ||
+                (status === 400 || status === 401 || status === 409
+                ? '인증코드가 틀립니다.'
+                : mapSignupErrorMessage(status))
+
+            const e = new Error(message)
+            e.status = status
+            e.raw = err
+            throw e
+            }
+        },
+
     async signup(payload) {
         const body = {
         login_id: normalize(payload?.login_id),
