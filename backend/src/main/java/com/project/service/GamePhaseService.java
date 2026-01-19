@@ -1,5 +1,6 @@
 package com.project.service;
 
+import com.project.domain.redis.RoomInfo;
 import com.project.domain.type.RoomPhases;
 import com.project.dto.game.GamePhaseDto;
 import com.project.repository.RedisRoomRepository;
@@ -25,7 +26,7 @@ public class GamePhaseService {
 
     // 게임 페이즈 상태 클래스
     public static class GamePhaseState {
-        public RoomPhases phase;           // DAY or NIGHT
+        public RoomPhases phase;           // DAY, NIGHT, DEFENSE
         public int turn;
         public long phaseStartTime;
         public long phaseDuration;     // 밀리초 단위
@@ -51,9 +52,13 @@ public class GamePhaseService {
      * 게임 시작 시 초기 페이즈 설정
      */
     public void initializeGamePhase(String roomId) {
-        // 개발 확인을 위해 페이즈를 10초 주기로 시작
-        GamePhaseState state = new GamePhaseState(RoomPhases.DAY, 1, 10000);
+        // 5초 주기로 페이즈 변경
+        GamePhaseState state = new GamePhaseState(RoomPhases.DAY, 1, 5000);
         phaseStates.put(roomId, state);
+        
+        // Redis RoomInfo 업데이트
+        updateRoomInfoPhase(roomId, state);
+        
         broadcastPhaseUpdate(roomId, state);
         log.info("Game phase initialized for room {}: {}", roomId, state.phase);
     }
@@ -68,20 +73,41 @@ public class GamePhaseService {
             return;
         }
 
-        // 다음 페이즈로 변경 (단순 DAY <-> NIGHT 전환)
-        RoomPhases nextPhase = RoomPhases.DAY.equals(state.phase) ? RoomPhases.NIGHT : RoomPhases.DAY;
-        
-        if (RoomPhases.DAY.equals(nextPhase)) {
+        // DAY -> NIGHT -> DEFENSE -> DAY (순환)
+        RoomPhases nextPhase;
+        if (RoomPhases.DAY.equals(state.phase)) {
+            nextPhase = RoomPhases.NIGHT;
+        } else if (RoomPhases.NIGHT.equals(state.phase)) {
+            nextPhase = RoomPhases.DEFENSE;
+        } else {
+            nextPhase = RoomPhases.DAY;
             state.turn++;  // DAY로 돌아올 때 턴 증가
         }
 
         state.phase = nextPhase;
         state.phaseStartTime = System.currentTimeMillis();
-        // DAY/NIGHT 모두 10초로 설정 (필요 시 실제 값으로 조정)
-        state.phaseDuration = 10000;
+        state.phaseDuration = 5000; // 5초
 
+        // Redis RoomInfo 업데이트
+        updateRoomInfoPhase(roomId, state);
+        
         broadcastPhaseUpdate(roomId, state);
         log.info("Phase changed in room {}: {} (Turn {})", roomId, nextPhase, state.turn);
+    }
+
+    /**
+     * Redis RoomInfo의 phase, currentTurn, timerEndTime 업데이트
+     */
+    private void updateRoomInfoPhase(String roomId, GamePhaseState state) {
+        RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
+        if (roomInfo != null) {
+            roomInfo.setPhase(state.phase);
+            roomInfo.setCurrentTurn(state.turn);
+            roomInfo.setTimerEndTime(state.phaseStartTime + state.phaseDuration);
+            redisRoomRepository.updateRoomInfo(roomId, roomInfo);
+            log.debug("Redis RoomInfo updated - roomId: {}, phase: {}, turn: {}, timerEnd: {}", 
+                     roomId, state.phase, state.turn, roomInfo.getTimerEndTime());
+        }
     }
 
     /**

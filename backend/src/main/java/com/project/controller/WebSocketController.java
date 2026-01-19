@@ -33,7 +33,49 @@ public class WebSocketController {
     private final RoomService roomService;
 
     /**
-     * 방 연결 요청
+     * 방 연결 요청 (roomId를 요청 본문에서 받는 버전)
+     * /app/room/connect -> /topic/connect-response/{userId}
+     * test-websocket.html에서 사용하는 방식
+     */
+    @MessageMapping("/room/connect")
+    public void connectRoom(@Payload RoomJoinRequest request,
+                            SimpMessageHeaderAccessor headerAccessor) {
+        try {
+            String userId = getUserIdFromSession(headerAccessor);
+            String sessionId = headerAccessor.getSessionId();
+            String roomId = request != null ? request.getRoomId() : null;
+
+            log.info("🔗 /app/room/connect 수신 - userId: {}, sessionId: {}, roomId: {}", userId, sessionId, roomId);
+
+            if (userId == null || "unknown_user".equals(userId)) {
+                log.warn("❌ User authentication failed - userId: {}", userId);
+                sendConnectResponse(userId != null ? userId : "unknown", false, "User authentication failed");
+                return;
+            }
+
+            if (roomId == null || roomId.isEmpty()) {
+                log.warn("❌ RoomId is null or empty");
+                sendConnectResponse(userId, false, "RoomId is required");
+                return;
+            }
+
+            // 통합 로직 호출
+            RoomConnectResponse response = roomConnectionService.connectToRoom(userId, sessionId, roomId, request);
+
+            log.info("✅ 방 연결 응답 전송 - userId: {}, success: {}, destination: /topic/connect-response/{}", 
+                     userId, response.isSuccess(), userId);
+
+            // 결과 전송
+            messagingTemplate.convertAndSend("/topic/connect-response/" + userId, response);
+
+        } catch (Exception e) {
+            log.error("❌ Error connecting to room", e);
+            sendConnectResponse(getUserIdFromSession(headerAccessor), false, "Internal Server Error: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 방 연결 요청 (roomId를 URL 경로에서 받는 버전)
      * /app/room/{roomId}/connect -> /topic/connect-response/{userId}
      *
      * 변경사항:
@@ -42,7 +84,7 @@ public class WebSocketController {
      * - RoomConnectionService 위임
      */
     @MessageMapping("/room/{roomId}/connect")
-    public void connectRoom(@DestinationVariable String roomId, 
+    public void connectRoomWithPath(@DestinationVariable String roomId, 
                             @Payload(required = false) RoomJoinRequest request, 
                             SimpMessageHeaderAccessor headerAccessor) {
         try {
@@ -58,6 +100,7 @@ public class WebSocketController {
             if (request == null) {
                 request = new RoomJoinRequest();
             }
+            request.setRoomId(roomId);
 
             // 통합 로직 호출
             RoomConnectResponse response = roomConnectionService.connectToRoom(userId, sessionId, roomId, request);

@@ -19,4 +19,5 @@ public class RoomPlayer {
     private boolean isAlive;      // 생존 여부
     private String status;        // CONNECT, ONLINE, OFFLINE
     private String socketSessionId; // 웹소켓 세션 ID
+    private Long joinedAt;        // 참가 시각 (타임스탬프)
 }

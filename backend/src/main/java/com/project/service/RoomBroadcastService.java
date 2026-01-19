@@ -112,6 +112,23 @@ public class RoomBroadcastService {
     }
 
     /**
+     * 방장 변경 알림
+     *
+     * @param roomId 방 ID
+     * @param newHostId 새로운 방장 ID
+     */
+    public void notifyHostChanged(String roomId, String newHostId) {
+        Map<String, String> message = new HashMap<>();
+        message.put("event", "HOST_CHANGED");
+        message.put("newHostId", newHostId);
+        message.put("timestamp", String.valueOf(System.currentTimeMillis()));
+
+        saveRoomLog(roomId, "NOTICE", newHostId + "님이 새로운 방장이 되었습니다.", newHostId, null);
+        broadcastToRoom(roomId, "host-changed", message);
+        log.info("👑 방장 변경 알림 - roomId: {}, newHostId: {}", roomId, newHostId);
+    }
+
+    /**
      * RoomLog에 로그 저장
      *
      * @param roomId 방 ID
