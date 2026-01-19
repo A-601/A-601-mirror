@@ -1,6 +1,7 @@
 package com.project.service;
 
 import com.project.domain.user.User;
+import com.project.dto.TutorialResponse;
 import com.project.dto.user.EmailCodeVerificationRequest;
 import com.project.dto.user.EmailVerificationRequest;
 import com.project.dto.user.LoginRequest;
@@ -345,5 +346,25 @@ public class UserService {
         // 앞 3글자만 남기고 나머지는 마스킹 (3글자 미만이면 가능한 만큼 남김)
         int keep = Math.min(3, local.length());
         return local.substring(0, keep) + "***" + domain;
+    }
+
+    @Transactional
+    public TutorialResponse getTutorialStatus(User principalUser) {
+        User user = userRepository.findById(principalUser.getId())
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (Boolean.TRUE.equals(user.getIsTutorialViewed())) {
+            return TutorialResponse.builder()
+                    .tutorialViewed(true)
+                    .url(null)
+                    .build();
+        }
+
+        user.markTutorialViewed();
+        String videoUrl = "https://s3.media.com/mp4"; 
+        return TutorialResponse.builder()
+                .tutorialViewed(false)
+                .url(videoUrl)
+                .build();
     }
 }

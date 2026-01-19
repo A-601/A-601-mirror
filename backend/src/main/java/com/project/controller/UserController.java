@@ -1,6 +1,8 @@
 package com.project.controller;
 
 import com.project.common.ApiResponse;
+import com.project.common.auth.CustomUserDetails;
+import com.project.dto.TutorialResponse;
 import com.project.dto.user.EmailCheckRequest;
 import com.project.dto.user.EmailCheckResponse;
 import com.project.dto.user.EmailCodeVerificationRequest;
@@ -24,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -139,5 +142,15 @@ public class UserController {
             @RequestBody @Valid ReissueRequest request) {
         ReissueResponse response = userService.reissue(request);
         return ResponseEntity.ok(ApiResponse.onSuccess(response, "Access Token이 재발급되었습니다."));
+    }
+
+    @Operation(summary = "최초 로그인 튜토리얼 확인", description = "유저의 튜토리얼 시청 여부와 영상을 반환합니다.")
+    @GetMapping("/tutorial")
+    public ResponseEntity<TutorialResponse> getTutorialStatus(@AuthenticationPrincipal CustomUserDetails userDetails) {
+        if (userDetails == null) {
+            // Should be handled by security filter usually, but just in case
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(userService.getTutorialStatus(userDetails.getUser()));
     }
 }
