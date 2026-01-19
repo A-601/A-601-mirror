@@ -1,0 +1,57 @@
+package com.project.common;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    // 1. Validation Exception (400)
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiResponse<Void>> handleValidationException(MethodArgumentNotValidException e) {
+        String message = "";
+        if (e.getBindingResult().getFieldError() != null) {
+            message = e.getBindingResult().getFieldError().getDefaultMessage();
+        } else {
+            message = "잘못된 요청입니다.";
+        }
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.onFailure(400, message));
+    }
+
+    // 2. IllegalStateException (409) - e.g. Email verification failed
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ApiResponse<Void>> handleIllegalStateException(IllegalStateException e) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(ApiResponse.onFailure(409, e.getMessage()));
+    }
+
+    // 3. IllegalArgumentException (400 or 409 depending on logic)
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiResponse<Void>> handleIllegalArgumentException(IllegalArgumentException e) {
+        // 이미 사용 중인 정보(아이디, 이메일, 닉네임) 등은 Conflict(409)로 처리
+        if (e.getMessage() != null && e.getMessage().contains("이미")) {
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.onFailure(409, e.getMessage()));
+        }
+        // 그 외(비밀번호 불일치 등)는 Bad Request(400)로 처리
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.onFailure(400, e.getMessage()));
+    }
+
+    // 4. General Exception (500)
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResponse<Void>> handleException(Exception e) {
+        e.printStackTrace(); // Log stack trace
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponse.onFailure(500, "서버 내부 오류가 발생했습니다."));
+    }
+}
