@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDuplicateManager } from '../../hooks/user/duplicateManager'
+import { signupManager } from '../../hooks/user/signupManager'
 
 const UI = {
     title: {
@@ -100,14 +101,8 @@ const UI = {
     const [emailFormatError, setEmailFormatError] = useState('')
     const [passwordError, setPasswordError] = useState('')
 
-    const {
-        fieldErrors,
-        checking,
-        checkUserId,
-        checkEmail,
-        checkNickname,
-        clearFieldError,
-    } = useDuplicateManager()
+    const { fieldErrors, checking, checkUserId, checkEmail, checkNickname, clearFieldError } =
+        useDuplicateManager()
 
     const isValidEmail = (value) => {
         const v = (value ?? '').trim()
@@ -220,22 +215,31 @@ const UI = {
         e.preventDefault()
         setError('')
 
-        if (!userId) return setError('아이디를 입력해주세요.')
-        if (!email) return setError('이메일을 입력해주세요.')
+        const trimmedUserId = userId.trim()
+        const trimmedEmail = email.trim()
+        const trimmedNickname = nickname.trim()
+
+        if (!trimmedUserId) return setError('아이디를 입력해주세요.')
+        if (!trimmedEmail) return setError('이메일을 입력해주세요.')
         if (!isVerified) return setError('이메일 인증을 완료해주세요.')
-        if (!nickname) return setError('닉네임을 입력해주세요.')
+        if (!trimmedNickname) return setError('닉네임을 입력해주세요.')
         if (!password) return setError('비밀번호를 입력해주세요.')
 
         if (hasAnyFieldError) return
 
         try {
         setSubmitLoading(true)
-        // TODO: 실제 회원가입 API 호출
-        await new Promise((r) => setTimeout(r, 700))
-        sessionStorage.setItem('access_token', 'dummy-token')
-        navigate('/home', { replace: true })
-        } catch {
-        setError('회원가입에 실패했습니다.')
+
+        await signupManager.signup({
+            login_id: trimmedUserId,
+            email: trimmedEmail,
+            password,
+            nickname: trimmedNickname,
+        })
+
+        navigate('/login', { replace: true })
+        } catch (err) {
+        setError(err?.message || '회원가입에 실패했습니다.')
         } finally {
         setSubmitLoading(false)
         }
@@ -244,10 +248,7 @@ const UI = {
     return (
         <div className="flex flex-col items-center">
         {/* Title */}
-        <div
-            className={UI.title.className}
-            style={{ ...UI.title.style, width: `${UI.field.width}px` }}
-        >
+        <div className={UI.title.className} style={{ ...UI.title.style, width: `${UI.field.width}px` }}>
             {UI.title.text}
         </div>
 
@@ -486,7 +487,13 @@ const UI = {
             <button
             type="submit"
             disabled={
-                !userId || !email || !nickname || !password || !isVerified || submitLoading || hasAnyFieldError
+                !userId ||
+                !email ||
+                !nickname ||
+                !password ||
+                !isVerified ||
+                submitLoading ||
+                hasAnyFieldError
             }
             className={[
                 UI.button.className,
@@ -504,7 +511,13 @@ const UI = {
                 fontSize: UI.button.font.size,
                 border: 'none',
                 cursor:
-                !userId || !email || !nickname || !password || !isVerified || submitLoading || hasAnyFieldError
+                !userId ||
+                !email ||
+                !nickname ||
+                !password ||
+                !isVerified ||
+                submitLoading ||
+                hasAnyFieldError
                     ? 'not-allowed'
                     : 'pointer',
             }}

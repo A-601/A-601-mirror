@@ -52,5 +52,14 @@ export const userService = {
             throw err
         }
     },
+
+    async signup({ login_id, email, password, nickname }) {
+        return api.post(ENDPOINTS.USER.USER.SIGNUP, {
+        login_id,
+        email,
+        password,
+        nickname,
+        })
+    },
     
 }
