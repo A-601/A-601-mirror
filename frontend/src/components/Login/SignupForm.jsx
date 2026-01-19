@@ -1,6 +1,7 @@
 // src/components/Login/LoginForm.jsx
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useDuplicateManager } from '../../hooks/user/duplicateManager'
 
 const UI = {
     title: {
@@ -74,7 +75,7 @@ const UI = {
     },
 
     error: {
-        color: '#FFB4B4',
+        color: '#FFFFFF',
         fontSize: '14px',
         marginBottom: 12,
     },
@@ -95,6 +96,30 @@ const UI = {
 
     const [submitLoading, setSubmitLoading] = useState(false)
     const [error, setError] = useState('')
+
+    const [emailFormatError, setEmailFormatError] = useState('')
+    const [passwordError, setPasswordError] = useState('')
+
+    const {
+        fieldErrors,
+        checking,
+        checkUserId,
+        checkEmail,
+        checkNickname,
+        clearFieldError,
+    } = useDuplicateManager()
+
+    const isValidEmail = (value) => {
+        const v = (value ?? '').trim()
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+    }
+
+    const isValidPassword = (value) => {
+        const v = value ?? ''
+        const hasMinLength = v.length >= 8
+        const hasSpecialChar = /[^A-Za-z0-9]/.test(v)
+        return hasMinLength && hasSpecialChar
+    }
 
     const bigBoxStyle = {
         width: `${UI.field.width}px`,
@@ -134,9 +159,32 @@ const UI = {
         border: 'none',
     })
 
+    const hasAnyFieldError = Boolean(
+        fieldErrors?.userId ||
+        fieldErrors?.email ||
+        fieldErrors?.nickname ||
+        emailFormatError ||
+        passwordError
+    )
+
     const onSendCode = async () => {
         setError('')
-        if (!email) return setError('이메일을 입력해주세요.')
+
+        const trimmed = email.trim()
+        if (!trimmed) return setError('이메일을 입력해주세요.')
+
+        if (!isValidEmail(trimmed)) {
+        setEmailFormatError('이메일 형식이 올바르지 않습니다.')
+        return
+        }
+
+        try {
+        const result = await checkEmail(trimmed)
+        if (result?.duplicate) return
+        if (result && result.ok === false) return
+        } catch {
+        return
+        }
 
         try {
         setSendCodeLoading(true)
@@ -178,6 +226,8 @@ const UI = {
         if (!nickname) return setError('닉네임을 입력해주세요.')
         if (!password) return setError('비밀번호를 입력해주세요.')
 
+        if (hasAnyFieldError) return
+
         try {
         setSubmitLoading(true)
         // TODO: 실제 회원가입 API 호출
@@ -203,52 +253,129 @@ const UI = {
 
         <form onSubmit={onSubmit} className="grid gap-4 justify-items-center">
             {/* 아이디 입력 */}
+            <div style={{ width: `${UI.field.width}px` }}>
             <input
-            value={userId}
-            onChange={(e) => setUserId(e.target.value)}
-            placeholder="아이디를 입력해주세요."
-            autoComplete="username"
-            className="block outline-none transition focus:ring-2 focus:ring-white/20"
-            style={{ ...bigBoxStyle, ...inputBaseStyle }}
+                value={userId}
+                onChange={(e) => {
+                setUserId(e.target.value)
+                clearFieldError('userId')
+                }}
+                onBlur={() => checkUserId(userId)}
+                placeholder="아이디를 입력해주세요."
+                autoComplete="username"
+                className="block outline-none transition focus:ring-2 focus:ring-white/20"
+                style={{ ...bigBoxStyle, ...inputBaseStyle }}
             />
 
+            {fieldErrors?.userId && (
+                <div
+                style={{
+                    color: UI.error.color,
+                    fontSize: UI.error.fontSize,
+                    marginTop: 8,
+                }}
+                >
+                {fieldErrors.userId}
+                </div>
+            )}
+
+            {checking?.userId && !fieldErrors?.userId && (
+                <div
+                style={{
+                    color: 'rgba(255,255,255,0.65)',
+                    fontSize: '13px',
+                    marginTop: 8,
+                }}
+                >
+                확인 중...
+                </div>
+            )}
+            </div>
+
             {/* 이메일 입력 + 코드 전송 버튼 */}
+            <div style={{ width: `${UI.field.width}px` }}>
             <div
-            style={{
+                style={{
                 width: `${UI.field.width}px`,
                 display: 'flex',
                 alignItems: 'center',
                 gap: `${UI.duo.gap}px`,
-            }}
+                }}
             >
-            <input
+                <input
                 value={email}
                 onChange={(e) => {
-                setEmail(e.target.value)
-                setIsVerified(false)
+                    const next = e.target.value
+                    setEmail(next)
+                    setIsVerified(false)
+
+                    clearFieldError('email')
+
+                    if (next.trim() && !isValidEmail(next)) {
+                    setEmailFormatError('이메일 형식이 올바르지 않습니다.')
+                    } else {
+                    setEmailFormatError('')
+                    }
+                }}
+                onBlur={() => {
+                    if (email.trim() && !isValidEmail(email)) {
+                    setEmailFormatError('이메일 형식이 올바르지 않습니다.')
+                    }
                 }}
                 placeholder="이메일을 입력해주세요."
                 autoComplete="email"
                 className="block outline-none transition focus:ring-2 focus:ring-white/20"
                 style={{ ...duoInputStyle, ...inputBaseStyle }}
-            />
+                />
 
-            <button
+                <button
                 type="button"
                 onClick={onSendCode}
-                disabled={sendCodeLoading || !email}
+                disabled={
+                    sendCodeLoading ||
+                    !email ||
+                    Boolean(emailFormatError) ||
+                    Boolean(fieldErrors?.email) ||
+                    checking.email
+                }
                 className="select-none disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99] transition"
                 style={{
-                ...duoButtonStyle,
-                ...gradientButtonStyle(UI.smallButton.font),
-                fontFamily: UI.smallButton.font.family,
-                fontWeight: UI.smallButton.font.weight,
-                fontSize: UI.smallButton.font.size,
-                cursor: 'pointer',
+                    ...duoButtonStyle,
+                    ...gradientButtonStyle(UI.smallButton.font),
+                    fontFamily: UI.smallButton.font.family,
+                    fontWeight: UI.smallButton.font.weight,
+                    fontSize: UI.smallButton.font.size,
+                    cursor:
+                    sendCodeLoading ||
+                    !email ||
+                    Boolean(emailFormatError) ||
+                    Boolean(fieldErrors?.email) ||
+                    checking.email
+                        ? 'not-allowed'
+                        : 'pointer',
                 }}
-            >
+                >
                 {sendCodeLoading ? '전송 중...' : '코드 전송'}
-            </button>
+                </button>
+            </div>
+
+            {/* 이메일 경고: 형식 에러 > 중복/서버 에러 */}
+            {emailFormatError ? (
+                <div style={{ color: UI.error.color, fontSize: UI.error.fontSize, marginTop: 8 }}>
+                {emailFormatError}
+                </div>
+            ) : fieldErrors?.email ? (
+                <div style={{ color: UI.error.color, fontSize: UI.error.fontSize, marginTop: 8 }}>
+                {fieldErrors.email}
+                </div>
+            ) : null}
+
+            {/* 중복 확인 중(버튼 클릭 시에만 발생) */}
+            {checking?.email && !emailFormatError && !fieldErrors?.email && (
+                <div style={{ color: 'rgba(255,255,255,0.65)', fontSize: '13px', marginTop: 8 }}>
+                확인 중...
+                </div>
+            )}
             </div>
 
             {/* 코드 입력 + 확인 버튼 */}
@@ -279,7 +406,7 @@ const UI = {
                 fontFamily: UI.smallButton.font.family,
                 fontWeight: UI.smallButton.font.weight,
                 fontSize: UI.smallButton.font.size,
-                cursor:'pointer',
+                cursor: verifyLoading || !email || !code ? 'not-allowed' : 'pointer',
                 }}
             >
                 {verifyLoading ? '확인 중...' : isVerified ? '확인 완료' : '확인'}
@@ -287,25 +414,62 @@ const UI = {
             </div>
 
             {/* 닉네임 입력 */}
+            <div style={{ width: `${UI.field.width}px` }}>
             <input
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-            placeholder="닉네임을 입력해주세요."
-            autoComplete="nickname"
-            className="block outline-none transition focus:ring-2 focus:ring-white/20"
-            style={{ ...bigBoxStyle, ...inputBaseStyle }}
+                value={nickname}
+                onChange={(e) => {
+                setNickname(e.target.value)
+                clearFieldError('nickname')
+                }}
+                onBlur={() => checkNickname(nickname)}
+                placeholder="닉네임을 입력해주세요."
+                autoComplete="nickname"
+                className="block outline-none transition focus:ring-2 focus:ring-white/20"
+                style={{ ...bigBoxStyle, ...inputBaseStyle }}
             />
 
+            {fieldErrors?.nickname && (
+                <div style={{ color: UI.error.color, fontSize: UI.error.fontSize, marginTop: 8 }}>
+                {fieldErrors.nickname}
+                </div>
+            )}
+
+            {checking?.nickname && !fieldErrors?.nickname && (
+                <div style={{ color: 'rgba(255,255,255,0.65)', fontSize: '13px', marginTop: 8 }}>
+                확인 중...
+                </div>
+            )}
+            </div>
+
             {/* 비밀번호 입력 */}
+            <div style={{ width: `${UI.field.width}px` }}>
             <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="8글자 이상 & 특수문자 포함"
-            autoComplete="new-password"
-            className="block outline-none transition focus:ring-2 focus:ring-white/20"
-            style={{ ...bigBoxStyle, ...inputBaseStyle }}
+                type="password"
+                value={password}
+                onChange={(e) => {
+                const next = e.target.value
+                setPassword(next)
+
+                if (!next) {
+                    setPasswordError('')
+                } else if (!isValidPassword(next)) {
+                    setPasswordError('비밀번호는 8자 이상이며 특수문자를 포함해야 합니다.')
+                } else {
+                    setPasswordError('')
+                }
+                }}
+                placeholder="8글자 이상 & 특수문자 포함"
+                autoComplete="new-password"
+                className="block outline-none transition focus:ring-2 focus:ring-white/20"
+                style={{ ...bigBoxStyle, ...inputBaseStyle }}
             />
+
+            {passwordError && (
+                <div style={{ color: UI.error.color, fontSize: UI.error.fontSize, marginTop: 8 }}>
+                {passwordError}
+                </div>
+            )}
+            </div>
 
             {/* Divider */}
             <div
@@ -321,7 +485,9 @@ const UI = {
             {/* 회원가입 버튼 */}
             <button
             type="submit"
-            disabled={!userId || !email || !nickname || !password || !isVerified || submitLoading}
+            disabled={
+                !userId || !email || !nickname || !password || !isVerified || submitLoading || hasAnyFieldError
+            }
             className={[
                 UI.button.className,
                 'block select-none',
@@ -337,11 +503,21 @@ const UI = {
                 fontWeight: UI.button.font.weight,
                 fontSize: UI.button.font.size,
                 border: 'none',
-                cursor: !userId || !email || !nickname || !password || !isVerified || submitLoading ? 'not-allowed' : 'pointer',
+                cursor:
+                !userId || !email || !nickname || !password || !isVerified || submitLoading || hasAnyFieldError
+                    ? 'not-allowed'
+                    : 'pointer',
             }}
             >
             {submitLoading ? '가입 중...' : '회원가입'}
             </button>
+
+            {/* (선택) 글로벌 에러 */}
+            {error && (
+            <div style={{ width: `${UI.field.width}px`, color: UI.error.color, fontSize: UI.error.fontSize }}>
+                {error}
+            </div>
+            )}
         </form>
 
         {/* placeholder 스타일 */}
