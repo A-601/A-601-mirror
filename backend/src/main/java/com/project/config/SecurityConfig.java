@@ -53,7 +53,7 @@ public class SecurityConfig {
                                 "/swagger-resources/**", "/ws-stomp/**")
                         .permitAll()
                         .requestMatchers("/api/users/signup", "/api/users/signup/**", "/api/users/check-nickname",
-                                "/error")
+                                "/error", "/api/games/**")
                         .permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
