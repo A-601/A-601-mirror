@@ -121,7 +121,7 @@ const useStyles = createStyles(() => ({
     padding: '24px',
     borderColor: '#FF0000',
     boxShadow: '0 2px 8px #FF0000',
-    borderRadius: 8,
+    
   },
 }));
 
