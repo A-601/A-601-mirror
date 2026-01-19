@@ -17,6 +17,7 @@ import com.project.common.auth.GooglePayload;
 import com.project.domain.user.UserStats;
 import com.project.dto.user.GoogleLoginRequest;
 import com.project.dto.user.GoogleLoginResponse;
+import com.project.common.exception.DuplicateException;
 import org.springframework.dao.DataIntegrityViolationException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +34,7 @@ import java.security.SecureRandom;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final UserPersistenceService userPersistenceService;
     private final UserStatsRepository userStatsRepository;
     private final RedisAuthRepository redisAuthRepository; // 명세의 Repository 역할(Redis)
     private final PasswordEncoder passwordEncoder;
@@ -50,7 +52,7 @@ public class UserService {
         String purpose = "SIGNUP"; // Default purpose for now
 
         if (userRepository.existsByEmail(email)) {
-            throw new IllegalArgumentException("이미 가입된 이메일입니다.");
+            throw new DuplicateException("이미 가입된 이메일입니다.");
         }
 
         if (redisAuthRepository.hasCooldown(email, purpose)) {
@@ -149,12 +151,12 @@ public class UserService {
     }
 
     private static final String GOOGLE_DEFAULT_NICK_PREFIX = "귀여운연구원";
-    private static final int NICKNAME_MAX_RETRY = 50;
+    private static final int NICKNAME_MAX_RETRY = 30;
 
     private GoogleLoginResponse signupGoogleUser(GooglePayload payload) {
         // 이미 가입된 이메일인지방어 로직 (DataIntegrityViolationException이 닉네임 충돌인지 명확히 하기 위함)
         if (userRepository.existsByEmail(payload.getEmail())) {
-            throw new IllegalStateException("이미 가입된 이메일입니다.");
+            throw new DuplicateException("이미 가입된 이메일입니다.");
         }
 
         long start = userRepository.countByNicknameStartingWith(GOOGLE_DEFAULT_NICK_PREFIX) + 1;
@@ -174,17 +176,18 @@ public class UserService {
                         .profileImgId(1) // 기본 프로필
                         .build();
 
-                // Flush immediately to catch unique constraint violation
-                savedUser = userRepository.saveAndFlush(user);
+                // Save in separate transaction to avoid marking main transaction as
+                // rollback-only on failure
+                savedUser = userPersistenceService.saveNewUser(user);
                 break;
             } catch (DataIntegrityViolationException e) {
-                // nickname UNIQUE 충돌 가능성 (동시성 or 기존 데이터) -> 재시도
+                // nickname UNIQUE 충돌 가능성 (재시도)
                 continue;
             }
         }
 
         if (savedUser == null) {
-            throw new IllegalStateException("기본 닉네임 생성에 실패했습니다. 잠시 후 다시 시도해주세요.");
+            throw new DuplicateException("기본 닉네임 생성에 실패했습니다. 잠시 후 다시 시도해주세요.");
         }
 
         // UserStats 생성 (0으로 초기화)
@@ -293,25 +296,25 @@ public class UserService {
 
     public void checkLoginId(String loginId) {
         if (userRepository.existsByLoginId(loginId)) {
-            throw new IllegalArgumentException("이미 사용 중인 아이디입니다.");
+            throw new DuplicateException("이미 사용 중인 아이디입니다.");
         }
     }
 
     public void checkNickname(String nickname) {
         if (userRepository.existsByNickname(nickname)) {
-            throw new IllegalArgumentException("이미 사용 중인 닉네임입니다.");
+            throw new DuplicateException("이미 사용 중인 닉네임입니다.");
         }
     }
 
     private void checkDuplicates(UserSignupRequest request) {
         if (userRepository.existsByLoginId(request.getLoginId())) {
-            throw new IllegalArgumentException("이미 사용 중인 아이디입니다.");
+            throw new DuplicateException("이미 사용 중인 아이디입니다.");
         }
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException("이미 가입된 이메일입니다.");
+            throw new DuplicateException("이미 가입된 이메일입니다.");
         }
         if (userRepository.existsByNickname(request.getNickname())) {
-            throw new IllegalArgumentException("이미 사용 중인 닉네임입니다.");
+            throw new DuplicateException("이미 사용 중인 닉네임입니다.");
         }
     }
 
