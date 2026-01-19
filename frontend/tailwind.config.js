@@ -18,7 +18,8 @@ export default {
           cyan: '#06b6d4', // Hologram Blue
           alert: '#ef4444', // Danger Red
           success: '#10b981', // System Normal
-        }
+        },
+        mint: '#5eead4', // Mint 로그 색상
       },
       fontFamily: {
         mono: ['Menlo', 'Monaco', 'Consolas', 'monospace'], // 시스템 폰트
