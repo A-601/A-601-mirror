@@ -14,4 +14,5 @@ public class RoomJoinResponse {
     private String roomId;
     private String liveKitUrl;
     private String token;
+    private Boolean isHost;  // 방장 여부
 }

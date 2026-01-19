@@ -12,12 +12,10 @@ import java.util.Map;
 
 /**
  * 방 메시지 브로드캐스트 서비스
- *
  * 역할:
  * - 특정 방의 모든 클라이언트에게 메시지 전송
  * - RoomLog에 메시지 기록 (나중에 게임 로그 조회 시 활용)
  * - Spring의 SimpMessagingTemplate을 사용한 STOMP 메시지 발송
- *
  * STOMP 토픽:
  * - /topic/room/{roomId}/... → 방의 모든 클라이언트가 수신
  * - /user/queue/... → 특정 사용자만 수신
@@ -32,7 +30,6 @@ public class RoomBroadcastService {
 
     /**
      * 특정 방의 모든 클라이언트에게 메시지 브로드캐스트
-     *
      * 매커니즘:
      * - SimpMessagingTemplate.convertAndSend() 사용
      * - 모든 구독자가 메시지 수신
@@ -132,7 +129,7 @@ public class RoomBroadcastService {
                 .time(String.valueOf(System.currentTimeMillis()))
                 .build();
 
-        redisRoomRepository.saveRoomLog(roomId, roomLog);
+        redisRoomRepository.addLog(roomId, roomLog);
         log.info("📝 RoomLog 저장 - roomId: {}, type: {}, msg: {}, userId: {}", roomId, type, msg, userId);
     }
 }

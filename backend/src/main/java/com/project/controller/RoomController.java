@@ -35,12 +35,11 @@ public class RoomController {
         return ResponseEntity.ok(roomService.getRoomList(page, 6));
     }
 
-    // @Operation(summary = "방 검색")
-    // @GetMapping("/rooms/search")
-    // public ResponseEntity<RoomListResponse> searchRooms(@RequestParam String
-    // title, @RequestParam(defaultValue = "1") int page) {
-    // return ResponseEntity.ok(roomService.searchRooms(title, page, 6));
-    // }
+    @Operation(summary = "방 검색")
+    @GetMapping("/rooms/search")
+    public ResponseEntity<RoomListResponse> searchRooms(@RequestParam String title, @RequestParam(defaultValue = "1") int page) {
+        return ResponseEntity.ok(roomService.searchRooms(title, page, 6));
+    }
 
     @Operation(summary = "방 이름 중복체크")
     @PostMapping("/rooms/title")

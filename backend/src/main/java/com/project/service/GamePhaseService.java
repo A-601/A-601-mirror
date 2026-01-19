@@ -1,214 +1,134 @@
 package com.project.service;
 
-import com.project.domain.redis.RoomInfo;
+import com.project.domain.type.RoomPhases;
+import com.project.dto.game.GamePhaseDto;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.messaging.simp.SimpMessageSendingOperations;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 
-/**
- * 게임 Phase 순환 서비스
- *
- * Phase 순서:
- * 1. DAY (낮) - 10초
- * 2. NIGHT (밤) - 10초
- * 3. DEFENSE (변론) - 10초
- * → 반복
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class GamePhaseService {
 
     private final RedisRoomRepository redisRoomRepository;
-    private final SimpMessagingTemplate messagingTemplate;
-    
-    private static final long PHASE_DURATION_MS = 10_000L; // 10초
-    private static final long PHASE_DURATION_SEC = 10L;
+    private final SimpMessageSendingOperations messagingTemplate;
 
-    // 방별 스케줄러 관리
-    private final Map<String, ScheduledFuture<?>> roomSchedulers = new ConcurrentHashMap<>();
-    private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(10);
+    // 각 방의 게임 상태 추적
+    private final Map<String, GamePhaseState> phaseStates = new ConcurrentHashMap<>();
+
+    // 게임 페이즈 상태 클래스
+    public static class GamePhaseState {
+        public RoomPhases phase;           // DAY or NIGHT
+        public int turn;
+        public long phaseStartTime;
+        public long phaseDuration;     // 밀리초 단위
+        
+        public GamePhaseState(RoomPhases phase, int turn, long duration) {
+            this.phase = phase;
+            this.turn = turn;
+            this.phaseStartTime = System.currentTimeMillis();
+            this.phaseDuration = duration;
+        }
+
+        public long getRemainingTime() {
+            long elapsed = System.currentTimeMillis() - phaseStartTime;
+            return Math.max(0, phaseDuration - elapsed);
+        }
+
+        public boolean isPhaseEnded() {
+            return getRemainingTime() <= 0;
+        }
+    }
 
     /**
-     * 게임 시작 - Phase 순환 시작
-     *
-     * @param roomId 방 ID
+     * 게임 시작 시 초기 페이즈 설정
      */
-    public void startGame(String roomId) {
-        // 이미 실행 중이면 중단
-        if (roomSchedulers.containsKey(roomId)) {
-            log.warn("⚠️ 이미 게임이 진행 중입니다 - roomId: {}", roomId);
+    public void initializeGamePhase(String roomId) {
+        // 개발 확인을 위해 페이즈를 10초 주기로 시작
+        GamePhaseState state = new GamePhaseState(RoomPhases.DAY, 1, 10000);
+        phaseStates.put(roomId, state);
+        broadcastPhaseUpdate(roomId, state);
+        log.info("Game phase initialized for room {}: {}", roomId, state.phase);
+    }
+
+    /**
+     * 페이즈 변경
+     */
+    public void changePhase(String roomId) {
+        GamePhaseState state = phaseStates.get(roomId);
+        if (state == null) {
+            log.warn("Game phase state not found for room {}", roomId);
             return;
         }
 
-        log.info("🎮 게임 Phase 순환 시작 - roomId: {}", roomId);
-
-        // 첫 Phase: DAY
-        changePhase(roomId, "DAY", "낮입니다.");
-
-        // 10초마다 Phase 순환 스케줄링
-        ScheduledFuture<?> future = scheduler.scheduleAtFixedRate(
-                () -> cyclePhase(roomId),
-            PHASE_DURATION_SEC,  // 첫 실행까지 대기
-            PHASE_DURATION_SEC,  // 이후 반복
-                TimeUnit.SECONDS
-        );
-
-        roomSchedulers.put(roomId, future);
-        log.info("✅ Phase 순환 스케줄러 등록 - roomId: {}", roomId);
-    }
-
-    /**
-     * 게임 종료 - Phase 순환 중단
-     *
-     * @param roomId 방 ID
-     */
-    public void stopGame(String roomId) {
-        ScheduledFuture<?> future = roomSchedulers.remove(roomId);
+        // 다음 페이즈로 변경 (단순 DAY <-> NIGHT 전환)
+        RoomPhases nextPhase = RoomPhases.DAY.equals(state.phase) ? RoomPhases.NIGHT : RoomPhases.DAY;
         
-        if (future != null) {
-            future.cancel(false);
-            log.info("🛑 Phase 순환 중단 - roomId: {}", roomId);
-            
-            // Phase 초기화
-            Optional<RoomInfo> roomOpt = redisRoomRepository.findRoom(roomId);
-            if (roomOpt.isPresent()) {
-                RoomInfo room = roomOpt.get();
-                room.setPhase("DAY");
-                room.setCurrentTurn(1);
-                redisRoomRepository.saveRoomInfo(roomId, room);
-            }
-            
-            // 게임 종료 알림
-            broadcastGameEnd(roomId);
-        } else {
-            log.warn("⚠️ 진행 중인 게임이 없습니다 - roomId: {}", roomId);
-        }
-    }
-
-    /**
-     * Phase 순환 (DAY → NIGHT → DEFENSE → DAY ...)
-     *
-     * @param roomId 방 ID
-     */
-    private void cyclePhase(String roomId) {
-        try {
-            Optional<RoomInfo> roomOpt = redisRoomRepository.findRoom(roomId);
-            
-            if (!roomOpt.isPresent()) {
-                log.warn("⚠️ 방을 찾을 수 없음 - 스케줄러 중단 - roomId: {}", roomId);
-                stopGame(roomId);
-                return;
-            }
-
-            RoomInfo room = roomOpt.get();
-            String currentPhase = room.getPhase();
-            String nextPhase;
-            String message;
-
-            // Phase 전환 로직
-            switch (currentPhase) {
-                case "DAY":
-                    nextPhase = "NIGHT";
-                    message = "밤입니다.";
-                    break;
-                case "NIGHT":
-                    nextPhase = "DEFENSE";
-                    message = "변론 시간입니다.";
-                    break;
-                case "DEFENSE":
-                    nextPhase = "DAY";
-                    message = "낮입니다.";
-                    // 턴 증가
-                    room.setCurrentTurn(room.getCurrentTurn() + 1);
-                    redisRoomRepository.saveRoomInfo(roomId, room); // 턴 증가 반영
-                    break;
-                default:
-                    nextPhase = "DAY";
-                    message = "낮입니다.";
-            }
-
-            changePhase(roomId, nextPhase, message);
-
-        } catch (Exception e) {
-            log.error("Phase 순환 중 오류 - roomId: {}, error: {}", roomId, e.getMessage(), e);
-        }
-    }
-
-    /**
-     * Phase 변경 및 브로드캐스트
-     *
-     * @param roomId 방 ID
-     * @param phase 새로운 Phase
-     * @param message 메시지
-     */
-    private void changePhase(String roomId, String phase, String message) {
-        // Redis 업데이트
-        Optional<RoomInfo> roomOpt = redisRoomRepository.findRoom(roomId);
-        int currentUsers = redisRoomRepository.getRoomPlayerCount(roomId);
-        long now = System.currentTimeMillis();
-        long timerEnd = now + PHASE_DURATION_MS;
-
-        if (roomOpt.isPresent()) {
-            RoomInfo room = roomOpt.get();
-            room.setPhase(phase);
-            room.setTimerEndTime(timerEnd);
-            redisRoomRepository.saveRoomInfo(roomId, room);
-            log.info("🔄 Phase 변경 - roomId: {}, phase: {} → {}, turn: {}", 
-                roomId, room.getPhase(), phase, room.getCurrentTurn());
+        if (RoomPhases.DAY.equals(nextPhase)) {
+            state.turn++;  // DAY로 돌아올 때 턴 증가
         }
 
-        // 브로드캐스트 (요구 포맷)
-        Map<String, Object> data = new HashMap<>();
-        data.put("currentUsers", currentUsers);
-        data.put("phase", phase);
-        data.put("timerEnd", String.valueOf(timerEnd));
-        data.put("currentTurn", roomOpt.map(RoomInfo::getCurrentTurn).orElse(1));
+        state.phase = nextPhase;
+        state.phaseStartTime = System.currentTimeMillis();
+        // DAY/NIGHT 모두 10초로 설정 (필요 시 실제 값으로 조정)
+        state.phaseDuration = 10000;
 
-        Map<String, Object> payload = new HashMap<>();
-        payload.put("type", "GAME_STATUS");
-        payload.put("data", data);
-
-        String destination = "/topic/room/" + roomId + "/game-phase";
-        messagingTemplate.convertAndSend(destination, payload);
-        log.info("📢 Phase 변경 브로드캐스트 - destination: {}, phase: {}, users: {}, timerEnd: {}", 
-            destination, phase, currentUsers, timerEnd);
+        broadcastPhaseUpdate(roomId, state);
+        log.info("Phase changed in room {}: {} (Turn {})", roomId, nextPhase, state.turn);
     }
 
     /**
-     * 게임 종료 브로드캐스트
-     *
-     * @param roomId 방 ID
+     * 페이즈 상태 브로드캐스트
      */
-    private void broadcastGameEnd(String roomId) {
-        Map<String, Object> endMessage = new HashMap<>();
-        endMessage.put("event", "GAME_END");
-        endMessage.put("roomId", roomId);
-        endMessage.put("message", "게임이 종료되었습니다.");
-        endMessage.put("timestamp", System.currentTimeMillis());
+    private void broadcastPhaseUpdate(String roomId, GamePhaseState state) {
+        int playerCount = redisRoomRepository.getAllPlayers(roomId).size();
+        
+        GamePhaseDto phaseDto = GamePhaseDto.builder()
+                .phase(state.phase)
+                .currentTurn(state.turn)
+                .currentUsers(playerCount)
+                .timerEnd(state.phaseStartTime + state.phaseDuration)
+                .build();
 
-        String destination = "/topic/room/" + roomId + "/game-end";
-        messagingTemplate.convertAndSend(destination, endMessage);
-        log.info("🏁 게임 종료 브로드캐스트 - roomId: {}", roomId);
+        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/game-phase",
+            Map.of("data", phaseDto)
+        );
     }
 
     /**
-     * 서비스 종료 시 모든 스케줄러 정리
+     * 게임 종료 시 상태 정리
      */
-    public void shutdown() {
-        roomSchedulers.values().forEach(future -> future.cancel(false));
-        scheduler.shutdown();
-        log.info("🛑 모든 Phase 스케줄러 종료");
+    public void endGamePhase(String roomId) {
+        phaseStates.remove(roomId);
+        log.info("Game phase ended for room {}", roomId);
+    }
+
+    /**
+     * 주기적으로 페이즈 체크 및 전환 (30초마다)
+     */
+    @Scheduled(fixedRate = 2000) // 2초마다 체크하여 10초 주기 전환을 놓치지 않도록 한다
+    public void checkAndUpdatePhases() {
+        phaseStates.forEach((roomId, state) -> {
+            if (state.isPhaseEnded()) {
+                changePhase(roomId);
+            } else {
+                // 주기적으로 타이머 업데이트
+                broadcastPhaseUpdate(roomId, state);
+            }
+        });
+    }
+
+    /**
+     * 현재 페이즈 조회
+     */
+    public GamePhaseState getPhaseState(String roomId) {
+        return phaseStates.get(roomId);
     }
 }
