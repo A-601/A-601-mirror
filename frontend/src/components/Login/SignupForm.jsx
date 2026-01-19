@@ -169,27 +169,28 @@ const UI = {
         if (!trimmed) return setError('이메일을 입력해주세요.')
 
         if (!isValidEmail(trimmed)) {
-        setEmailFormatError('이메일 형식이 올바르지 않습니다.')
-        return
+            setEmailFormatError('이메일 형식이 올바르지 않습니다.')
+            return
         }
 
         try {
-        const result = await checkEmail(trimmed)
-        if (result?.duplicate) return
-        if (result && result.ok === false) return
+            const result = await checkEmail(trimmed)
+            if (result?.duplicate) return
+            if (result && result.ok === false) return
         } catch {
-        return
+            return
         }
 
         try {
-        setSendCodeLoading(true)
-        // TODO: 실제 코드 전송 API 호출
-        await new Promise((r) => setTimeout(r, 600))
-        setIsVerified(false)
-        } catch {
-        setError('인증 코드를 전송하지 못했습니다.')
+            await signupManager.sendEmailCode(trimmed)
+            setIsVerified(false)
+            setCode('')
+            setError('인증 코드가 전송되었습니다.')
+        } catch (err) {
+            setIsVerified(false)
+            setError(err?.message || '인증 코드를 전송하지 못했습니다.')
         } finally {
-        setSendCodeLoading(false)
+            setSendCodeLoading(false)
         }
     }
 
@@ -199,15 +200,15 @@ const UI = {
         if (!code) return setError('인증 코드를 입력해주세요.')
 
         try {
-        setVerifyLoading(true)
-        // TODO: 실제 코드 검증 API 호출
-        await new Promise((r) => setTimeout(r, 600))
-        setIsVerified(true)
-        } catch {
-        setIsVerified(false)
-        setError('인증 코드가 올바르지 않습니다.')
+            setVerifyLoading(true)
+            await signupManager.verifyEmailCode(email, code)
+            setIsVerified(true)
+            setError('맞습니다.')
+        } catch(err) {
+            setIsVerified(false)
+            setError(err?.message || '인증코드가 틀립니다.')
         } finally {
-        setVerifyLoading(false)
+            setVerifyLoading(false)
         }
     }
 

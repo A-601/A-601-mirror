@@ -1,6 +1,8 @@
 // src/components/Login/FindPasswordForm.jsx
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { findpwdManager } from '../../hooks/user/findpwdManager'
+
 
 const UI = {
     title: {
@@ -91,6 +93,15 @@ const UI = {
     const [newPassword, setNewPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
 
+    const [resetToken, setResetToken] = useState('')
+
+    const isValidEmail = (value) => {
+        const v = (value ?? '').trim()
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+    }
+
+
+
     const bigBoxStyle = {
         width: `${UI.field.width}px`,
         height: `${UI.field.height}px`,
@@ -132,68 +143,101 @@ const UI = {
     const onSendCode = async () => {
         setError('')
         setIsVerified(false)
+        setResetToken('')
         setNewPassword('')
         setConfirmPassword('')
 
-        if (!userId) return setError('아이디를 입력해주세요.')
-        if (!email) return setError('이메일을 입력해주세요.')
+        const trimmedId = userId.trim()
+        const trimmedEmail = email.trim()
+
+        if (!trimmedId) return setError('아이디를 입력해주세요.')
+        if (!trimmedEmail) return setError('이메일을 입력해주세요.')
+        if (!isValidEmail(trimmedEmail)) return setError('이메일 형식이 올바르지 않습니다.')
 
         try {
-        setSendCodeLoading(true)
-        // TODO: 실제 코드 전송 API 호출 (userId, email)
-        await new Promise((r) => setTimeout(r, 600))
-        } catch {
-        setError('인증 코드를 전송하지 못했습니다.')
+            setSendCodeLoading(true)
+            await findpwdManager.sendResetCode({
+                login_id: trimmedId,
+                email: trimmedEmail,
+            })
+            setCode('')
+            setError('인증 코드가 전송되었습니다.')
+        } catch(err) {
+            setError(err?.message || '인증 코드를 전송하지 못했습니다.')
         } finally {
-        setSendCodeLoading(false)
+            setSendCodeLoading(false)
         }
     }
 
     const onVerifyCode = async () => {
         setError('')
         setIsVerified(false)
+        setResetToken('')
         setNewPassword('')
         setConfirmPassword('')
 
-        if (!userId) return setError('아이디를 입력해주세요.')
-        if (!email) return setError('이메일을 입력해주세요.')
-        if (!code) return setError('인증 코드를 입력해주세요.')
+        const trimmedId = userId.trim()
+        const trimmedEmail = email.trim()
+        const trimmedCode = code.trim()
+
+        if (!trimmedId) return setError('아이디를 입력해주세요.')
+        if (!trimmedEmail) return setError('이메일을 입력해주세요.')
+        if (!isValidEmail(trimmedEmail)) return setError('이메일 형식이 올바르지 않습니다.')
+        if (!trimmedCode) return setError('인증 코드를 입력해주세요.')
 
         try {
         setVerifyLoading(true)
-        // TODO: 실제 코드 검증 API 호출 (userId, email, code)
-        await new Promise((r) => setTimeout(r, 600))
+        const token = await findpwdManager.verifyResetCode({
+            login_id: trimmedId,
+            email: trimmedEmail,
+            code: trimmedCode,
+        })
 
-        // 성공 가정
+        setResetToken(token)
         setIsVerified(true)
-        } catch {
-        setIsVerified(false)
-        setError('인증 코드가 올바르지 않습니다.')
+        setError('인증번호가 확인되었습니다.')
+        } catch(err) {
+            setIsVerified(false)
+            setResetToken('')
+            setError(err?.message || '인증 코드가 올바르지 않습니다.')
         } finally {
-        setVerifyLoading(false)
+            setVerifyLoading(false)
         }
     }
 
     const passwordsMatch =
-        newPassword.length > 0 && confirmPassword.length > 0 && newPassword === confirmPassword
+        newPassword.length > 0 &&
+        confirmPassword.length > 0 &&
+        newPassword === confirmPassword
+
+    const showPasswordMismatchWarning =
+        isVerified &&
+        newPassword.length > 0 &&
+        confirmPassword.length > 0 &&
+        newPassword !== confirmPassword
 
     const canSubmit = isVerified && passwordsMatch && !resetLoading
+
 
     const onChangePassword = async () => {
         setError('')
 
         if (!isVerified) return setError('이메일 인증을 완료해주세요.')
+        if (!resetToken) return setError('인증 토큰이 없습니다. 인증을 다시 진행해주세요.')
         if (!passwordsMatch) return setError('비밀번호가 서로 일치하지 않습니다.')
 
         try {
-        setResetLoading(true)
-        // TODO: 실제 비밀번호 변경 API 호출 (userId, email, newPassword)
-        await new Promise((r) => setTimeout(r, 700))
-        navigate('/login')
-        } catch {
-        setError('비밀번호 변경에 실패했습니다.')
+            setResetLoading(true)
+            await findpwdManager.resetPassword({
+                reset_token: resetToken,
+                new_password: newPassword,
+            })
+            setError('비밀번호가 성공적으로 변경되었습니다.')
+            navigate('/login')
+        } catch (err){
+            setError(err?.message || '비밀번호 변경에 실패했습니다.')
         } finally {
-        setResetLoading(false)
+            setResetLoading(false)
         }
     }
 
@@ -226,6 +270,7 @@ const UI = {
             onChange={(e) => {
                 setUserId(e.target.value)
                 setIsVerified(false)
+                setResetToken('')
                 setNewPassword('')
                 setConfirmPassword('')
             }}
@@ -283,6 +328,7 @@ const UI = {
                 onChange={(e) => {
                 setCode(e.target.value)
                 setIsVerified(false)
+                setResetToken('')
                 setNewPassword('')
                 setConfirmPassword('')
                 }}
@@ -326,6 +372,21 @@ const UI = {
                 className="block outline-none transition focus:ring-2 focus:ring-white/20"
                 style={{ ...bigBoxStyle, ...inputBaseStyle }}
                 />
+
+                {/* 불일치 경고 */}
+                {showPasswordMismatchWarning && (
+                    <div
+                        style={{
+                        width: `${UI.field.width}px`,
+                        color: UI.error.color,
+                        fontSize: UI.error.fontSize,
+                        fontFamily: 'Poppins, sans-serif',
+                        marginTop: 6,
+                        }}
+                    >
+                        비밀번호가 서로 일치하지 않습니다.
+                    </div>
+                )}
             </>
             )}
 
