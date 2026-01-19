@@ -7,6 +7,8 @@ import com.project.dto.user.EmailCodeVerificationRequest;
 import com.project.dto.user.EmailVerificationRequest;
 import com.project.dto.user.IdCheckRequest;
 import com.project.dto.user.IdCheckResponse;
+import com.project.dto.user.GoogleLoginRequest;
+import com.project.dto.user.GoogleLoginResponse;
 import com.project.dto.user.LoginRequest;
 import com.project.dto.user.LogoutResponse;
 import com.project.dto.user.NicknameCheckRequest;
@@ -108,6 +110,14 @@ public class UserController {
             @RequestBody @Valid LoginRequest request) {
         TokenResponse response = userService.login(request);
         return ResponseEntity.ok(ApiResponse.onSuccess(response, "로그인이 완료되었습니다."));
+    }
+
+    @PostMapping("/oauth/google")
+    @Operation(summary = "구글 로그인", description = "구글 ID Token으로 로그인/회원가입을 진행합니다.")
+    public ResponseEntity<ApiResponse<GoogleLoginResponse>> googleLogin(
+            @RequestBody @Valid GoogleLoginRequest request) {
+        GoogleLoginResponse response = userService.googleLogin(request);
+        return ResponseEntity.ok(ApiResponse.onSuccess(response, "구글 로그인이 완료되었습니다."));
     }
 
     @PostMapping("/logout")

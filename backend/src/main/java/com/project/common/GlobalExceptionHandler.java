@@ -5,6 +5,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import com.project.common.exception.GoogleApiErrorException;
+import com.project.common.exception.InvalidTokenException;
+import com.project.common.exception.DuplicateException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -31,19 +34,36 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.onFailure(409, e.getMessage()));
     }
 
-    // 3. IllegalArgumentException (400 or 409 depending on logic)
+    // 3. DuplicateException (409)
+    @ExceptionHandler(DuplicateException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDuplicateException(DuplicateException e) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(ApiResponse.onFailure(409, e.getMessage()));
+    }
+
+    // 4. IllegalArgumentException (400)
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiResponse<Void>> handleIllegalArgumentException(IllegalArgumentException e) {
-        // 이미 사용 중인 정보(아이디, 이메일, 닉네임) 등은 Conflict(409)로 처리
-        if (e.getMessage() != null && e.getMessage().contains("이미")) {
-            return ResponseEntity
-                    .status(HttpStatus.CONFLICT)
-                    .body(ApiResponse.onFailure(409, e.getMessage()));
-        }
-        // 그 외(비밀번호 불일치 등)는 Bad Request(400)로 처리
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(ApiResponse.onFailure(400, e.getMessage()));
+    }
+
+    // 4. InvalidTokenException (401)
+    @ExceptionHandler(InvalidTokenException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInvalidTokenException(InvalidTokenException e) {
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(ApiResponse.onFailure(401, e.getMessage()));
+    }
+
+    // 5. GoogleApiErrorException (502)
+    @ExceptionHandler(GoogleApiErrorException.class)
+    public ResponseEntity<ApiResponse<Void>> handleGoogleApiErrorException(GoogleApiErrorException e) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_GATEWAY)
+                .body(ApiResponse.onFailure(502, e.getMessage()));
     }
 
     // 4. General Exception (500)
