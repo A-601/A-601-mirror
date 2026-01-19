@@ -56,4 +56,9 @@ public class User extends BaseEntity {
         this.profileImgId = profileImgId;
         this.isTutorialViewed = false;
     }
+
+    public void markTutorialViewed() {
+        this.isTutorialViewed = true;
+    }
+
 }
