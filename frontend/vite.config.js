@@ -10,4 +10,9 @@ export default defineConfig({
       },
     }),
   ],
+  plugins: [react()],
+  define: {
+    // This polyfills 'global' to 'window' for libraries that expect it
+    global: 'window',
+  },
 })
