@@ -4,6 +4,8 @@ import PrivateRoute from './PrivateRoute';
 import PublicRoute from './PublicRoute';
 import GameMain from '../pages/Mainpage/GameMain'
 import Login from '../pages/Login/Login';
+import LobbyTest from '../pages/Lobby/LobbyTest';
+import LobbyUITest from '../pages/Lobby/LobbyUITest';
 /**
  * 라우터 설정
  */
@@ -32,6 +34,15 @@ export const router = createBrowserRouter([
     element: (
       <PrivateRoute>
         <GameMain/>
+      </PrivateRoute>
+    ),
+  },
+
+  {
+    path: '/lobby',
+    element: (
+      <PrivateRoute>
+        <LobbyUITest/>
       </PrivateRoute>
     ),
   }
