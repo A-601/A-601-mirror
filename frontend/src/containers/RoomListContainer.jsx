@@ -6,7 +6,7 @@
 */
 
 
-import { useState, useMemo, useCallback, memo } from 'react';
+import { useState, useMemo, useEffect, useCallback, memo } from 'react';
 import RoomListWrapper from '../components/common/RoomListWrapper';
 import RoomCardItem from '../components/common/RoomCardItem';
 import StyledPagination from '../components/MainPage/Pagination';
