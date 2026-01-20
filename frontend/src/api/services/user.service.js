@@ -135,7 +135,7 @@ export const userService = {
     
     async updateProfileImage(profileImageId){
         try{
-            const res=await api.put(ENDPOINTS.USER.PROFILE.UPDATE_PROFILE_IMAGE,{
+            const res=await api.patch(ENDPOINTS.USER.PROFILE.UPDATE_PROFILE_IMAGE,{
                 profile_image_id: profileImageId,
             })
             return res?.data?.result
@@ -146,7 +146,7 @@ export const userService = {
     },
     async updateNickname(newNickname) {
         try {
-            const res = await api.put(ENDPOINTS.USER.PROFILE.UPDATE_NICKNAME, {
+            const res = await api.patch(ENDPOINTS.USER.PROFILE.UPDATE_NICKNAME, {
                 nickname: (newNickname ?? '').trim(),
             })
             return res?.data?.result
@@ -166,4 +166,15 @@ export const userService = {
             throw err
         }
     },
+    async changePassword(newPassword) {
+    try {
+        const res = await api.post(ENDPOINTS.USER.PROFILE.CHANGE_PWD, {
+            new_password: newPassword,
+        })
+        return res?.data
+    } catch (err) {
+        console.error('비밀번호 변경 실패:', err)
+        throw err
+    }
+},
 }

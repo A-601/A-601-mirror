@@ -158,22 +158,7 @@ const UI = {
 
         {/* Form */}
         <form onSubmit={onSubmit} className="grid gap-4 justify-items-center">
-            {error && (
-                <div
-                style={{
-                    width: `${UI.field.width}px`,
-                    padding: '12px',
-                    borderRadius: '8px',
-                    backgroundColor: 'rgba(255, 59, 48, 0.1)',
-                    border: '1px solid rgba(255, 59, 48, 0.3)',
-                    color: '#FF3B30',
-                    fontSize: '14px',
-                    textAlign: 'center',
-                }}
-                >
-                {error}
-                </div>
-            )}
+        
             {/* 아이디 입력 */}
             <input
             value={username}
@@ -240,6 +225,18 @@ const UI = {
             >
             {isLoading ? '로그인 중...' : '로그인'}
             </button>
+            {error && (
+                <p style={{
+                    width: `${UI.field.width}px`,
+                    color: '#FFFFFF',
+                    fontFamily: UI.helperText.font.family,
+                    fontSize: UI.helperText.font.size,
+                    textAlign: 'left',
+                    marginTop: '12px',
+                }}>
+                    아이디 또는 비밀번호가 일치하지 않습니다.
+                </p>
+            )}
 
             {/* 로그인 버튼 아래 가로선 */}
             <div
