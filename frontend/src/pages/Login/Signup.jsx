@@ -1,6 +1,6 @@
 //Login.jsx
 import { useEffect } from 'react'
-import UserBackground from '../../components/common/LoginBackground'
+import UserBackground from '../../components/common/loginBackground'
 import SignupForm from '../../components/Login/SignupForm'
 
 export default function Login(){
