@@ -160,51 +160,59 @@ public class WebSocketController {
                           SimpMessageHeaderAccessor headerAccessor) {
         try {
             String userId = getUserIdFromSession(headerAccessor);
+            log.info("🎮 게임 시작 요청 - roomId: {}, userId: {}", roomId, userId);
+            
             RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
 
             if (roomInfo == null) {
-                log.warn("Room {} not found", roomId);
+                log.warn("❌ Room {} not found", roomId);
                 return;
             }
 
             // 방장 확인
             if (!roomInfo.getHostId().equals(userId)) {
-                log.warn("User {} is not the room owner of {}", userId, roomId);
+                log.warn("❌ User {} is not the room owner of {} (actual host: {})", userId, roomId, roomInfo.getHostId());
                 return;
             }
 
             // 게임 상태 변경
+            log.info("✅ 게임 상태 변경: {} -> INGAME", roomInfo.getStatus());
             roomInfo.setStatus(RoomStatus.INGAME);
             redisRoomRepository.saveRoomInfo(roomId, roomInfo);
 
             Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
             if (players == null || players.isEmpty()) {
-                log.warn("Room {} has no players to start the game", roomId);
+                log.warn("❌ Room {} has no players to start the game", roomId);
                 return;
             }
+            log.info("✅ 플레이어 수: {}", players.size());
 
             Map<String, String> assignedRoles = assignRoles(roomId, players);
             Map<String, String> alienPartners = resolveAlienPartners(assignedRoles);
             broadcastGameStart(roomId, assignedRoles, alienPartners);
+            log.info("✅ 역할 배정 완료");
 
             // 모든 플레이어 목록 브로드캐스트 (드롭다운 선택용)
             List<String> playerIds = new ArrayList<>(players.keySet());
             messagingTemplate.convertAndSend("/topic/room/" + roomId,
                 Map.of("type", "PLAYER_LIST", "players", playerIds)
             );
+            log.info("✅ 플레이어 목록 브로드캐스트: {}", playerIds);
 
             // 기존 게임 시작 알림 유지 (상태 전파)
             messagingTemplate.convertAndSend("/topic/room/" + roomId + "/game-start",
                 Map.of("message", "Game started!", "status", "INGAME")
             );
+            log.info("✅ 게임 시작 알림 전송");
 
             // 초기 게임 페이즈 설정 (GamePhaseService 사용)
             gamePhaseService.initializeGamePhase(roomId);
+            log.info("✅ 게임 페이즈 초기화 완료");
 
-            log.info("Game started in room {}", roomId);
+            log.info("🎮 게임 시작 완료 - roomId: {}", roomId);
 
         } catch (Exception e) {
-            log.error("Error starting game", e);
+            log.error("❌ 게임 시작 중 오류 - roomId: {}", roomId, e);
         }
     }
 
@@ -436,7 +444,12 @@ public class WebSocketController {
             redisRoomRepository.saveAction(roomId, phaseState.turn, action);
             log.info("밀항자 총 쏘기 액션 저장됨 - userId: {}, targetUserId: {}, turn: {}", userId, targetUserId, phaseState.turn);
 
-            // 5. 결과를 행위자에게만 개인 전송
+            // 5. 대상 플레이어 사망 처리
+            targetPlayer.setAlive(false);
+            redisRoomRepository.addPlayer(roomId, targetPlayer);
+            log.info("💀 대상 플레이어 사망 처리 - targetUserId: {}, alive: false", targetUserId);
+
+            // 6. 결과를 행위자에게만 개인 전송
             Map<String, Object> response = new HashMap<>();
             response.put("type", "PIRATE_SHOOT");
             response.put("targetUserId", targetUserId);
@@ -445,6 +458,18 @@ public class WebSocketController {
             // ✅ 개인 토픽으로 전송 (행위자에게만 결과 전달)
             messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId, response);
             log.info("✅ 밀항자 총 쏘기 결과 개인 전송 - actorUserId: {}, targetUserId: {}", userId, targetUserId);
+
+            // 7. 모든 플레이어에게 사망 알림 (공용 토픽)
+            Map<String, Object> deathNotification = new HashMap<>();
+            deathNotification.put("type", "PLAYER_DEATH");
+            Map<String, Object> deathData = new HashMap<>();
+            deathData.put("userId", targetUserId);
+            deathData.put("reason", "PIRATEKILL");
+            deathData.put("scenario", "밀항자의 총에 의해 사망하였습니다.");
+            deathNotification.put("data", deathData);
+            
+            messagingTemplate.convertAndSend("/topic/room/" + roomId, deathNotification);
+            log.info("📢 플레이어 사망 알림 브로드캐스트 - targetUserId: {}, reason: PIRATEKILL", targetUserId);
 
         } catch (Exception e) {
             log.error("밀항자 총 쏘기 중 오류", e);
