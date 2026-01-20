@@ -23,6 +23,12 @@ export const ENDPOINTS = {
             SOCIAL_LOGIN: '/api/users/oauth/google',
             LOGOUT: '/api/users/logout',
         }, 
+        PROFILE:{
+            GET_PROFILE:'/api/users/me',
+            UPDATE_PROFILE_IMAGE:'/api/users/me/profile/image',
+            UPDATE_NICKNAME:'api/users/me/updateNickname',
+            WITHDRAW:'api/users/me/withdraw',
+        },
     },
     TOKEN: {
         TOKEN:{
