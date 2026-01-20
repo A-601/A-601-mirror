@@ -153,9 +153,9 @@ public class WebSocketController {
 
     /**
      * 게임 시작
-     * /app/room/{roomId}/start
+     * /app/rooms/start/{roomId}
      */
-    @MessageMapping("/room/{roomId}/start")
+    @MessageMapping("/rooms/start/{roomId}")
     public void startGame(@DestinationVariable String roomId,
                           SimpMessageHeaderAccessor headerAccessor) {
         try {
