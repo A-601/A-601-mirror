@@ -1,8 +1,7 @@
-// src/pages/Lobby.jsx
 import React, { useState } from 'react';
 import { Card } from 'antd';
 import { createStyles } from 'antd-style';
-import { MicOff, Settings, DoorOpen, Users, MessageCircle, X } from 'lucide-react';
+import { MicOff, Users, MessageCircle, X } from 'lucide-react';
 
 /**
  * UserCam 스타일 (RoomCardItem 스타일 활용)
