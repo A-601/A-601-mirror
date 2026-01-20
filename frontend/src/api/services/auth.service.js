@@ -1,14 +1,14 @@
 // 인증 관련
 
 import { ENDPOINTS } from "../axios/endpoints"
-import api from '../axios'
+import api from '../axios';
 
 export const authService={
 
-    async login(credentials){
+    async login(credential){
         const res= await api.post(ENDPOINTS.USER.AUTH.LOGIN, {
-            login_id: credentials.loginId,
-            password: credentials.password,
+            login_id: credential.loginId,
+            password: credential.password,
         })
 
         if(!res.data.isSuccess){
@@ -18,9 +18,9 @@ export const authService={
         return res.data.result
     },
 
-    async googleLogin(credentials){
+    async googleLogin(credential){
         const res=await api.post(ENDPOINTS.USER.AUTH.SOCIAL_LOGIN, {
-            credentials,
+            credentials: credential,
         })
 
         if(!res.data.isSuccess){

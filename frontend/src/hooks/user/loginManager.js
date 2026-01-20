@@ -7,11 +7,11 @@ export const useLoginManager=()=> {
     const [isLoading, setIsLoading]=useState(false)
     const navigate= useNavigate()
 
-    const login=async (credentials) => {
+    const login=async (credential) => {
         setIsLoading(true)
         try {
             //api 호출
-            const response=await authService.login(credentials)
+            const response=await authService.login(credential)
             //accessToken 저장
             sessionStorage.setItem('access_token', response.accessToken)
             //refreshToken 저장
@@ -38,7 +38,7 @@ export const useLoginManager=()=> {
             const response=await authService.googleLogin(credential)
             sessionStorage.setItem('access_token', response.accessToken)
             sessionStorage.setItem('refresh_token', response.refreshToken)
-            setUser({id: response.id})
+            setUser(response.user)
             navigate('/main')
             return response
         }
