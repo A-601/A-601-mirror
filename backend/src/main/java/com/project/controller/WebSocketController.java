@@ -397,10 +397,26 @@ public class WebSocketController {
             }
             log.info("📋 플레이어 정보 - userId: {}, role: {}", userId, player.getRole());
 
+            // 생존 여부 확인
+            if (!player.isAlive()) {
+                log.warn("❌ 사망한 플레이어는 능력을 사용할 수 없음 - userId: {}", userId);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                    Map.of("type", "ACTION_FAILED", "message", "사망한 플레이어는 능력을 사용할 수 없습니다"));
+                return;
+            }
+
             if (!RoleStatus.PIRATE.name().equals(player.getRole())) {
                 log.warn("❌ 밀항자가 아님 - userId: {}, role: {}", userId, player.getRole());
                 messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
                     Map.of("type", "ACTION_FAILED", "message", "밀항자만 사용할 수 있습니다"));
+                return;
+            }
+
+            // 생존 여부 확인
+            if (!player.isAlive()) {
+                log.warn("❌ 사망한 플레이어는 능력을 사용할 수 없음 - userId: {}", userId);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                    Map.of("type", "ACTION_FAILED", "message", "사망한 플레이어는 능력을 사용할 수 없습니다"));
                 return;
             }
 
@@ -515,6 +531,14 @@ public class WebSocketController {
                 log.warn("❌ 영상 엔지니어가 아님 - userId: {}, role: {}", userId, player.getRole());
                 messagingTemplate.convertAndSend("/topic/room/" + roomId, 
                     Map.of("type", "ACTION_FAILED", "message", "영상 엔지니어만 사용할 수 있습니다"));
+                return;
+            }
+
+            // 생존 여부 확인
+            if (!player.isAlive()) {
+                log.warn("❌ 사망한 플레이어는 능력을 사용할 수 없음 - userId: {}", userId);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                    Map.of("type", "ACTION_FAILED", "message", "사망한 플레이어는 능력을 사용할 수 없습니다"));
                 return;
             }
 

@@ -105,7 +105,7 @@ public class GamePhaseService {
             roomInfo.setCurrentTurn(state.turn);
             roomInfo.setTimerEndTime(state.phaseStartTime + state.phaseDuration);
             redisRoomRepository.updateRoomInfo(roomId, roomInfo);
-            log.debug("Redis RoomInfo updated - roomId: {}, phase: {}, turn: {}, timerEnd: {}", 
+            log.debug("Updated room phase - roomId: {}, phase: {}, turn: {}, timerEndTime: {}",
                      roomId, state.phase, state.turn, roomInfo.getTimerEndTime());
         }
     }
