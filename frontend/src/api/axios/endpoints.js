@@ -6,7 +6,7 @@ export const ENDPOINTS = {
         DUPLICATE: {
             CHECK_ID: '/api/users/signup/check-id',
             CHECK_EMAIL: '/api/users/signup/email/check',
-            CHECK_NICKNAME: '/api/users/signup/check-nickname',
+            CHECK_NICKNAME: '/api/users/check-nickname',
         },
         USER: {
             SIGNUP: '/api/users/signup',
