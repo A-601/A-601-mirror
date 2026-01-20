@@ -12,7 +12,7 @@ import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
 @Getter
 @NoArgsConstructor
-@JsonPropertyOrder({ "login_id", "email", "password", "nickname" })
+@JsonPropertyOrder({ "email", "login_id", "password", "nickname" })
 public class UserSignupRequest {
 
     @NotBlank(message = "이메일은 필수 입력 값입니다.")
