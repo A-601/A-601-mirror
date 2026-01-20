@@ -10,6 +10,9 @@ import com.project.common.exception.InvalidTokenException;
 import com.project.common.exception.DuplicateException;
 import com.project.common.exception.TooManyRequestException;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
