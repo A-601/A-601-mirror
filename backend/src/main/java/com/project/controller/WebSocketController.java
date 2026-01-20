@@ -276,11 +276,12 @@ public class WebSocketController {
 
             Map<String, Object> payload = new HashMap<>();
             payload.put("type", "GAME_START");
-            payload.put("userId", uid);
             payload.put("data", data);
 
-            // /topic/room/{roomId}에 브로드캐스트 (클라이언트가 필터링하여 자신의 메시지만 처리)
-            messagingTemplate.convertAndSend("/topic/room/" + roomId, payload);
+            // ✅ 개인 토픽으로 전송 (각 유저에게만 자신의 역할 정보 전달)
+            messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + uid, payload);
+            
+            log.info("✅ Sent role to user: {}, role: {}", uid, role);
         }
     }
 
@@ -410,11 +411,11 @@ public class WebSocketController {
 
             // 3. 이미 사용했는지 확인 (turn별로 체크)
             Map<String, RoomAction> actions = redisRoomRepository.getActions(roomId, phaseState.turn);
-            log.info("🔍 현재 턴의 액션들 - roomId: {}, turn: {}, actions: {}", roomId, phaseState.turn, actions != null ? actions.keySet() : "null");
+            log.info("현재 턴의 액션들 - roomId: {}, turn: {}, actions: {}", roomId, phaseState.turn, actions != null ? actions.keySet() : "null");
             
             if (actions != null && actions.values().stream()
                     .anyMatch(a -> userId.equals(a.getUserId()) && RoleStatus.VIDEO_ENGINEER.name().equals(a.getRole()))) {
-                log.warn("❌ 이미 CCTV를 사용함 - userId: {}, turn: {}", userId, phaseState.turn);
+                log.warn("이미 CCTV를 사용함 - userId: {}, turn: {}", userId, phaseState.turn);
                 messagingTemplate.convertAndSend("/topic/room/" + roomId,
                     Map.of("type", "ACTION_FAILED", "message", "이미 CCTV를 사용했습니다"));
                 return;
@@ -427,21 +428,21 @@ public class WebSocketController {
                     .targetUserId(targetUserId)
                     .build();
             redisRoomRepository.saveAction(roomId, phaseState.turn, action);
-            log.info("✅ CCTV 액션 저장됨 - userId: {}, targetUserId: {}, turn: {}", userId, targetUserId, phaseState.turn);
+            log.info("CCTV 액션 저장됨 - userId: {}, targetUserId: {}, turn: {}", userId, targetUserId, phaseState.turn);
 
-            // 5. 결과 브로드캐스트
+            // 5. 결과를 행위자에게만 개인 전송
             boolean isAlien = RoleStatus.ALIEN.name().equals(targetPlayer.getRole());
             Map<String, Object> response = new HashMap<>();
             response.put("type", "VIDEO_VIEW");
-            response.put("userId", userId);  // 행위자의 userId
-            response.put("actorUserId", userId);  // 행위자의 userId (호환성)
             response.put("targetUserId", targetUserId);
             response.put("isAlien", isAlien);
-            messagingTemplate.convertAndSend("/topic/room/" + roomId, response);
-            log.info("✅ CCTV 결과 브로드캐스트 - actorUserId: {}, targetUserId: {}, isAlien: {}", userId, targetUserId, isAlien);
+            
+            // ✅ 개인 토픽으로 전송 (행위자에게만 결과 전달)
+            messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId, response);
+            log.info("✅ CCTV 결과 개인 전송 - actorUserId: {}, targetUserId: {}, isAlien: {}", userId, targetUserId, isAlien);
 
         } catch (Exception e) {
-            log.error("❌ CCTV 능력 사용 중 오류", e);
+            log.error("CCTV 능력 사용 중 오류", e);
             try {
                 messagingTemplate.convertAndSend("/topic/room/" + roomId, 
                     Map.of("type", "ACTION_FAILED", "message", "CCTV 사용 중 오류 발생: " + e.getMessage()));
