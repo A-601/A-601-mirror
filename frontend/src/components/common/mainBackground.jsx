@@ -1,7 +1,7 @@
-export default function mainbackground({children}){
-    return(
-        <div className="fixed inset-0 overflow-hidden bg-black">
-            <div>{children}</div>
+export default function MainBackground({ children }) {
+    return (
+        <div className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden">
+            {children}
         </div>
-    )
+    );
 }
