@@ -3,6 +3,7 @@ package com.project.controller;
 import com.project.common.ApiResponse;
 import com.project.common.auth.CustomUserDetails;
 import com.project.dto.mypage.GetMyInfoResponse;
+import com.project.dto.mypage.NicknameUpdateRequest;
 import com.project.service.MyPageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -10,9 +11,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 
 @Slf4j
 @RestController
@@ -38,5 +38,19 @@ public class MyPageController {
         GetMyInfoResponse response = myPageService.getMyInfo(userDetails.getUser().getId());
         log.info(">>>> [Get My Info] Success: {}", userDetails.getUsername());
         return ResponseEntity.ok(ApiResponse.onSuccess(response));
+    }
+
+    @PatchMapping("/me/updateNickName")
+    @Operation(summary = "닉네임 변경", description = "사용자의 닉네임을 변경합니다.")
+    public ResponseEntity<ApiResponse<Void>> updateNickname(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestBody @Valid NicknameUpdateRequest request) {
+
+        log.info(">>>> [Update Nickname] Request UserId: {}, New Nickname: {}", userDetails.getUsername(),
+                request.getNickname());
+        myPageService.updateNickname(userDetails.getUser().getId(), request.getNickname());
+        log.info(">>>> [Update Nickname] Success: {}", userDetails.getUsername());
+
+        return ResponseEntity.ok(ApiResponse.onSuccess(null, "닉네임이 성공적으로 변경되었습니다."));
     }
 }

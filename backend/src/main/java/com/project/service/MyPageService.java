@@ -3,6 +3,7 @@ package com.project.service;
 import com.project.domain.user.User;
 import com.project.domain.user.UserStats;
 import com.project.dto.mypage.GetMyInfoResponse;
+import com.project.common.exception.DuplicateException;
 import com.project.repository.UserRepository;
 import com.project.repository.UserStatsRepository;
 import lombok.RequiredArgsConstructor;
@@ -46,5 +47,21 @@ public class MyPageService {
         }
         // TODO: 실제 S3 또는 CDN URL 매핑 로직으로 교체 필요
         return "https://cdn.example.com/profile/" + profileImgId + ".png";
+    }
+
+    @Transactional
+    public void updateNickname(Long userId, String newNickname) {
+        // 이미 사용 중인 닉네임인지 확인 (Case Sensitive)
+        userRepository.findByNickname(newNickname)
+                .ifPresent(user -> {
+                    if (user.getNickname().equals(newNickname)) {
+                        throw new DuplicateException("이미 사용 중인 닉네임입니다.");
+                    }
+                });
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        user.updateNickname(newNickname);
     }
 }

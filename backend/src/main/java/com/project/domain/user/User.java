@@ -62,6 +62,10 @@ public class User extends BaseEntity {
         this.password = password;
     }
 
+    public void updateNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
     public void withdraw() {
         if (this.deletedAt == null) {
             this.deletedAt = LocalDateTime.now();
