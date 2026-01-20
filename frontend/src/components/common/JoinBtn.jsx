@@ -56,7 +56,7 @@ const JoinBtn = memo(({ roomId, status = 'WAITING', onJoin }) => {
     }
     
     // /lobby로 이동
-    navigate('/lobby');
+    navigate('/lobby/roomId');
   }, [roomId, config.disabled, onJoin, navigate]);
 
   return (

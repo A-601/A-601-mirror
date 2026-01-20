@@ -8,7 +8,7 @@ import FindPwd from '../pages/Login/FindPwd';
 import MyPage from '../pages/MyProfile/MyProfile';
 import GameMain from '../pages/Mainpage/GameMain'
 import LobbyUITest from '../pages/Lobby/LobbyUITest';
-
+import LobbyMain from '../pages/Lobby/LobbyMain';
 /**
  * 라우터 설정
  */
@@ -79,7 +79,10 @@ export const router = createBrowserRouter([
         <LobbyUITest/>
       </PrivateRoute>
     ),
-  }
+  },
+   { path: '/lobby/:roomId', 
+    element: <PrivateRoute><LobbyMain /></PrivateRoute> 
+  },
 
 ])
 
