@@ -1,22 +1,24 @@
-// src/router/PrivateRoute.jsx
+//private - 로그인한 유저들만 접속import { Navigate, useLocation } from 'react-router-dom'
 
-/**
- * 인증된 사용자만 접근 가능한 라우트 (1/16현재 페이지 테스트용 임시 버전)
- * 
- * TODO: 로그인 API 및 Zustand store 연동 후 실제 인증 로직 구현
- * - useAuthStore에서 isLoggedIn 상태 확인
- * - 로그인하지 않은 경우 /login으로 리다이렉트
- * 
- * 현재: 모든 사용자 접근 허용 (개발 편의)
- */
+// 임시 로그인 판별 (나중에 zustand authStore로 교체)
+const isAuthed = () => {
+    return Boolean(sessionStorage.getItem('access_token'))
+}
+
 export default function PrivateRoute({ children }) {
-  // TODO: 실제 인증 로직
-  // const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
-  // 
-  // if (!isLoggedIn) {
-  //   return <Navigate to="/login" replace />;
-  // }
+    const location = useLocation()
 
-  // 개발 중에는 모든 접근 허용
-  return children;
+    // 로그인 안 되어 있으면 → 로그인 페이지로 이동
+    if (!isAuthed()) {
+        return (
+        <Navigate
+            to="/login"
+            replace
+            state={{ from: location }}
+        />
+        )
+    }
+
+    // 로그인 되어 있으면 → children 렌더
+    return children
 }
