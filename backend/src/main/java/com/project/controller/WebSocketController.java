@@ -2,8 +2,10 @@ package com.project.controller;
 
 import com.project.domain.redis.RoomInfo;
 import com.project.domain.redis.RoomPlayer;
+import com.project.domain.redis.RoomAction;
 import com.project.domain.type.RoleStatus;
 import com.project.domain.type.RoomStatus;
+import com.project.domain.type.RoomPhases;
 import com.project.dto.ChatMessageDto;
 import com.project.dto.RoomConnectResponse;
 import com.project.dto.room.RoomJoinRequest;
@@ -349,6 +351,103 @@ public class WebSocketController {
 
         } catch (Exception e) {
             log.error("Error leaving room", e);
+        }
+    }
+
+    @MessageMapping("/game/action/cctv/{roomId}")
+    public void useCCTV(@DestinationVariable String roomId,
+                        @Payload Map<String, String> payload,
+                        SimpMessageHeaderAccessor headerAccessor) {
+        try {
+            String userId = getUserIdFromSession(headerAccessor);
+            String targetUserId = payload.get("targetUserId");
+            RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
+
+            log.info("🎥 CCTV 능력 사용 요청 - userId: {}, targetUserId: {}, payload: {}", userId, targetUserId, payload);
+
+            // 1. 기본 검증
+            if (roomInfo == null) {
+                log.warn("❌ 방이 존재하지 않음 - roomId: {}", roomId);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId, 
+                    Map.of("type", "ACTION_FAILED", "message", "방이 존재하지 않습니다"));
+                return;
+            }
+
+            RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
+            if (player == null) {
+                log.warn("❌ 플레이어를 찾을 수 없음 - userId: {}", userId);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId, 
+                    Map.of("type", "ACTION_FAILED", "message", "플레이어 정보를 찾을 수 없습니다"));
+                return;
+            }
+            log.info("📋 플레이어 정보 - userId: {}, role: {}", userId, player.getRole());
+
+            if (!RoleStatus.VIDEO_ENGINEER.name().equals(player.getRole())) {
+                log.warn("❌ 영상 엔지니어가 아님 - userId: {}, role: {}", userId, player.getRole());
+                messagingTemplate.convertAndSend("/topic/room/" + roomId, 
+                    Map.of("type", "ACTION_FAILED", "message", "영상 엔지니어만 사용할 수 있습니다"));
+                return;
+            }
+
+            RoomPlayer targetPlayer = redisRoomRepository.getPlayer(roomId, targetUserId);
+            if (targetPlayer == null) {
+                log.warn("❌ 대상 플레이어를 찾을 수 없음 - targetUserId: {}", targetUserId);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId, 
+                    Map.of("type", "ACTION_FAILED", "message", "대상 플레이어를 찾을 수 없습니다"));
+                return;
+            }
+
+            // 2. 페이즈 검증 (NIGHT만 가능)
+            GamePhaseService.GamePhaseState phaseState = gamePhaseService.getPhaseState(roomId);
+            log.info("📅 페이즈 상태 - roomId: {}, phaseState: {}", roomId, phaseState);
+            
+            if (phaseState == null || !RoomPhases.NIGHT.equals(phaseState.phase)) {
+                log.warn("❌ 밤 페이즈가 아님 - roomId: {}, phase: {}", roomId, phaseState != null ? phaseState.phase : "null");
+                messagingTemplate.convertAndSend("/topic/room/" + roomId, 
+                    Map.of("type", "ACTION_FAILED", "message", "CCTV는 밤에만 사용 가능합니다"));
+                return;
+            }
+
+            // 3. 이미 사용했는지 확인 (turn별로 체크)
+            Map<String, RoomAction> actions = redisRoomRepository.getActions(roomId, phaseState.turn);
+            log.info("🔍 현재 턴의 액션들 - roomId: {}, turn: {}, actions: {}", roomId, phaseState.turn, actions != null ? actions.keySet() : "null");
+            
+            if (actions != null && actions.values().stream()
+                    .anyMatch(a -> userId.equals(a.getUserId()) && RoleStatus.VIDEO_ENGINEER.name().equals(a.getRole()))) {
+                log.warn("❌ 이미 CCTV를 사용함 - userId: {}, turn: {}", userId, phaseState.turn);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId,
+                    Map.of("type", "ACTION_FAILED", "message", "이미 CCTV를 사용했습니다"));
+                return;
+            }
+
+            // 4. Redis에 액션 저장
+            RoomAction action = RoomAction.builder()
+                    .userId(userId)
+                    .role(RoleStatus.VIDEO_ENGINEER.name())
+                    .targetUserId(targetUserId)
+                    .build();
+            redisRoomRepository.saveAction(roomId, phaseState.turn, action);
+            log.info("✅ CCTV 액션 저장됨 - userId: {}, targetUserId: {}, turn: {}", userId, targetUserId, phaseState.turn);
+
+            // 5. 결과 브로드캐스트
+            boolean isAlien = RoleStatus.ALIEN.name().equals(targetPlayer.getRole());
+            Map<String, Object> response = new HashMap<>();
+            response.put("type", "VIDEO_VIEW");
+            response.put("userId", userId);  // 행위자의 userId
+            response.put("actorUserId", userId);  // 행위자의 userId (호환성)
+            response.put("targetUserId", targetUserId);
+            response.put("isAlien", isAlien);
+            messagingTemplate.convertAndSend("/topic/room/" + roomId, response);
+            log.info("✅ CCTV 결과 브로드캐스트 - actorUserId: {}, targetUserId: {}, isAlien: {}", userId, targetUserId, isAlien);
+
+        } catch (Exception e) {
+            log.error("❌ CCTV 능력 사용 중 오류", e);
+            try {
+                messagingTemplate.convertAndSend("/topic/room/" + roomId, 
+                    Map.of("type", "ACTION_FAILED", "message", "CCTV 사용 중 오류 발생: " + e.getMessage()));
+            } catch (Exception ex) {
+                log.error("브로드캐스트 전송 실패", ex);
+            }
         }
     }
 
