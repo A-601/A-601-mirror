@@ -177,7 +177,7 @@ const UI = {
 
         try {
             setVerifyLoading(true)
-            const loginId = await findidManager.findLoginIdByCode({ code: trimmedCode })
+            const loginId = await findidManager.findLoginIdByCode({ email: trimmedEmail, code: trimmedCode })
 
             setFoundId(loginId)
             setShowResult(true)

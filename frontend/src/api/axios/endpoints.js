@@ -4,30 +4,30 @@
 export const ENDPOINTS = {
     USER: {
         DUPLICATE: {
-            CHECK_ID: '/users/signup/check-id',
-            CHECK_EMAIL: '/users/signup/email/check',
-            CHECK_NICKNAME: '/users/signup/check-nickname',
+            CHECK_ID: '/api/users/signup/check-id',
+            CHECK_EMAIL: '/api/users/signup/email/check',
+            CHECK_NICKNAME: '/api/users/check-nickname',
         },
         USER: {
-            SIGNUP: '/users/signup',
-            FINDID: '/users/findLoginId',
-            SEND_EMAIL_CODE: '/users/signup/email/verification-code',
-            CHECK_EMAIL_CODE: '/users/signup/email/verification-code/verify',
-            GET_CHANGEPWD_CODE: '/users/password/verification-code',
-            CHECK_CHANGEPWD_CODE: '/users/password/verification-code/verify',
-            CHANGE_PWD: '/users/password/reset',
+            SIGNUP: '/api/users/signup',
+            FINDID: '/api/users/findLoginId',
+            SEND_EMAIL_CODE: '/api/users/signup/email/verification-code',
+            CHECK_EMAIL_CODE: '/api/users/signup/email/verification-code/verify',
+            GET_CHANGEPWD_CODE: '/api/users/password/verification-code',
+            CHECK_CHANGEPWD_CODE: '/api/users/password/verification-code/verify',
+            CHANGE_PWD: '/api/users/password/reset',
 
         },
         AUTH: {
-            LOGIN: '/users/login',
-            SOCIAL_LOGIN: '/users/oauth/google',
-            LOGOUT: '/users/logout',
+            LOGIN: '/api/users/login',
+            SOCIAL_LOGIN: '/api/users/oauth/google',
+            LOGOUT: '/api/users/logout',
         }, 
     },
     TOKEN: {
         TOKEN:{
-            REFRESHTOKEN: '/users/token/refresh',
-            GUESTLOGIN: '/users/guest',
+            REFRESHTOKEN: '/api/users/token/refresh',
+            GUESTLOGIN: '/api/users/guest',
         }
     }
 }

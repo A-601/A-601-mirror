@@ -6,6 +6,7 @@ import Login from '../pages/Login/Login';
 import Signup from '../pages/Login/Signup';
 import FindId from '../pages/Login/FindID';
 import FindPwd from '../pages/Login/FindPwd';
+import MyPage from '../pages/MyProfile/MyProfile';
 
 
 /**
@@ -51,6 +52,14 @@ export const router = createBrowserRouter([
     element: (
       <PublicRoute>
         <FindPwd/>
+      </PublicRoute>
+    ),
+  },
+  {
+    path: '/mypage',
+    element: (
+      <PublicRoute>
+        <MyPage/>
       </PublicRoute>
     ),
   },
