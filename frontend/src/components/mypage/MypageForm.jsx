@@ -7,6 +7,8 @@ import alien2 from "../../assets/alien2.png";
 import researcher1 from "../../assets/researcher1.png";
 
 import SelectProfileModal from "../../components/modal/selectProfileModal";
+import ChangePwdModal from "../../components/modal/changePwdModal";
+import UserExitModal from "../../components/modal/userExitModal";
 
 export default function MypageForm() {
   const [nickname, setNickname] = useState("nickname");
@@ -21,6 +23,12 @@ export default function MypageForm() {
 
   const [isEditingNickname, setIsEditingNickname] = useState(false);
   const [draftNickname, setDraftNickname] = useState(nickname);
+
+  // 비밀번호 변경 모달
+  const [isChangePwdModalOpen, setIsChangePwdModalOpen] = useState(false);
+
+  // 회원 탈퇴 모달
+  const [isUserExitModalOpen, setIsUserExitModalOpen] = useState(false);
 
   const profileImageSrc = useMemo(() => {
     switch (profile_img) {
@@ -82,12 +90,22 @@ export default function MypageForm() {
     setIsEditingNickname(false);
   };
 
+  // 비밀번호 변경 버튼 클릭 -> 모달 오픈
   const onPasswordChange = () => {
-    // TODO
+    setIsChangePwdModalOpen(true);
   };
 
+  const closeChangePwdModal = () => {
+    setIsChangePwdModalOpen(false);
+  };
+
+  // 회원 탈퇴 버튼 클릭 -> 모달 오픈
   const onWithdraw = () => {
-    // TODO
+    setIsUserExitModalOpen(true);
+  };
+
+  const closeUserExitModal = () => {
+    setIsUserExitModalOpen(false);
   };
 
   return (
@@ -123,6 +141,32 @@ export default function MypageForm() {
           profileImages={profileImages}
           selectedId={selectedId}
           onSelect={handleProfileSelect}
+        />
+      )}
+
+      {/* 비밀번호 변경 모달 */}
+      {isChangePwdModalOpen && (
+        <ChangePwdModal
+          isOpen={isChangePwdModalOpen}
+          onClose={closeChangePwdModal}
+          onSubmit={(data) => {
+            // data = { password }
+            // TODO: 비밀번호 변경 API 연결
+            console.log("변경할 비밀번호:", data.password);
+          }}
+        />
+      )}
+
+      {/* 회원 탈퇴 모달 */}
+      {isUserExitModalOpen && (
+        <UserExitModal
+          isOpen={isUserExitModalOpen}
+          onClose={closeUserExitModal}
+          onConfirm={() => {
+            // TODO: 회원 탈퇴 API 연결
+            console.log("회원 탈퇴 확정");
+            closeUserExitModal();
+          }}
         />
       )}
 
@@ -173,7 +217,11 @@ export default function MypageForm() {
           </div>
 
           <div className="flex items-center gap-[25px]">
-            <img src={alien2} alt="alien" className="w-[90px] h-[90px] object-contain" />
+            <img
+              src={alien2}
+              alt="alien"
+              className="w-[90px] h-[90px] object-contain"
+            />
             <span className={statRowTextStyle}>Alien Wins :</span>
             <span className={statValueTextStyle}>{alien_wins}</span>
           </div>
