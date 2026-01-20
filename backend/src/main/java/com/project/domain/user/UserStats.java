@@ -4,6 +4,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.LastModifiedDate;
@@ -27,4 +28,15 @@ public class UserStats {
 
     @LastModifiedDate
     private LocalDateTime updatedAt;
+
+    @Builder
+    public UserStats(Long userId) {
+        this.userId = userId;
+        this.totalGames = 0;
+        this.humanWinCount = 0;
+        this.humanLossCount = 0;
+        this.alienWinCount = 0;
+        this.alienLossCount = 0;
+        this.updatedAt = LocalDateTime.now();
+    }
 }
