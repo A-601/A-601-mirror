@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     tailwindcss(), 
   ],
-  plugins: [react()],
+
   define: {
     // This polyfills 'global' to 'window' for libraries that expect it
     global: 'window',
