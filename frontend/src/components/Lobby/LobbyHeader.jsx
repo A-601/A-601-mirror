@@ -1,9 +1,8 @@
-// src/components/Lobby/LobbyHeader.jsx
 import { memo } from 'react';
 import { Users } from 'lucide-react';
 
 /**
- * 로비 헤더 컴포넌트
+ * 로비 헤더 컴포넌트 - 추후 교체 예정
  * 
  * @param {string} title - 방 제목
  * @param {number} currentUsers - 현재 인원
