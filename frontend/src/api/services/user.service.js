@@ -122,4 +122,48 @@ export const userService = {
         console.log(res)
         return res
     },
+
+    async getProfile(){
+        try{
+            const res=await api.get(ENDPOINTS.USER.PROFILE.GET_PROFILE)
+            return res?.data?.result
+        } catch(err){
+            console.error('프로필 조회 실패:', err)
+            throw err
+        }
+    },
+    
+    async updateProfileImage(profileImageId){
+        try{
+            const res=await api.put(ENDPOINTS.USER.PROFILE.UPDATE_PROFILE_IMAGE,{
+                profile_image_id: profileImageId,
+            })
+            return res?.data?.result
+        } catch(err){
+            console.error('프로필 이미지 변경 실패', err)
+            throw err
+        }
+    },
+    async updateNickname(newNickname) {
+        try {
+            const res = await api.put(ENDPOINTS.USER.PROFILE.UPDATE_NICKNAME, {
+                nickname: (newNickname ?? '').trim(),
+            })
+            return res?.data?.result
+        } catch (err) {
+            console.error('닉네임 변경 실패:', err)
+            throw err
+        }
+    },
+    
+    
+    async withdrawUser() {
+        try {
+            const res = await api.delete(ENDPOINTS.USER.PROFILE.WITHDRAW)
+            return res?.data?.result
+        } catch (err) {
+            console.error('회원 탈퇴 실패:', err)
+            throw err
+        }
+    },
 }
