@@ -6,7 +6,7 @@ const PrimeBtn = ({ icon, label, color, primary, onClick }) => (
       alignItems: 'center',
       gap: 8,
       padding: '12px 20px',
-      background: primary ? color : '##870D0F',
+      background: primary ? color : '#870D0F',
       border: `2px solid ${color}`,
       borderRadius: 8,
       color: '#fff',
