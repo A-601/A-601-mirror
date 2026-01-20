@@ -1,3 +1,11 @@
+/*
+- searchKeyword prop 추가하여 검색어 기반 필터링
+- 검색어 변경 시 1페이지로 자동 리셋(73번째 줄)
+- 검색 결과 없을 때 안내 메시지 표시
+- API 연동 대비 구조 설계 (GET /rooms/search?title=&page=)
+*/
+
+
 import { useState, useMemo, useCallback, memo } from 'react';
 import RoomListWrapper from '../components/common/RoomListWrapper';
 import RoomCardItem from '../components/common/RoomCardItem';
