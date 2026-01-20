@@ -61,5 +61,50 @@ export const userService = {
         nickname,
         })
     },
+
+    async sendSignupEmailCode(email) {
+        const value = (email ?? '').trim()
+        return api.post(ENDPOINTS.USER.USER.SEND_EMAIL_CODE, { email: value })
+    },
+
+    async verifySignupEmailCode(email, code) {
+        const e = (email ?? '').trim()
+        const c = (code ?? '').trim()
+        return api.post(ENDPOINTS.USER.USER.CHECK_EMAIL_CODE, { email: e, code: c })
+    },
+
+    async findLoginId(code) {
+        const value = (code ?? '').trim()
+        return api.post(ENDPOINTS.USER.USER.FINDID, {
+        code: value,
+        })
+    },
+
+    async sendPasswordResetCode(loginId, email) {
+        const id = (loginId ?? '').trim()
+        const em = (email ?? '').trim()
+        return api.post(ENDPOINTS.USER.USER.GET_CHANGEPWD_CODE, {
+        login_id: id,
+        email: em,
+        })
+    },
     
+    async verifyPasswordResetCode(loginId, email, code) {
+        const id = (loginId ?? '').trim()
+        const em = (email ?? '').trim()
+        const c = (code ?? '').trim()
+        return api.post(ENDPOINTS.USER.USER.CHECK_CHANGEPWD_CODE, {
+        login_id: id,
+        email: em,
+        code: c,
+        })
+    },
+
+    async resetPassword(resetToken, newPassword) {
+        const token = (resetToken ?? '').trim()
+        return api.post(ENDPOINTS.USER.USER.CHANGE_PWD, {
+        reset_token: token,
+        new_password: newPassword ?? '',
+        })
+    },
 }

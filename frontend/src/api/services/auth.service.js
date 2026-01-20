@@ -1,7 +1,7 @@
 // 인증 관련
 
 import { ENDPOINTS } from "../axios/endpoints"
-import api from '../axios/index';
+import api from '../axios'
 
 export const authService={
 
