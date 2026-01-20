@@ -4,6 +4,7 @@ import com.project.domain.user.User;
 import com.project.dto.TutorialResponse;
 import com.project.dto.user.EmailCodeVerificationRequest;
 import com.project.dto.user.EmailVerificationRequest;
+import com.project.dto.user.FindLoginIdRequest;
 import com.project.dto.user.LoginRequest;
 import com.project.dto.user.ReissueRequest;
 import com.project.dto.user.ReissueResponse;
@@ -53,10 +54,16 @@ public class UserService {
     @Transactional
     public void sendVerificationCode(EmailVerificationRequest request) {
         String email = request.getEmail();
-        String purpose = "SIGNUP"; // Default purpose for now
+        String purpose = request.getPurpose();
 
-        if (userRepository.existsByEmail(email)) {
-            throw new DuplicateException("이미 가입된 이메일입니다.");
+        if ("SIGNUP".equals(purpose)) {
+            if (userRepository.existsByEmail(email)) {
+                throw new DuplicateException("이미 가입된 이메일입니다.");
+            }
+        } else if ("FIND_ID".equals(purpose)) {
+            if (!userRepository.existsByEmail(email)) {
+                throw new IllegalArgumentException("가입되지 않은 이메일입니다.");
+            }
         }
 
         if (redisAuthRepository.hasCooldown(email, purpose)) {
@@ -459,7 +466,15 @@ public class UserService {
     // --- Find Login ID ---
 
     @Transactional(readOnly = true)
-    public String findLoginId(String email) {
+    public String findLoginId(FindLoginIdRequest request) {
+        String email = request.getEmail();
+        String code = request.getCode();
+
+        // 인증 코드 검증
+        if (!redisAuthRepository.verificationCode(email, code, "FIND_ID")) {
+            throw new IllegalArgumentException("인증번호가 일치하지 않거나 만료되었습니다.");
+        }
+
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("해당 이메일로 가입된 계정을 찾을 수 없습니다."));
         return user.getLoginId();
@@ -497,7 +512,7 @@ public class UserService {
         }
 
         user.markTutorialViewed();
-        String videoUrl = "https://s3.media.com/mp4"; 
+        String videoUrl = "https://s3.media.com/mp4";
         return TutorialResponse.builder()
                 .tutorialViewed(false)
                 .url(videoUrl)

@@ -16,8 +16,6 @@ import com.project.dto.user.LogoutResponse;
 import com.project.dto.user.NicknameCheckRequest;
 import com.project.dto.user.NicknameCheckResponse;
 import com.project.dto.user.FindLoginIdRequest;
-import com.project.dto.user.NicknameCheckResponse;
-import com.project.dto.user.FindLoginIdRequest;
 import com.project.dto.user.FindLoginIdResponse;
 import com.project.dto.user.PasswordResetRequest;
 import com.project.dto.user.ReissueRequest;
@@ -153,7 +151,7 @@ public class UserController {
     @Operation(summary = "아이디 찾기", description = "이메일을 입력받아 가입된 아이디를 반환합니다.")
     public ResponseEntity<ApiResponse<FindLoginIdResponse>> findLoginId(
             @RequestBody @Valid FindLoginIdRequest request) {
-        String loginId = userService.findLoginId(request.getEmail());
+        String loginId = userService.findLoginId(request);
         return ResponseEntity.ok(ApiResponse.onSuccess(new FindLoginIdResponse(loginId)));
     }
 
@@ -181,6 +179,7 @@ public class UserController {
             @RequestBody @Valid PasswordResetRequest.ResetPassword request) {
         userService.resetPassword(request);
         return ResponseEntity.ok(ApiResponse.onSuccess());
+    }
 
     @Operation(summary = "최초 로그인 튜토리얼 확인", description = "유저의 튜토리얼 시청 여부와 영상을 반환합니다.")
     @GetMapping("/tutorial")
