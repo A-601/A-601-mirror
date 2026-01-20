@@ -1,4 +1,4 @@
-// src/components/Lobby/ControlBar.jsx
+
 import { memo, useCallback } from 'react';
 
 /**
