@@ -6,21 +6,22 @@ import aiImg from "../../assets/ai.png";
 import alien2 from "../../assets/alien2.png";
 import researcher1 from "../../assets/researcher1.png";
 
-//import SelectProfileModal from "../../components/modal/selectProfileModal";
+import SelectProfileModal from "../../components/modal/selectProfileModal";
 
 export default function MypageForm() {
-  const nickname = "nickname";
+  const [nickname, setNickname] = useState("nickname");
   const total_game = 0;
   const alien_wins = 0;
   const human_wins = 0;
 
-  // 서버에서 내려온 프로필 이미지 id라고 가정
   const profile_img = 1;
 
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(profile_img);
 
-  // profile_img 값에 따라 실제 이미지 매핑 (현재는 1 -> alien1)
+  const [isEditingNickname, setIsEditingNickname] = useState(false);
+  const [draftNickname, setDraftNickname] = useState(nickname);
+
   const profileImageSrc = useMemo(() => {
     switch (profile_img) {
       case 1:
@@ -30,18 +31,15 @@ export default function MypageForm() {
     }
   }, [profile_img]);
 
-  // 모달에서 사용할 이미지 리스트 (현재는 1개만)
   const profileImages = useMemo(
     () => [
       { id: 1, src: alien1 },
-      // 추후 확장 시:
       // { id: 2, src: alien2 },
       // { id: 3, src: researcher1 },
     ],
     []
   );
 
-  const labelStyle = "text-white text-[22px] font-bold w-[170px] text-left";
   const inputWidthStyle = "w-[520px]";
   const inputBgStyle =
     "bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.18)_0%,rgba(19,7,29,1)_50%,rgba(12,7,19,1)_100%)] border-[#ff0000]/25 focus:border-[#ff0000]/70 outline-none";
@@ -55,39 +53,52 @@ export default function MypageForm() {
     transition-all hover:scale-105 hover:brightness-125 active:scale-95
   `;
 
-  const statRowTextStyle = "text-white text-[22px] font-bold";
-  const statValueTextStyle = "text-[#ff1c1c] text-[22px] font-black";
+  const statRowTextStyle = "text-white text-[28px] font-bold";
+  const statValueTextStyle = "text-[#ff1c1c] text-[28px] font-black";
 
   const openProfileModal = () => setIsProfileModalOpen(true);
   const closeProfileModal = () => setIsProfileModalOpen(false);
 
-  // 모달에서 선택된 프로필 반영 (현재 컴포넌트 내부에서만 처리)
   const handleProfileSelect = (pickedId) => {
     setSelectedId(pickedId);
     closeProfileModal();
   };
 
-  const onNicknameChange = () => {
-    // TODO: 닉네임 변경 모달/페이지 연결
+  const onNicknameEditStart = () => {
+    setDraftNickname(nickname);
+    setIsEditingNickname(true);
+  };
+
+  const onNicknameEditCancel = () => {
+    setDraftNickname(nickname);
+    setIsEditingNickname(false);
+  };
+
+  const onNicknameEditSubmit = async () => {
+    // TODO: 추후 API 호출 함수 (지금은 공란)
+    // await updateNicknameApi(draftNickname);
+
+    setNickname(draftNickname);
+    setIsEditingNickname(false);
   };
 
   const onPasswordChange = () => {
-    // TODO: 비밀번호 변경 페이지 연결
+    // TODO
   };
 
   const onWithdraw = () => {
-    // TODO: 회원탈퇴 확인 모달/로직 연결
+    // TODO
   };
 
   return (
     <div className="w-full flex flex-col items-center">
-      {/* 프로필 이미지 영역 (profile_img 하나만 표시) */}
+      {/* 프로필 이미지 */}
       <div className="mb-12">
         <div
           onClick={openProfileModal}
           className={`
             relative cursor-pointer transition-all duration-300 ease-out
-            w-[100px] h-[100px] rounded-full border-2 flex items-center justify-center
+            w-[130px] h-[130px] rounded-full border-2 flex items-center justify-center
             ${
               selectedId === profile_img
                 ? "border-[#ff0000] scale-115 shadow-[0_0_20px_rgba(255,0,0,0.9)]"
@@ -104,67 +115,74 @@ export default function MypageForm() {
         </div>
       </div>
 
-      {/* 모달 */}
-      {/* {isProfileModalOpen && (
-        // <SelectProfileModal
+      {/* 프로필 모달 */}
+      {isProfileModalOpen && (
+        <SelectProfileModal
           isOpen={isProfileModalOpen}
           onClose={closeProfileModal}
           profileImages={profileImages}
           selectedId={selectedId}
           onSelect={handleProfileSelect}
         />
-      )} */}
+      )}
 
-      {/* 닉네임 표시 + 닉네임 변경 버튼 */}
+      {/* 닉네임 영역 */}
       <div className="flex items-center justify-center w-full gap-[20px] mb-8">
-        <label className={labelStyle}>닉네임</label>
+        {/* 닉네임 칸: 보기 모드(div) / 편집 모드(input) */}
+        {!isEditingNickname ? (
+          <div
+            className={`${inputWidthStyle} w-[447.39px] h-[55px] px-[15px] text-white text-[28px] ${inputBgStyle} border-2 rounded-[10px] flex items-center`}
+          >
+            {nickname}
+          </div>
+        ) : (
+          <input
+            value={draftNickname}
+            onChange={(e) => setDraftNickname(e.target.value)}
+            className={`${inputWidthStyle} w-[447.39px] h-[55px] px-[15px] text-white text-[28px] ${inputBgStyle} border-2 rounded-[10px] flex items-center`}
+            autoFocus
+          />
+        )}
 
-        <div
-          className={`${inputWidthStyle} h-[52px] px-[15px] text-white text-[18px] ${inputBgStyle} border-2 rounded-[10px] flex items-center`}
-        >
-          {nickname}
-        </div>
-
-        <button onClick={onNicknameChange} className={buttonStyle}>
-          닉네임 변경
-        </button>
+        {/* 버튼 영역: 보기 모드(1개) / 편집 모드(2개) */}
+        {!isEditingNickname ? (
+          <button onClick={onNicknameEditStart} className={buttonStyle}>
+            닉네임 변경
+          </button>
+        ) : (
+          <div className="flex items-center gap-[20px]">
+            <button onClick={onNicknameEditSubmit} className={buttonStyle}>
+              변경하기
+            </button>
+            <button onClick={onNicknameEditCancel} className={buttonStyle}>
+              취소
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* 전적/통계 3줄 표시 */}
+      {/* 전적/통계 */}
       <div className="flex items-start justify-center w-full gap-[20px] mb-10">
-        <label className={labelStyle}>전적</label>
-
         <div
-          className={`${inputWidthStyle} px-[18px] py-[14px] ${inputBgStyle} border-2 rounded-[10px]`}
+          className={`${inputWidthStyle} w-[750px] h-[280px] ${inputBgStyle} border-2 rounded-[10px] pl-43`}
         >
-          {/* Total Game */}
-          <div className="flex items-center gap-[14px] py-[8px]">
-            <img
-              src={aiImg}
-              alt="ai"
-              className="w-[34px] h-[34px] object-contain"
-            />
+          <div className="flex items-center gap-[25px]">
+            <img src={aiImg} alt="ai" className="w-[90px] h-[90px] object-contain" />
             <span className={statRowTextStyle}>Total Game :</span>
             <span className={statValueTextStyle}>{total_game}</span>
           </div>
 
-          {/* Alien Wins */}
-          <div className="flex items-center gap-[14px] py-[8px]">
-            <img
-              src={alien2}
-              alt="alien"
-              className="w-[34px] h-[34px] object-contain"
-            />
+          <div className="flex items-center gap-[25px]">
+            <img src={alien2} alt="alien" className="w-[90px] h-[90px] object-contain" />
             <span className={statRowTextStyle}>Alien Wins :</span>
             <span className={statValueTextStyle}>{alien_wins}</span>
           </div>
 
-          {/* Human Wins */}
-          <div className="flex items-center gap-[14px] py-[8px]">
+          <div className="flex items-center gap-[25px]">
             <img
               src={researcher1}
               alt="researcher"
-              className="w-[34px] h-[34px] object-contain"
+              className="w-[90px] h-[90px] object-contain"
             />
             <span className={statRowTextStyle}>Human Wins :</span>
             <span className={statValueTextStyle}>{human_wins}</span>
@@ -172,7 +190,7 @@ export default function MypageForm() {
         </div>
       </div>
 
-      {/* 하단 버튼 2개 */}
+      {/* 하단 버튼 */}
       <div className="flex items-center justify-center w-full gap-[30px]">
         <button onClick={onPasswordChange} className={buttonStyle}>
           비밀번호변경

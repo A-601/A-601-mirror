@@ -22,7 +22,7 @@ const profileImages = [
   { id: 8, src: videoEngineer, name: "Video Engineer" },
 ];
 
-export const SelectProfileModal = ({ isOpen, onSelect, onClose }) => {
+export default function SelectProfileModal ({ isOpen, onSelect, onClose }) {
   const [selectedId, setSelectedId] = useState(null);
 
   if (!isOpen) return null;
