@@ -32,19 +32,19 @@ export default function ModalSquare({ children }) {
         }}
         >
         {/* 실제 ModalSquare */}
-        <div
-            className="
-            w-full h-full
-            bg-[#0c0713]
-            border border-[#ff0000]
-            rounded-[32px]
-            shadow-[0_0_30px_rgba(255,0,0,0.6)]
-            p-8
-            flex flex-col
-            "
-        >
-            {children}
-        </div>
+            <div
+                className="
+                w-full h-full
+                bg-[#0c0713]
+                border border-[#ff0000]
+                rounded-[32px]
+                shadow-[0_0_30px_rgba(255,0,0,0.6)]
+                p-8 !pt-[40px]
+                flex flex-col
+                "
+            >
+                {children}
+            </div>
         </div>
     );
 }

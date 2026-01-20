@@ -80,7 +80,7 @@ export default function ChangePasswordModal({ isOpen, onClose, onSubmit }) {
             className="flex flex-col gap-[30px] items-center w-full"
             >
             {/* 비밀번호 */}
-            <div className="flex items-center justify-center w-full gap-[20px]">
+            <div className="flex items-center justify-center w-full gap-[20px] !mt-8">
                 <label className={labelStyle}>비밀번호</label>
                 <input
                 type="password"
@@ -126,7 +126,7 @@ export default function ChangePasswordModal({ isOpen, onClose, onSubmit }) {
             </div>
 
             {/* 변경 버튼 */}
-            <div className="mt-[10px]">
+            <div className="!mt-[10px]">
                 <button type="submit" className={buttonStyle}>
                 변경하기
                 </button>

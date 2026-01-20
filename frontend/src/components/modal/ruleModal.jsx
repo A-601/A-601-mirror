@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { LeftCircleOutlined, LeftOutlined, RightCircleOutlined, RightOutlined} from '@ant-design/icons';
 
-export const RuleModal = ({ isOpen, onClose }) => {
+export default function RuleModal({ isOpen, onClose }) {
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const handlePrevious = () => {

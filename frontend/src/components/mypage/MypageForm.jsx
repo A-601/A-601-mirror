@@ -95,6 +95,17 @@ export default function MypageForm() {
     transition-all hover:scale-105 hover:brightness-125 active:scale-95
   `;
 
+  // 편집모드 전용 (작은 버튼)
+  const editButtonStyle = `
+    w-[140px] h-[55px] rounded-[10px]
+    border border-[#ff1c1c]
+    text-white text-[24px] font-bold
+    bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
+    shadow-[0_0_25px_rgba(255,0,0,0.5)]
+    transition-all hover:scale-105 hover:brightness-125 active:scale-95
+  `;
+
+
   const statRowTextStyle = "text-white text-[28px] font-bold";
   const statValueTextStyle = "text-[#ff1c1c] text-[28px] font-black";
 
@@ -176,7 +187,7 @@ export default function MypageForm() {
   }
 
   return (
-    <div className="w-full flex flex-col items-center">
+    <div className="w-full flex flex-col items-center gap-[30px]">
       {/* 프로필 이미지 */}
       <div className="mb-12">
         <div
@@ -239,7 +250,6 @@ export default function MypageForm() {
 
       {/* 닉네임 영역 */}
       <div className="flex items-center justify-center w-full gap-[20px] mb-8">
-        {/* 닉네임 칸: 보기 모드(div) / 편집 모드(input) */}
         {!isEditingNickname ? (
           <div
             className={`${inputWidthStyle} w-[447.39px] h-[55px] px-[15px] text-white text-[28px] ${inputBgStyle} border-2 rounded-[10px] flex items-center`}
@@ -250,7 +260,7 @@ export default function MypageForm() {
           <input
             value={draftNickname}
             onChange={(e) => setDraftNickname(e.target.value)}
-            className={`${inputWidthStyle} w-[447.39px] h-[55px] px-[15px] text-white text-[28px] ${inputBgStyle} border-2 rounded-[10px] flex items-center`}
+            className={`${inputWidthStyle} w-[320px] md:w-[435px] h-[55px] px-[15px] text-white text-[28px] ${inputBgStyle} border-2 rounded-[10px] flex items-center`}
             autoFocus
           />
         )}
@@ -261,11 +271,11 @@ export default function MypageForm() {
             닉네임 변경
           </button>
         ) : (
-          <div className="flex items-center gap-[20px]">
-            <button onClick={onNicknameEditSubmit} className={buttonStyle}>
+          <div className="flex items-center gap-[14px]">
+            <button onClick={onNicknameEditSubmit} className={editButtonStyle}>
               변경하기
             </button>
-            <button onClick={onNicknameEditCancel} className={buttonStyle}>
+            <button onClick={onNicknameEditCancel} className={editButtonStyle}>
               취소
             </button>
           </div>
@@ -277,13 +287,13 @@ export default function MypageForm() {
         <div
           className={`${inputWidthStyle} w-[750px] h-[280px] ${inputBgStyle} border-2 rounded-[10px] pl-43`}
         >
-          <div className="flex items-center gap-[25px]">
+          <div className="flex items-center gap-[25px] !ml-35">
             <img src={aiImg} alt="ai" className="w-[90px] h-[90px] object-contain" />
             <span className={statRowTextStyle}>Total Game :</span>
             <span className={statValueTextStyle}>{total_games}</span>
           </div>
 
-          <div className="flex items-center gap-[25px]">
+          <div className="flex items-center gap-[25px] !ml-35">
             <img
               src={alien2}
               alt="alien"
@@ -293,7 +303,7 @@ export default function MypageForm() {
             <span className={statValueTextStyle}>{wins_alien}</span>
           </div>
 
-          <div className="flex items-center gap-[25px]">
+          <div className="flex items-center gap-[25px] !ml-35">
             <img
               src={researcher1}
               alt="researcher"

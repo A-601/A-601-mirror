@@ -11,6 +11,10 @@ import CreateRoomBtn from '../../components/MainPage/CreateRoomBtn';
 import QuickStartBtn from '../../components/MainPage/QuickStartBtn';
 import PrimeBtn from '../../components/common/PrimeBtn';
 
+import Header from '../../components/common/Header';
+import CreateRoomModal from '../../components/modal/createRoomModal';
+import RuleModal from '../../components/modal/ruleModal';
+
 /**
  * 게임 메인 페이지
  * 
@@ -19,6 +23,9 @@ import PrimeBtn from '../../components/common/PrimeBtn';
 export default function GameMain() {
   // 검색 키워드 상태
   const [searchKeyword, setSearchKeyword] = useState('');
+
+  const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false);
+  const [isRuleOpen, setIsRuleOpen] = useState(false);
 
   /**
    * 검색 실행 핸들러
@@ -34,6 +41,7 @@ export default function GameMain() {
 
   return (
     <div className="min-h-screen bg-space-dark flex flex-col items-center justify-center">
+      <Header/>
       {/* 상단 컨트롤 영역 */}
       <div
         style={{
@@ -45,12 +53,33 @@ export default function GameMain() {
       >
         <SearchInput onSearch={handleSearch} />
         <QuickStartBtn label="빠른참가하기" color="#870D0F" />
-        <CreateRoomBtn label="방 생성하기" color="#870D0F" />
-        <PrimeBtn label="룰" color="#870D0F" />
+        <CreateRoomBtn
+          label="방 생성하기"
+          color="#870D0F"
+          onClick={() => setIsCreateRoomOpen(true)}
+        />
+        <PrimeBtn
+          label="룰"
+          color="#870D0F"
+          onClick={() => setIsRuleOpen(true)}
+        />
+
       </div>
 
       {/* 방 목록 */}
       <RoomListContainer searchKeyword={searchKeyword} />
+
+      {/* 방 생성 모달 */}
+      <CreateRoomModal
+        isOpen={isCreateRoomOpen}
+        onClose={() => setIsCreateRoomOpen(false)}
+      />
+
+      <RuleModal
+        isOpen={isRuleOpen}
+        onClose={() => setIsRuleOpen(false)}
+      />
+
     </div>
   );
 }
