@@ -2,7 +2,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLoginManager } from '../../hooks/user/loginManager'
-import { useGoogleLogin } from '@react-oauth/google' 
+import { GoogleLogin } from '@react-oauth/google'
+import { useRef } from 'react'
 
 
 const UI = {
@@ -87,8 +88,9 @@ const UI = {
     const navigate = useNavigate()
     const [username, setUsername] = useState('')
     const [password, setPassword] = useState('')
-    const { login, googleLogin, isLoading } = useLoginManager() // ← 추가
-    const [error, setError] = useState('') // ← 수정
+    const { login, googleLogin, isLoading } = useLoginManager() 
+    const [error, setError] = useState('') 
+    const googleButtonRef=useRef(null)
 
     const commonBoxStyle = {
         width: `${UI.field.width}px`,
@@ -111,20 +113,23 @@ const UI = {
         }
     }
 
-    const handleGoogleLogin = useGoogleLogin({
-    onSuccess: async (tokenResponse) => {
-      try {
-        setError('')
-        
-        await googleLogin(tokenResponse.access_token)
-      } catch (err) {
-        setError(err.message || '구글 로그인에 실패했습니다.')
-      }
-        },
-        onError: () => {
+    const handleGoogleSuccess = async (credentialResponse) => {
+    try {
+      setError('')
+      console.log('🔍 Google credential:', credentialResponse.credential)
+      await googleLogin(credentialResponse.credential) // 
+    } catch (err) {
+      setError(err.message || '구글 로그인에 실패했습니다.')
+        }
+    }
+    const handleCustomButtonClick = () => {
+    
+    googleButtonRef.current?.querySelector('div[role="button"]')?.click()
+  }
+
+    const handleGoogleError = () => {
         setError('구글 로그인이 취소되었습니다.')
-        },
-    })
+    }
    
 
     const onSignup = () => {
@@ -257,9 +262,19 @@ const UI = {
                 justifyContent: 'space-between',
             }}
             >
+            {/* 숨겨진 GoogleLogin */}
+            <div ref={googleButtonRef} style={{ display: 'none' }}>
+                <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={handleGoogleError}
+                useOneTap={false}
+                />
+            </div>
+
+            {/* 커스텀 Google 버튼 */}
             <button
                 type="button"
-                onClick={() => handleGoogleLogin()} 
+                onClick={handleCustomButtonClick}
                 disabled={isLoading}
                 className="select-none transition active:scale-[0.99]"
                 style={{
@@ -267,13 +282,12 @@ const UI = {
                 height: `${UI.subButtons.height}px`,
                 borderRadius: `${UI.subButtons.radius}px`,
                 background: `linear-gradient(90deg, ${UI.subButtons.gradientLeft}, ${UI.subButtons.gradientRight})`,
-                border: `1px solid ${UI.subButtons.border}`,
                 color: UI.subButtons.textColor,
                 fontFamily: UI.subButtons.font.family,
                 fontWeight: UI.subButtons.font.weight,
                 fontSize: UI.subButtons.font.size,
                 cursor: isLoading ? 'not-allowed' : 'pointer',
-                opacity: isLoading ? 0.6 :1,
+                opacity: isLoading ? 0.6 : 1,
                 }}
             >
                 Google
