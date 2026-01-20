@@ -1,6 +1,8 @@
 package com.project.controller;
 
 import com.project.domain.redis.RoomInfo;
+import com.project.domain.redis.RoomPlayer;
+import com.project.domain.type.RoleStatus;
 import com.project.domain.type.RoomStatus;
 import com.project.dto.ChatMessageDto;
 import com.project.dto.RoomConnectResponse;
@@ -19,6 +21,10 @@ import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.stereotype.Controller;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Slf4j
@@ -169,7 +175,17 @@ public class WebSocketController {
             roomInfo.setStatus(RoomStatus.INGAME);
             redisRoomRepository.saveRoomInfo(roomId, roomInfo);
 
-            // 게임 시작 이벤트 발행
+            Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
+            if (players == null || players.isEmpty()) {
+                log.warn("Room {} has no players to start the game", roomId);
+                return;
+            }
+
+            Map<String, String> assignedRoles = assignRoles(roomId, players);
+            Map<String, String> alienPartners = resolveAlienPartners(assignedRoles);
+            broadcastGameStart(roomId, assignedRoles, alienPartners);
+
+            // 기존 게임 시작 알림 유지 (상태 전파)
             messagingTemplate.convertAndSend("/topic/room/" + roomId + "/game-start",
                 Map.of("message", "Game started!", "status", "INGAME")
             );
@@ -181,6 +197,88 @@ public class WebSocketController {
 
         } catch (Exception e) {
             log.error("Error starting game", e);
+        }
+    }
+
+    private Map<String, String> assignRoles(String roomId, Map<String, RoomPlayer> players) {
+        List<String> userIds = new ArrayList<>(players.keySet());
+        Collections.shuffle(userIds);
+
+        List<RoleStatus> rolePool = buildRolePool(userIds.size());
+        Map<String, String> assignedRoles = new HashMap<>();
+
+        for (int i = 0; i < userIds.size(); i++) {
+            String uid = userIds.get(i);
+            RoleStatus role = rolePool.get(i);
+
+            RoomPlayer player = players.get(uid);
+            player.setRole(role.name());
+            redisRoomRepository.addPlayer(roomId, player);
+
+            assignedRoles.put(uid, role.name());
+        }
+
+        return assignedRoles;
+    }
+
+    private List<RoleStatus> buildRolePool(int playerCount) {
+        List<RoleStatus> roles = new ArrayList<>();
+
+        // 6인 이하: ALIEN 1명, 7인 이상: ALIEN 2명
+        int alienCount = playerCount >= 7 ? 2 : 1;
+        for (int i = 0; i < alienCount; i++) {
+            roles.add(RoleStatus.ALIEN);
+        }
+
+        // 고정 직업: SYSTEM_ENGINEER, VIDEO_ENGINEER, STOWAWAY 각 1명
+        roles.add(RoleStatus.SYSTEM_ENGINEER);
+        roles.add(RoleStatus.VIDEO_ENGINEER);
+        roles.add(RoleStatus.STOWAWAY);
+
+        // 나머지는 모두 HUMAN
+        while (roles.size() < playerCount) {
+            roles.add(RoleStatus.HUMAN);
+        }
+
+        Collections.shuffle(roles);
+        return roles;
+    }
+
+    private Map<String, String> resolveAlienPartners(Map<String, String> assignedRoles) {
+        List<String> aliens = new ArrayList<>();
+        for (Map.Entry<String, String> entry : assignedRoles.entrySet()) {
+            if (RoleStatus.ALIEN.name().equals(entry.getValue())) {
+                aliens.add(entry.getKey());
+            }
+        }
+
+        Map<String, String> partnerMap = new HashMap<>();
+        if (aliens.size() == 2) {
+            partnerMap.put(aliens.get(0), aliens.get(1));
+            partnerMap.put(aliens.get(1), aliens.get(0));
+        } else if (aliens.size() == 1) {
+            partnerMap.put(aliens.get(0), "");
+        }
+        return partnerMap;
+    }
+
+    private void broadcastGameStart(String roomId, Map<String, String> assignedRoles, Map<String, String> alienPartners) {
+        for (Map.Entry<String, String> entry : assignedRoles.entrySet()) {
+            String uid = entry.getKey();
+            String role = entry.getValue();
+            String another = alienPartners.getOrDefault(uid, "");
+
+            Map<String, Object> data = new HashMap<>();
+            data.put("role", role);
+            data.put("another", another);
+
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("type", "GAME_START");
+            payload.put("userId", uid);
+            payload.put("data", data);
+
+            // /topic/room/{roomId}에 브로드캐스트 (클라이언트가 필터링하여 자신의 메시지만 처리)
+            messagingTemplate.convertAndSend("/topic/room/" + roomId, payload);
         }
     }
 

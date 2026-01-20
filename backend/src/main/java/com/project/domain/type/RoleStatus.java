@@ -1,9 +1,10 @@
 package com.project.domain.type;
 
 public enum RoleStatus {
-    EXECUTION,
-    ALIENKILL, 
-    PIRATEKILL, 
-    DISCONNECTED
-
+    //게임 내 역할
+    ALIEN,
+    HUMAN,
+    SYSTEM_ENGINEER,
+    VIDEO_ENGINEER,
+    STOWAWAY
 }
