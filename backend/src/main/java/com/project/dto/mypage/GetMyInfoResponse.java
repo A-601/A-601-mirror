@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class GetMyInfoResponse {
-    private String image_url;
+    private Integer profile_image_id;
     private String nickname;
     private Integer total_games;
     private Integer wins_human;

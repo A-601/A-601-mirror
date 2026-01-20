@@ -29,11 +29,11 @@ public class MyPageService {
         UserStats stats = userStatsRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("사용자 통계 정보를 찾을 수 없습니다."));
 
-        // 3. 프로필 이미지 URL 매핑 (임시 로직)
-        String imageUrl = getProfileImageUrl(user.getProfileImgId());
+        // 3. 프로필 이미지 ID 매핑 (URL 변환 로직 제거)
+        Integer profileImgId = user.getProfileImgId();
 
         return GetMyInfoResponse.builder()
-                .image_url(imageUrl)
+                .profile_image_id(profileImgId)
                 .nickname(user.getNickname())
                 .total_games(stats.getTotalGames())
                 .wins_human(stats.getHumanWinCount())
@@ -41,12 +41,12 @@ public class MyPageService {
                 .build();
     }
 
-    private String getProfileImageUrl(Integer profileImgId) {
-        if (profileImgId == null) {
-            return "https://cdn.example.com/profile/default.png";
-        }
-        // TODO: 실제 S3 또는 CDN URL 매핑 로직으로 교체 필요
-        return "https://cdn.example.com/profile/" + profileImgId + ".png";
+    @Transactional
+    public void updateProfileImage(Long userId, Integer profileImgId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        user.updateProfileImage(profileImgId);
     }
 
     @Transactional
