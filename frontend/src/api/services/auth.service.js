@@ -1,7 +1,7 @@
 // 인증 관련
 
 import { ENDPOINTS } from "../axios/endpoints"
-import api from '@/api/axios'
+import api from '../axios/index';
 
 export const authService={
 
@@ -18,9 +18,9 @@ export const authService={
         return res.data.result
     },
 
-    async socialLogin(code){
+    async googleLogin(credentials){
         const res=await api.post(ENDPOINTS.USER.AUTH.SOCIAL_LOGIN, {
-            code,
+            credentials,
         })
 
         if(!res.data.isSuccess){

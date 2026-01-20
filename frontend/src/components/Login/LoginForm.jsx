@@ -2,6 +2,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLoginManager } from '../../hooks/user/loginManager'
+import { useGoogleLogin } from '@react-oauth/google' 
+
 
 const UI = {
     title: {
@@ -85,7 +87,7 @@ const UI = {
     const navigate = useNavigate()
     const [username, setUsername] = useState('')
     const [password, setPassword] = useState('')
-    const { login, isLoading } = useLoginManager() // ← 추가
+    const { login, googleLogin, isLoading } = useLoginManager() // ← 추가
     const [error, setError] = useState('') // ← 수정
 
     const commonBoxStyle = {
@@ -107,11 +109,23 @@ const UI = {
         } catch (err) {
             setError(err.message || '아이디 또는 비밀번호가 올바르지 않습니다.')
         }
-        }
-
-    const onGoogleLogin = () => {
-        console.log('Google login')
     }
+
+    const handleGoogleLogin = useGoogleLogin({
+    onSuccess: async (tokenResponse) => {
+      try {
+        setError('')
+        
+        await googleLogin(tokenResponse.access_token)
+      } catch (err) {
+        setError(err.message || '구글 로그인에 실패했습니다.')
+      }
+        },
+        onError: () => {
+        setError('구글 로그인이 취소되었습니다.')
+        },
+    })
+   
 
     const onSignup = () => {
         navigate('/signup')
@@ -124,6 +138,8 @@ const UI = {
     const onFindPWD = () => {
         navigate('/findpwd')
     }
+
+    
 
     return (
         <div className="flex flex-col items-center">
@@ -243,7 +259,7 @@ const UI = {
             >
             <button
                 type="button"
-                onClick={onGoogleLogin}
+                onClick={() => handleGoogleLogin()} 
                 disabled={isLoading}
                 className="select-none transition active:scale-[0.99]"
                 style={{

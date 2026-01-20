@@ -32,6 +32,25 @@ export const useLoginManager=()=> {
         }
     }
 
+    const googleLogin = async(credential)=> {
+        setIsLoading(true)
+        try{
+            const response=await authService.googleLogin(credential)
+            sessionStorage.setItem('access_token', response.accessToken)
+            sessionStorage.setItem('refresh_token', response.refreshToken)
+            setUser({id: response.id})
+            navigate('/main')
+            return response
+        }
+        catch(error){
+            console.error('구글 로그인 실패:', error)
+            throw error
+        }finally{
+            setIsLoading(false)
+        }
+
+    }
+
     const logout=async ()=>{
         try{
             await authService.logout()
@@ -43,5 +62,5 @@ export const useLoginManager=()=> {
             console.error('로그아웃 실패:',error)
         }
     }
-    return {login, logout, user,isLoading}
+    return {login,googleLogin, logout, user,isLoading}
 }
