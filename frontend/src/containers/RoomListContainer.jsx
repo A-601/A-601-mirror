@@ -1,33 +1,3 @@
-// src/components/MainPage/RoomList.jsx
-// import RoomListWrapper from "../components/common/RoomListWrapper";
-// import RoomCard from "../components/MainPage/RoomCard";
-
-// const RoomList = () => {
-//     // 임시 방 데이터 //추후 실제 데이터 store 갖고와야함
-//     const mockRooms = [
-//       { id: 1, title: "초보자만-roomname", currUsers: 5, maxUsers: 8, isPrivate: true, status: 'WAITING' },
-//       { id: 2, title: "던전레이드파티원모집", currUsers: 5, maxUsers: 8, isPrivate: false, status: 'WAITING' },
-//       { id: 3, title: "초보자만", currUsers: 5, maxUsers: 8, isPrivate: true, status: 'WAITING' },
-//       { id: 4, title: "초보자만", currUsers: 8, maxUsers: 8, isPrivate: false, status: 'FULL' },
-//       { id: 5, title: "초보자만", currUsers: 5, maxUsers: 8, isPrivate: false, status: 'INGAME' },
-//       { id: 6, title: "초보자만", currUsers: 5, maxUsers: 8, isPrivate: true, status: 'WAITING' },
-    
-//     ];
-
-//     return (
-//       <RoomListWrapper>
-//         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-//           {mockRooms.map((room) => (
-//             <RoomCard key={room.id} room={room} />
-//           ))}
-//         </div>
-//       </RoomListWrapper>
-//     );
-// }; 
-
-// export default RoomList;
-
-
 import { useState, useMemo, useCallback, memo } from 'react';
 import RoomListWrapper from '../components/common/RoomListWrapper';
 import RoomCardItem from '../components/common/RoomCardItem';
@@ -83,9 +53,36 @@ const MemoizedRoomCard = memo(RoomCardItem);
  * GET /rooms/list?page={page}
  * Response: { content: Room[], totalPage: number, totalElements: number }
  */
-const RoomListContainer = () => {
+
+//mock데이타 바로 사용하지 않고 filteredRooms를 거쳐 페이지네이션 처리
+const RoomListContainer = ( {searchKeyword = ''}) => {
 
   const [currentPage, setCurrentPage] = useState(1);
+  
+  /**
+   * 검색어 변경 시 페이지를 1로 리셋 : 이거 없으면 방 검색 시에, 현재페이지부터 마지막페이지까지만 검색함. 현재페이지가 아니라 무조건 첫번째 페이지부터 봐야함. by 혜진.1.20 
+   */
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchKeyword]);
+
+  /**
+   * 검색어에 따라 필터링된 방 목록
+   * 
+   * API 연동 시: 서버에서 필터링된 결과를 받아오므로 이 로직 제거
+   * 현재는 더미 데이터 필터링용
+   */
+  const filteredRooms = useMemo(() => {
+    if (!searchKeyword) {
+      return MOCK_ROOMS;
+    }
+    
+    const keyword = searchKeyword.toLowerCase();
+    return MOCK_ROOMS.filter((room) => 
+      room.title.toLowerCase().includes(keyword)
+    );
+  }, [searchKeyword]);
+
   
   // TODO: API 연동 시 아래 상태 추가해야함 - 혜진.1.20.
   // const [rooms, setRooms] = useState([]);
