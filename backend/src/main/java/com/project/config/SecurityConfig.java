@@ -53,7 +53,7 @@ public class SecurityConfig {
                                 "/swagger-resources/**", "/ws-stomp/**")
                         .permitAll()
                         .requestMatchers("/api/users/signup", "/api/users/signup/**", "/api/users/check-nickname",
-                                "/error", "/api/users/findLoginId", "/error",
+                                "/error", "/api/users/findLoginId", "/api/games/**",
                                 "/api/users/password/verification-code", "/api/users/password/verification-code/verify",
                                 "/api/users/password/reset")
                         .permitAll()
