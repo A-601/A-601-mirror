@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export const CreateRoomModal = ({ isOpen, onClose, onSubmit }) => {
+export default function CreateRoomModal ({ isOpen, onClose, onSubmit }) {
   const [roomName, setRoomName] = useState("");
   const [roomCapacity, setRoomCapacity] = useState(6);
   const [isPrivate, setIsPrivate] = useState(false);

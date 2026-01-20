@@ -46,7 +46,7 @@ export default function ConfirmExitModal({ isOpen, onClose, onConfirm }) {
             </div>
 
             {/* 하단 버튼 */}
-            <div className="mb-[10px]">
+            <div className="!mb-[20px]">
             <button
                 onClick={onConfirm}
                 className={buttonStyle}
