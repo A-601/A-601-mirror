@@ -11,7 +11,6 @@ export const userService = {
             const res = await api.post(ENDPOINTS.USER.DUPLICATE.CHECK_ID, {
                 login_id: value,
             })
-            
             const isAvailable = Boolean(res?.data?.result?.isAvailable)
             return !isAvailable
         } catch (err) {
@@ -27,8 +26,8 @@ export const userService = {
             const res = await api.post(ENDPOINTS.USER.DUPLICATE.CHECK_EMAIL, {
                 email: value,
             })
-            
-            const isAvailable = Boolean(res?.data?.result?.isAvailable)
+            const raw = res?.data?.result?.available 
+            const isAvailable = raw === true || raw === 'true' || raw === 1
             return !isAvailable
         } catch (err) {
             const status = err?.response?.status
@@ -43,8 +42,8 @@ export const userService = {
             const res = await api.post(ENDPOINTS.USER.DUPLICATE.CHECK_NICKNAME, {
                 nickname: value,
             })
-            
-            const isAvailable = Boolean(res?.data?.result?.isAvailable)
+            const raw = res?.data?.result?.available 
+            const isAvailable = raw === true || raw === 'true' || raw === 1
             return !isAvailable
         } catch (err) {
             const status = err?.response?.status
@@ -62,10 +61,20 @@ export const userService = {
         })
     },
 
-    async sendSignupEmailCode(email) {
-        const value = (email ?? '').trim()
-        return api.post(ENDPOINTS.USER.USER.SEND_EMAIL_CODE, { email: value })
+    async sendSignupEmailCode({ email, purpose }) {
+        const payload = {
+            email: (email ?? '').trim(),
+            purpose,
+        }
+
+        const res = await api.post(
+            ENDPOINTS.USER.USER.SEND_EMAIL_CODE,
+            payload
+        )
+
+        return res
     },
+
 
     async verifySignupEmailCode(email, code) {
         const e = (email ?? '').trim()
@@ -73,11 +82,14 @@ export const userService = {
         return api.post(ENDPOINTS.USER.USER.CHECK_EMAIL_CODE, { email: e, code: c })
     },
 
-    async findLoginId(code) {
-        const value = (code ?? '').trim()
-        return api.post(ENDPOINTS.USER.USER.FINDID, {
-        code: value,
-        })
+    async findLoginId(payload) {
+        const body = {
+            email: (payload?.email ?? '').trim(),
+            code: (payload?.code ?? '').trim(),
+        }
+
+        const res = await api.post(ENDPOINTS.USER.USER.FINDID, body)
+        return res
     },
 
     async sendPasswordResetCode(loginId, email) {
@@ -102,9 +114,12 @@ export const userService = {
 
     async resetPassword(resetToken, newPassword) {
         const token = (resetToken ?? '').trim()
-        return api.post(ENDPOINTS.USER.USER.CHANGE_PWD, {
-        reset_token: token,
-        new_password: newPassword ?? '',
+
+        const res = await api.patch(ENDPOINTS.USER.USER.CHANGE_PWD, {
+            reset_token: token,
+            new_password: newPassword ?? '',
         })
+        console.log(res)
+        return res
     },
 }

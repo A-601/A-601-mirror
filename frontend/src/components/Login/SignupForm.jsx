@@ -164,20 +164,34 @@ const UI = {
 
     const onSendCode = async () => {
         setError('')
+        setSendCodeLoading(true)
 
         const trimmed = email.trim()
-        if (!trimmed) return setError('이메일을 입력해주세요.')
+        if (!trimmed) {
+            setSendCodeLoading(false)
+            return setError('이메일을 입력해주세요.')
+        }
 
         if (!isValidEmail(trimmed)) {
             setEmailFormatError('이메일 형식이 올바르지 않습니다.')
+            setSendCodeLoading(false)
             return
         }
 
         try {
-            const result = await checkEmail(trimmed)
-            if (result?.duplicate) return
-            if (result && result.ok === false) return
+            const { ok, duplicate } = await checkEmail(trimmed)
+
+            if (ok && duplicate) {
+            setSendCodeLoading(false)
+            return
+            }
+
+            if (!ok) {
+            setSendCodeLoading(false)
+            return
+            }
         } catch {
+            setSendCodeLoading(false)
             return
         }
 

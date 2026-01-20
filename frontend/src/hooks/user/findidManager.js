@@ -25,7 +25,10 @@ export const findidManager = {
                 const bodyEmail = normalize(email)
     
                 try {
-                const res = await userService.sendSignupEmailCode(bodyEmail)
+                const res = await userService.sendSignupEmailCode({
+                    email: bodyEmail,
+                    purpose: 'FIND_ID',
+                })
                 const ok = res?.status === 200 || res?.status === 201
                 if (!ok) throw new Error('Unexpected status')
     
@@ -47,11 +50,12 @@ export const findidManager = {
 
     async findLoginIdByCode(payload) {
         const body = {
-        code: normalize(payload?.code),
+            email: normalize(payload?.email),
+            code: normalize(payload?.code),
         }
 
         try {
-        const res = await userService.findLoginId(body.code)
+        const res = await userService.findLoginId(body)
 
         const ok = res?.status === 200 || res?.status === 201
         if (!ok) throw new Error('Unexpected status')
