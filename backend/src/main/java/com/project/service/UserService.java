@@ -155,10 +155,23 @@ public class UserService {
         GooglePayload payload = googleIdTokenVerifier.verify(request.getCredentials());
 
         // 2. 기존 회원 조회
-        return userRepository.findByProviderAndProviderIdAndDeletedAtIsNull("GOOGLE", payload.getSub())
-                .map(user -> createGoogleLoginResponse(user, false))
+        return userRepository.findByProviderAndProviderId("GOOGLE", payload.getSub())
+                .map(user -> handleGoogleLoginExistingUser(user))
                 // 3. 신규 회원 가입
                 .orElseGet(() -> signupGoogleUser(payload));
+    }
+
+    private GoogleLoginResponse handleGoogleLoginExistingUser(User user) {
+        if (user.getDeletedAt() != null) {
+            if (user.getDeletedAt().isBefore(java.time.LocalDateTime.now().minusDays(30))) {
+                throw new IllegalArgumentException("가입되지 않은 이메일이거나 존재하지 않는 사용자입니다."); // 30일 경과 - 차단
+            } else {
+                user.recover(); // 30일 이내 - 복구
+                log.info(">>>> [Google Login] User Recovered: UserId: {}, DeletedAt: {}", user.getId(),
+                        user.getDeletedAt());
+            }
+        }
+        return createGoogleLoginResponse(user, false);
     }
 
     private static final String GOOGLE_DEFAULT_NICK_PREFIX = "귀여운연구원";
@@ -240,6 +253,17 @@ public class UserService {
         User user = userRepository.findByLoginId(request.getLoginId())
                 .orElseThrow(() -> new IllegalArgumentException("아이디 또는 비밀번호가 일치하지 않습니다."));
 
+        // 1-1. Check Deleted Status (Recovery Policy)
+        if (user.getDeletedAt() != null) {
+            if (user.getDeletedAt().isBefore(java.time.LocalDateTime.now().minusDays(30))) {
+                throw new IllegalArgumentException("아이디 또는 비밀번호가 일치하지 않습니다."); // 30일 경과 - 차단
+            } else {
+                user.recover(); // 30일 이내 - 복구
+                // userPersistenceService.save(user); // Transactional will handle save
+                log.info(">>>> [Login] User Recovered: UserId: {}, DeletedAt: {}", user.getId(), user.getDeletedAt());
+            }
+        }
+
         // 2. Check Password
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new IllegalArgumentException("아이디 또는 비밀번호가 일치하지 않습니다.");
@@ -275,6 +299,30 @@ public class UserService {
 
         // 3. Delete Refresh Token
         redisAuthRepository.deleteRefreshToken(String.valueOf(userId));
+        redisAuthRepository.deleteRefreshToken(String.valueOf(userId));
+    }
+
+    @Transactional
+    public void withdraw(Long userId, String accessToken) {
+        User user = userRepository.findByIdAndDeletedAtIsNull(userId)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        user.withdraw();
+        // userRepository.save(user); // Transactional handles save
+
+        // Logout logic
+        redisAuthRepository.deleteRefreshToken(String.valueOf(userId));
+
+        // Extract expiration from accessToken logic needed here or use default/passed
+        // value?
+        // Spec says: "Access Token: 블랙리스트 등록(남은 TTL만큼)"
+        // Simple approach: Use jwtProvider to get remaining time
+        long remainingTime = jwtProvider.getRemainingTime(accessToken);
+        if (remainingTime > 0) {
+            redisAuthRepository.saveBlacklist(accessToken, remainingTime);
+        }
+
+        log.info(">>>> [Withdraw] Success UserId: {}", userId);
     }
 
     @Transactional

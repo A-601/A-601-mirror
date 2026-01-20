@@ -180,7 +180,24 @@ public class UserController {
         log.info(">>>> [Find LoginId] Request Email: {}", request.getEmail());
         String loginId = userService.findLoginId(request);
         log.info(">>>> [Find LoginId] Success: {}", request.getEmail());
+        log.info(">>>> [Find LoginId] Success: {}", request.getEmail());
         return ResponseEntity.ok(ApiResponse.onSuccess(new FindLoginIdResponse(loginId)));
+    }
+
+    @DeleteMapping("/me/withdraw")
+    @Operation(summary = "회원 탈퇴", description = "회원 탈퇴를 요청합니다.")
+    public ResponseEntity<ApiResponse<Void>> withdraw(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestHeader("Authorization") String bearerToken) {
+        log.info(">>>> [Withdraw] Request UserId: {}", userDetails.getUser().getId());
+
+        String accessToken = "";
+        if (bearerToken != null && bearerToken.startsWith("Bearer ")) {
+            accessToken = bearerToken.substring(7);
+        }
+
+        userService.withdraw(userDetails.getUser().getId(), accessToken);
+        return ResponseEntity.ok(ApiResponse.onSuccess(null, "회원 탈퇴가 완료되었습니다."));
     }
 
     // --- Password Reset ---

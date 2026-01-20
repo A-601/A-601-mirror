@@ -62,6 +62,16 @@ public class User extends BaseEntity {
         this.password = password;
     }
 
+    public void withdraw() {
+        if (this.deletedAt == null) {
+            this.deletedAt = LocalDateTime.now();
+        }
+    }
+
+    public void recover() {
+        this.deletedAt = null;
+    }
+
     public void markTutorialViewed() {
         this.isTutorialViewed = true;
     }
