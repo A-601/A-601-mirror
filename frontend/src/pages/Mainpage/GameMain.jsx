@@ -1,6 +1,8 @@
 import RoomList from "../../containers/RoomListContainer";
 import SearchInput from "../../components/common/Input";
 import PrimeBtn from "../../components/common/PrimeBtn";
+import CreateRoomBtn from "../../components/MainPage/CreateRoomBtn";
+import QuickStartBtn from "../../components/MainPage/QuickStartBtn";
 
 export default function GameMain() {
   return (
@@ -21,13 +23,12 @@ export default function GameMain() {
             style={{
               display: 'flex',
               justifyContent: 'center',
-            //   background : '#ffffff',
               gap: 12,
               padding: '16px 0',
             }}
           ><SearchInput/>
-          <PrimeBtn label="빠른참가하기" color="#870D0F"/>
-          <PrimeBtn label="방 생성하기" color="#870D0F"/>
+          <QuickStartBtn label="빠른참가하기" color="#870D0F"/>
+          <CreateRoomBtn label="방 생성하기" color="#870D0F"/>
           <PrimeBtn label="룰" color="#870D0F"/>
           </div>
      <RoomList></RoomList>
