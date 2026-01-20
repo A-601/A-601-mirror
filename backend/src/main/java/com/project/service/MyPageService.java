@@ -4,9 +4,12 @@ import com.project.domain.user.User;
 import com.project.domain.user.UserStats;
 import com.project.dto.mypage.GetMyInfoResponse;
 import com.project.common.exception.DuplicateException;
+import com.project.common.auth.JwtProvider;
+import com.project.repository.RedisAuthRepository;
 import com.project.repository.UserRepository;
 import com.project.repository.UserStatsRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +20,9 @@ public class MyPageService {
 
     private final UserRepository userRepository;
     private final UserStatsRepository userStatsRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final RedisAuthRepository redisAuthRepository;
+    private final JwtProvider jwtProvider;
 
     public GetMyInfoResponse getMyInfo(Long userId) {
         // 1. 유저 기본 정보 조회
@@ -63,5 +69,29 @@ public class MyPageService {
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
         user.updateNickname(newNickname);
+    }
+
+    @Transactional
+    public void changePassword(Long userId, String newPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        user.updatePassword(passwordEncoder.encode(newPassword));
+    }
+
+    @Transactional
+    public void withdraw(Long userId, String accessToken) {
+        User user = userRepository.findByIdAndDeletedAtIsNull(userId)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        user.withdraw();
+
+        // Logout logic
+        redisAuthRepository.deleteRefreshToken(String.valueOf(userId));
+
+        long remainingTime = jwtProvider.getRemainingTime(accessToken);
+        if (remainingTime > 0) {
+            redisAuthRepository.saveBlacklist(accessToken, remainingTime);
+        }
     }
 }
