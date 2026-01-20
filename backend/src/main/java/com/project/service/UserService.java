@@ -360,9 +360,12 @@ public class UserService {
     }
 
     public void checkNickname(String nickname) {
-        if (userRepository.existsByNickname(nickname)) {
-            throw new DuplicateException("이미 사용 중인 닉네임입니다.");
-        }
+        userRepository.findByNickname(nickname)
+                .ifPresent(user -> {
+                    if (user.getNickname().equals(nickname)) {
+                        throw new DuplicateException("이미 사용 중인 닉네임입니다.");
+                    }
+                });
     }
 
     private void checkDuplicates(UserSignupRequest request) {
@@ -372,9 +375,12 @@ public class UserService {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new DuplicateException("이미 가입된 이메일입니다.");
         }
-        if (userRepository.existsByNickname(request.getNickname())) {
-            throw new DuplicateException("이미 사용 중인 닉네임입니다.");
-        }
+        userRepository.findByNickname(request.getNickname())
+                .ifPresent(user -> {
+                    if (user.getNickname().equals(request.getNickname())) {
+                        throw new DuplicateException("이미 사용 중인 닉네임입니다.");
+                    }
+                });
     }
 
     public boolean isEmailDuplicate(String email) {
