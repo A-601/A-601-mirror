@@ -1,4 +1,3 @@
-// src/components/Lobby/VideoGrid.jsx
 import { memo, useCallback } from 'react';
 import UserCam from './UserCam';
 
