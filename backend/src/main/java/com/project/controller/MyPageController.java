@@ -4,6 +4,7 @@ import com.project.common.ApiResponse;
 import com.project.common.auth.CustomUserDetails;
 import com.project.dto.mypage.GetMyInfoResponse;
 import com.project.dto.mypage.NicknameUpdateRequest;
+import com.project.dto.mypage.ProfileImageUpdateRequest;
 import com.project.service.MyPageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -52,5 +53,19 @@ public class MyPageController {
         log.info(">>>> [Update Nickname] Success: {}", userDetails.getUsername());
 
         return ResponseEntity.ok(ApiResponse.onSuccess(null, "닉네임이 성공적으로 변경되었습니다."));
+    }
+
+    @PatchMapping("/me/updateProfileImage")
+    @Operation(summary = "프로필 이미지 변경", description = "사용자의 프로필 이미지를 변경합니다.")
+    public ResponseEntity<ApiResponse<Void>> updateProfileImage(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestBody @Valid ProfileImageUpdateRequest request) {
+
+        log.info(">>>> [Update ProfileImage] Request UserId: {}, New ImageId: {}", userDetails.getUsername(),
+                request.getProfile_image_id());
+        myPageService.updateProfileImage(userDetails.getUser().getId(), request.getProfile_image_id());
+        log.info(">>>> [Update ProfileImage] Success: {}", userDetails.getUsername());
+
+        return ResponseEntity.ok(ApiResponse.onSuccess(null, "프로필 이미지가 성공적으로 변경되었습니다."));
     }
 }

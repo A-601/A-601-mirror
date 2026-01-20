@@ -66,6 +66,10 @@ public class User extends BaseEntity {
         this.nickname = nickname;
     }
 
+    public void updateProfileImage(Integer profileImgId) {
+        this.profileImgId = profileImgId;
+    }
+
     public void withdraw() {
         if (this.deletedAt == null) {
             this.deletedAt = LocalDateTime.now();
