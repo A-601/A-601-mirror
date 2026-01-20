@@ -110,16 +110,14 @@ const RoomListContainer = ( {searchKeyword = ''}) => {
    * - currentPage가 실제로 변경될 때만 계산하도록 최적화
    * - 실시간 게임에서 불필요한 연산은 프레임 드롭의 원인
    */
+
   const pagedRooms = useMemo(() => {
     const startIndex = (currentPage - 1) * PAGE_SIZE;
     const endIndex = startIndex + PAGE_SIZE;
-    return MOCK_ROOMS.slice(startIndex, endIndex);
-  }, [currentPage]);
+    return filteredRooms.slice(startIndex, endIndex);
+  }, [filteredRooms, currentPage]);
 
-  /**
-   * 전체 아이템 수 (API 연동 시 totalElements로 대체)
-   */
-  const totalElements = useMemo(() => MOCK_ROOMS.length, []);
+  const totalElements = filteredRooms.length;
 
   // ============================================================
   // Handlers
