@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.project.common.exception.GoogleApiErrorException;
 import com.project.common.exception.InvalidTokenException;
 import com.project.common.exception.DuplicateException;
+import com.project.common.exception.TooManyRequestException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -64,6 +65,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.BAD_GATEWAY)
                 .body(ApiResponse.onFailure(502, e.getMessage()));
+    }
+
+    // 6. TooManyRequestException (429)
+    @ExceptionHandler(TooManyRequestException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTooManyRequestException(TooManyRequestException e) {
+        return ResponseEntity
+                .status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(ApiResponse.onFailure(429, e.getMessage()));
     }
 
     // 4. General Exception (500)

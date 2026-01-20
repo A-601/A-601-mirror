@@ -15,6 +15,9 @@ import com.project.dto.user.LoginRequest;
 import com.project.dto.user.LogoutResponse;
 import com.project.dto.user.NicknameCheckRequest;
 import com.project.dto.user.NicknameCheckResponse;
+import com.project.dto.user.FindLoginIdRequest;
+import com.project.dto.user.FindLoginIdResponse;
+import com.project.dto.user.PasswordResetRequest;
 import com.project.dto.user.ReissueRequest;
 import com.project.dto.user.ReissueResponse;
 import com.project.dto.user.TokenResponse;
@@ -142,6 +145,40 @@ public class UserController {
             @RequestBody @Valid ReissueRequest request) {
         ReissueResponse response = userService.reissue(request);
         return ResponseEntity.ok(ApiResponse.onSuccess(response, "Access Token이 재발급되었습니다."));
+    }
+
+    @PostMapping("/findLoginId")
+    @Operation(summary = "아이디 찾기", description = "이메일을 입력받아 가입된 아이디를 반환합니다.")
+    public ResponseEntity<ApiResponse<FindLoginIdResponse>> findLoginId(
+            @RequestBody @Valid FindLoginIdRequest request) {
+        String loginId = userService.findLoginId(request);
+        return ResponseEntity.ok(ApiResponse.onSuccess(new FindLoginIdResponse(loginId)));
+    }
+
+    // --- Password Reset ---
+
+    @PostMapping("/password/verification-code")
+    @Operation(summary = "비밀번호 재설정 인증코드 발송", description = "아이디와 이메일을 받아 인증코드를 발송합니다.")
+    public ResponseEntity<ApiResponse<Void>> sendPasswordResetCode(
+            @RequestBody @Valid PasswordResetRequest.SendOtp request) {
+        userService.passwordSendVerificationCode(request);
+        return ResponseEntity.ok(ApiResponse.onSuccess());
+    }
+
+    @PostMapping("/password/verification-code/verify")
+    @Operation(summary = "비밀번호 재설정 인증코드 검증", description = "인증코드를 검증하고 재설정 토큰을 발급받습니다.")
+    public ResponseEntity<ApiResponse<PasswordResetRequest.VerifyResponse>> verifyPasswordResetCode(
+            @RequestBody @Valid PasswordResetRequest.VerifyOtp request) {
+        PasswordResetRequest.VerifyResponse response = userService.passwordVerificationCode(request);
+        return ResponseEntity.ok(ApiResponse.onSuccess(response));
+    }
+
+    @PatchMapping("/password/reset")
+    @Operation(summary = "비밀번호 재설정", description = "재설정 토큰을 사용하여 비밀번호를 변경합니다.")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(
+            @RequestBody @Valid PasswordResetRequest.ResetPassword request) {
+        userService.resetPassword(request);
+        return ResponseEntity.ok(ApiResponse.onSuccess());
     }
 
     @Operation(summary = "최초 로그인 튜토리얼 확인", description = "유저의 튜토리얼 시청 여부와 영상을 반환합니다.")
