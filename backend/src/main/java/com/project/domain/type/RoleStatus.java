@@ -6,5 +6,5 @@ public enum RoleStatus {
     HUMAN,
     SYSTEM_ENGINEER,
     VIDEO_ENGINEER,
-    STOWAWAY
+    PIRATE
 }

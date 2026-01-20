@@ -84,7 +84,7 @@ public class WebSocketController {
 
     /**
      * 방 연결 요청 (roomId를 URL 경로에서 받는 버전)
-     * /app/room/{roomId}/connect -> /topic/connect-response/{userId}
+     * 
      *
      * 변경사항:
      * - @DestinationVariable 로 roomId 수신
@@ -187,6 +187,12 @@ public class WebSocketController {
             Map<String, String> alienPartners = resolveAlienPartners(assignedRoles);
             broadcastGameStart(roomId, assignedRoles, alienPartners);
 
+            // 모든 플레이어 목록 브로드캐스트 (드롭다운 선택용)
+            List<String> playerIds = new ArrayList<>(players.keySet());
+            messagingTemplate.convertAndSend("/topic/room/" + roomId,
+                Map.of("type", "PLAYER_LIST", "players", playerIds)
+            );
+
             // 기존 게임 시작 알림 유지 (상태 전파)
             messagingTemplate.convertAndSend("/topic/room/" + roomId + "/game-start",
                 Map.of("message", "Game started!", "status", "INGAME")
@@ -232,10 +238,10 @@ public class WebSocketController {
             roles.add(RoleStatus.ALIEN);
         }
 
-        // 고정 직업: SYSTEM_ENGINEER, VIDEO_ENGINEER, STOWAWAY 각 1명
+        // 고정 직업: SYSTEM_ENGINEER, VIDEO_ENGINEER, PIRATE 각 1명
         roles.add(RoleStatus.SYSTEM_ENGINEER);
         roles.add(RoleStatus.VIDEO_ENGINEER);
-        roles.add(RoleStatus.STOWAWAY);
+        roles.add(RoleStatus.PIRATE);
 
         // 나머지는 모두 HUMAN
         while (roles.size() < playerCount) {
@@ -352,6 +358,103 @@ public class WebSocketController {
 
         } catch (Exception e) {
             log.error("Error leaving room", e);
+        }
+    }
+
+    @MessageMapping("/game/action/pirate/{roomId}")
+    public void usePirate(@DestinationVariable String roomId,
+                          @Payload Map<String, String> payload,
+                          SimpMessageHeaderAccessor headerAccessor) {
+        try {
+            String userId = getUserIdFromSession(headerAccessor);
+            String targetUserId = payload.get("targetUserId");
+            RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
+
+            log.info("🔫 밀항자 총 쏘기 요청 - userId: {}, targetUserId: {}, payload: {}", userId, targetUserId, payload);
+
+            // 1. 기본 검증
+            if (roomInfo == null) {
+                log.warn("❌ 방이 존재하지 않음 - roomId: {}", roomId);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                    Map.of("type", "ACTION_FAILED", "message", "방이 존재하지 않습니다"));
+                return;
+            }
+
+            RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
+            if (player == null) {
+                log.warn("❌ 플레이어를 찾을 수 없음 - userId: {}", userId);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                    Map.of("type", "ACTION_FAILED", "message", "플레이어 정보를 찾을 수 없습니다"));
+                return;
+            }
+            log.info("📋 플레이어 정보 - userId: {}, role: {}", userId, player.getRole());
+
+            if (!RoleStatus.PIRATE.name().equals(player.getRole())) {
+                log.warn("❌ 밀항자가 아님 - userId: {}, role: {}", userId, player.getRole());
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                    Map.of("type", "ACTION_FAILED", "message", "밀항자만 사용할 수 있습니다"));
+                return;
+            }
+
+            RoomPlayer targetPlayer = redisRoomRepository.getPlayer(roomId, targetUserId);
+            if (targetPlayer == null) {
+                log.warn("❌ 대상 플레이어를 찾을 수 없음 - targetUserId: {}", targetUserId);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                    Map.of("type", "ACTION_FAILED", "message", "대상 플레이어를 찾을 수 없습니다"));
+                return;
+            }
+
+            // 2. 페이즈 검증 (DAY만 가능)
+            GamePhaseService.GamePhaseState phaseState = gamePhaseService.getPhaseState(roomId);
+            log.info("📅 페이즈 상태 - roomId: {}, phaseState: {}", roomId, phaseState);
+            
+            if (phaseState == null || !RoomPhases.DAY.equals(phaseState.phase)) {
+                log.warn("❌ 낮 페이즈가 아님 - roomId: {}, phase: {}", roomId, phaseState != null ? phaseState.phase : "null");
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                    Map.of("type", "ACTION_FAILED", "message", "총은 낮에만 사용 가능합니다"));
+                return;
+            }
+
+            // 3. 이미 사용했는지 확인 (turn별로 체크)
+            Map<String, RoomAction> actions = redisRoomRepository.getActions(roomId, phaseState.turn);
+            log.info("현재 턴의 액션들 - roomId: {}, turn: {}, actions: {}", roomId, phaseState.turn, actions != null ? actions.keySet() : "null");
+            
+            if (actions != null && actions.values().stream()
+                    .anyMatch(a -> userId.equals(a.getUserId()) && RoleStatus.PIRATE.name().equals(a.getRole()))) {
+                log.warn("이미 총을 사용함 - userId: {}, turn: {}", userId, phaseState.turn);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                    Map.of("type", "ACTION_FAILED", "message", "이미 총을 사용했습니다"));
+                return;
+            }
+
+            // 4. Redis에 액션 저장
+            RoomAction action = RoomAction.builder()
+                    .userId(userId)
+                    .role(RoleStatus.PIRATE.name())
+                    .targetUserId(targetUserId)
+                    .build();
+            redisRoomRepository.saveAction(roomId, phaseState.turn, action);
+            log.info("밀항자 총 쏘기 액션 저장됨 - userId: {}, targetUserId: {}, turn: {}", userId, targetUserId, phaseState.turn);
+
+            // 5. 결과를 행위자에게만 개인 전송
+            Map<String, Object> response = new HashMap<>();
+            response.put("type", "PIRATE_SHOOT");
+            response.put("targetUserId", targetUserId);
+            response.put("success", true);
+            
+            // ✅ 개인 토픽으로 전송 (행위자에게만 결과 전달)
+            messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId, response);
+            log.info("✅ 밀항자 총 쏘기 결과 개인 전송 - actorUserId: {}, targetUserId: {}", userId, targetUserId);
+
+        } catch (Exception e) {
+            log.error("밀항자 총 쏘기 중 오류", e);
+            try {
+                String userId = getUserIdFromSession(headerAccessor);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                    Map.of("type", "ACTION_FAILED", "message", "총 쏘기 중 오류 발생: " + e.getMessage()));
+            } catch (Exception ex) {
+                log.error("브로드캐스트 전송 실패", ex);
+            }
         }
     }
 
