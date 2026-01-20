@@ -25,9 +25,10 @@ export const ENDPOINTS = {
         }, 
         PROFILE:{
             GET_PROFILE:'/api/users/me',
-            UPDATE_PROFILE_IMAGE:'/api/users/me/profile/image',
-            UPDATE_NICKNAME:'api/users/me/updateNickname',
-            WITHDRAW:'api/users/me/withdraw',
+            UPDATE_PROFILE_IMAGE:'/api/users/me/updateProfileImage',
+            UPDATE_NICKNAME:'/api/users/me/updateNickName',
+            WITHDRAW:'/api/users/me/withdraw',
+            CHANGE_PWD:'/api/users/me/changePwd',
         },
     },
     TOKEN: {

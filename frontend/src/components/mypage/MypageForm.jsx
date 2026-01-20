@@ -2,10 +2,7 @@
 import { useMemo, useState, useEffect } from "react";
 import { userService } from "../../api/services/user.service";
 
-import alien1 from "../../assets/alien1.png";
 import aiImg from "../../assets/ai.png";
-import alien2 from "../../assets/alien2.png";
-import researcher1 from "../../assets/researcher1.png";
 
 import SelectProfileModal from "../../components/modal/selectProfileModal";
 import ChangePwdModal from "../../components/modal/changePwdModal";
@@ -64,21 +61,25 @@ export default function MypageForm() {
   // 회원 탈퇴 모달
   const [isUserExitModalOpen, setIsUserExitModalOpen] = useState(false);
 
-  const profileImageSrc = useMemo(() => {
-    switch (profile_image_id) {
-      case 1:
-        return alien1;
-      default:
-        return alien1;
+  // 동적으로 이미지 불러오기
+  const getProfileImageById = (id) => {
+    try {
+      return new URL(`../../assets/${id}.png`, import.meta.url).href;
+    } catch {
+      return new URL(`../../assets/1.png`, import.meta.url).href; // 기본값
     }
+  };
+
+  const profileImageSrc = useMemo(() => {
+    return getProfileImageById(profile_image_id);
   }, [profile_image_id]);
 
+  // 선택 가능한 프로필 이미지 목록
   const profileImages = useMemo(
-    () => [
-      { id: 1, src: alien1 },
-      // { id: 2, src: alien2 },
-      // { id: 3, src: researcher1 },
-    ],
+    () => Array.from({ length: 8 }, (_, i) => ({
+      id: i + 1,
+      src: getProfileImageById(i + 1),
+    })),
     []
   );
 
@@ -108,10 +109,10 @@ export default function MypageForm() {
       setSelectedId(pickedId);
       setProfileData(prev => ({ ...prev, profile_image_id: pickedId }));
       closeProfileModal();
-      alert("프로필 이미지가 변경되었습니다.");
+      console.log("프로필 이미지가 변경되었습니다.");
     } catch (error) {
       console.error("프로필 이미지 변경 실패:", error);
-      alert("프로필 이미지 변경에 실패했습니다.");
+      console.log("프로필 이미지 변경에 실패했습니다.");
     }
   };
 
@@ -141,7 +142,7 @@ export default function MypageForm() {
       await userService.updateNickname(draftNickname);
       setProfileData(prev => ({ ...prev, nickname: draftNickname }));
       setIsEditingNickname(false);
-      alert("닉네임이 변경되었습니다.");
+      console.log("닉네임이 변경되었습니다.");
     } catch (error) {
       console.error("닉네임 변경 실패:", error);
       alert("닉네임 변경에 실패했습니다.");
@@ -216,10 +217,15 @@ export default function MypageForm() {
         <ChangePwdModal
           isOpen={isChangePwdModalOpen}
           onClose={closeChangePwdModal}
-          onSubmit={(data) => {
-            // data = { password }
-            // TODO: 비밀번호 변경 API 연결
-            console.log("변경할 비밀번호:", data.password);
+          onSubmit={async (data) => {
+            try {
+              await userService.changePassword(data.password);
+              console.log("비밀번호가 변경되었습니다.");
+              closeChangePwdModal();
+            } catch (error) {
+              console.error("비밀번호 변경 실패:", error);
+              alert("비밀번호 변경에 실패했습니다.");
+            }
           }}
         />
       )}
@@ -229,10 +235,18 @@ export default function MypageForm() {
         <UserExitModal
           isOpen={isUserExitModalOpen}
           onClose={closeUserExitModal}
-          onConfirm={() => {
-            // TODO: 회원 탈퇴 API 연결
-            console.log("회원 탈퇴 확정");
-            closeUserExitModal();
+          onConfirm={async () => {
+            try {
+              await userService.withdrawUser();
+              console.log(`회원탈퇴가 완료되었습니다.`);
+              
+              // 토큰 제거 및 로그인 페이지로 이동
+              sessionStorage.removeItem("access_token");
+              window.location.href = "/login";
+            } catch (error) {
+              console.error("회원 탈퇴 실패:", error);
+              alert("회원 탈퇴에 실패했습니다.");
+            }
           }}
         />
       )}
@@ -285,7 +299,7 @@ export default function MypageForm() {
 
           <div className="flex items-center gap-[25px]">
             <img
-              src={alien2}
+              src="/src/assets/2.png"
               alt="alien"
               className="w-[90px] h-[90px] object-contain"
             />
@@ -295,7 +309,7 @@ export default function MypageForm() {
 
           <div className="flex items-center gap-[25px]">
             <img
-              src={researcher1}
+              src="/src/assets/3.png"
               alt="researcher"
               className="w-[90px] h-[90px] object-contain"
             />
