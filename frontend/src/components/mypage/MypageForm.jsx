@@ -1,5 +1,6 @@
 // src/components/Login/MypageForm.jsx
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
+import { userService } from "../../api/services/user.service";
 
 import alien1 from "../../assets/alien1.png";
 import aiImg from "../../assets/ai.png";
@@ -11,18 +12,51 @@ import ChangePwdModal from "../../components/modal/changePwdModal";
 import UserExitModal from "../../components/modal/userExitModal";
 
 export default function MypageForm() {
-  const [nickname, setNickname] = useState("nickname");
-  const total_game = 0;
-  const alien_wins = 0;
-  const human_wins = 0;
+  // 프로필 데이터 상태
+  const [profileData, setProfileData] = useState({
+    nickname: "",
+    total_games: 0,
+    wins_alien: 0,
+    wins_human: 0,
+    profile_image_id: 1,
+  });
 
-  const profile_img = 1;
+  const [isLoading, setIsLoading] = useState(true);
 
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState(profile_img);
+  const [selectedId, setSelectedId] = useState(1);
 
   const [isEditingNickname, setIsEditingNickname] = useState(false);
-  const [draftNickname, setDraftNickname] = useState(nickname);
+  const [draftNickname, setDraftNickname] = useState("");
+
+  
+  useEffect(() => {
+    fetchProfile();
+  }, []);
+
+  // 프로필 조회
+  const fetchProfile = async () => {
+    try {
+      setIsLoading(true);
+      const data = await userService.getProfile();
+      setProfileData({
+        nickname: data.nickname,
+        total_games: data.total_games,
+        wins_alien: data.wins_alien,
+        wins_human: data.wins_human,
+        profile_image_id: data.profile_image_id,
+      });
+      setSelectedId(data.profile_image_id);
+      setDraftNickname(data.nickname);
+    } catch (error) {
+      console.error("프로필 조회 실패:", error);
+      alert("프로필 정보를 불러오는데 실패했습니다.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const { nickname, total_games, wins_alien, wins_human, profile_image_id } = profileData;
 
   // 비밀번호 변경 모달
   const [isChangePwdModalOpen, setIsChangePwdModalOpen] = useState(false);
@@ -31,13 +65,13 @@ export default function MypageForm() {
   const [isUserExitModalOpen, setIsUserExitModalOpen] = useState(false);
 
   const profileImageSrc = useMemo(() => {
-    switch (profile_img) {
+    switch (profile_image_id) {
       case 1:
         return alien1;
       default:
         return alien1;
     }
-  }, [profile_img]);
+  }, [profile_image_id]);
 
   const profileImages = useMemo(
     () => [
@@ -67,9 +101,18 @@ export default function MypageForm() {
   const openProfileModal = () => setIsProfileModalOpen(true);
   const closeProfileModal = () => setIsProfileModalOpen(false);
 
-  const handleProfileSelect = (pickedId) => {
-    setSelectedId(pickedId);
-    closeProfileModal();
+  // 프로필 이미지 선택
+  const handleProfileSelect = async (pickedId) => {
+    try {
+      await userService.updateProfileImage(pickedId);
+      setSelectedId(pickedId);
+      setProfileData(prev => ({ ...prev, profile_image_id: pickedId }));
+      closeProfileModal();
+      alert("프로필 이미지가 변경되었습니다.");
+    } catch (error) {
+      console.error("프로필 이미지 변경 실패:", error);
+      alert("프로필 이미지 변경에 실패했습니다.");
+    }
   };
 
   const onNicknameEditStart = () => {
@@ -82,12 +125,27 @@ export default function MypageForm() {
     setIsEditingNickname(false);
   };
 
+  // 닉네임 변경 제출
   const onNicknameEditSubmit = async () => {
-    // TODO: 추후 API 호출 함수 (지금은 공란)
-    // await updateNicknameApi(draftNickname);
+    if (!draftNickname.trim()) {
+      alert("닉네임을 입력해주세요.");
+      return;
+    }
 
-    setNickname(draftNickname);
-    setIsEditingNickname(false);
+    if (draftNickname === nickname) {
+      setIsEditingNickname(false);
+      return;
+    }
+
+    try {
+      await userService.updateNickname(draftNickname);
+      setProfileData(prev => ({ ...prev, nickname: draftNickname }));
+      setIsEditingNickname(false);
+      alert("닉네임이 변경되었습니다.");
+    } catch (error) {
+      console.error("닉네임 변경 실패:", error);
+      alert("닉네임 변경에 실패했습니다.");
+    }
   };
 
   // 비밀번호 변경 버튼 클릭 -> 모달 오픈
@@ -108,6 +166,15 @@ export default function MypageForm() {
     setIsUserExitModalOpen(false);
   };
 
+  // 로딩 중일 때
+  if (isLoading) {
+    return (
+      <div className="w-full flex items-center justify-center py-20">
+        <p className="text-white text-[24px]">로딩 중...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full flex flex-col items-center">
       {/* 프로필 이미지 */}
@@ -118,7 +185,7 @@ export default function MypageForm() {
             relative cursor-pointer transition-all duration-300 ease-out
             w-[130px] h-[130px] rounded-full border-2 flex items-center justify-center
             ${
-              selectedId === profile_img
+              selectedId === profile_image_id
                 ? "border-[#ff0000] scale-115 shadow-[0_0_20px_rgba(255,0,0,0.9)]"
                 : "border-[#ff0000]/20 hover:border-[#ff0000]/60 scale-100"
             }
@@ -213,7 +280,7 @@ export default function MypageForm() {
           <div className="flex items-center gap-[25px]">
             <img src={aiImg} alt="ai" className="w-[90px] h-[90px] object-contain" />
             <span className={statRowTextStyle}>Total Game :</span>
-            <span className={statValueTextStyle}>{total_game}</span>
+            <span className={statValueTextStyle}>{total_games}</span>
           </div>
 
           <div className="flex items-center gap-[25px]">
@@ -223,7 +290,7 @@ export default function MypageForm() {
               className="w-[90px] h-[90px] object-contain"
             />
             <span className={statRowTextStyle}>Alien Wins :</span>
-            <span className={statValueTextStyle}>{alien_wins}</span>
+            <span className={statValueTextStyle}>{wins_alien}</span>
           </div>
 
           <div className="flex items-center gap-[25px]">
@@ -233,7 +300,7 @@ export default function MypageForm() {
               className="w-[90px] h-[90px] object-contain"
             />
             <span className={statRowTextStyle}>Human Wins :</span>
-            <span className={statValueTextStyle}>{human_wins}</span>
+            <span className={statValueTextStyle}>{wins_human}</span>
           </div>
         </div>
       </div>
