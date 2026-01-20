@@ -147,12 +147,12 @@ public class UserService {
      */
     @Transactional
     public GoogleLoginResponse googleLogin(GoogleLoginRequest request) {
-        if (request.getCredential() == null || request.getCredential().isBlank()) {
+        if (request.getCredentials() == null || request.getCredentials().isBlank()) {
             throw new IllegalArgumentException("credential은 필수입니다.");
         }
 
         // 1. Google ID Token 검증
-        GooglePayload payload = googleIdTokenVerifier.verify(request.getCredential());
+        GooglePayload payload = googleIdTokenVerifier.verify(request.getCredentials());
 
         // 2. 기존 회원 조회
         return userRepository.findByProviderAndProviderIdAndDeletedAtIsNull("GOOGLE", payload.getSub())

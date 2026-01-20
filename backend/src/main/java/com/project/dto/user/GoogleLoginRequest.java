@@ -8,6 +8,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class GoogleLoginRequest {
 
-    @NotBlank(message = "credential은 필수입니다.")
-    private String credential;
+    @NotBlank(message = "credentials는 필수입니다.")
+    private String credentials;
 }
