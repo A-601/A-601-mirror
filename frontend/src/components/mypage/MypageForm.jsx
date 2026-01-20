@@ -7,7 +7,9 @@ import aiImg from "../../assets/ai.png";
 import alien2 from "../../assets/alien2.png";
 import researcher1 from "../../assets/researcher1.png";
 
-import SelectProfileModal from "../modal/selectProfileModal";
+import SelectProfileModal from "../../components/modal/selectProfileModal";
+import ChangePwdModal from "../../components/modal/changePwdModal";
+import UserExitModal from "../../components/modal/userExitModal";
 
 export default function MypageForm() {
   // 프로필 데이터 상태
@@ -55,6 +57,12 @@ export default function MypageForm() {
   };
 
   const { nickname, total_games, wins_alien, wins_human, profile_image_id } = profileData;
+
+  // 비밀번호 변경 모달
+  const [isChangePwdModalOpen, setIsChangePwdModalOpen] = useState(false);
+
+  // 회원 탈퇴 모달
+  const [isUserExitModalOpen, setIsUserExitModalOpen] = useState(false);
 
   const profileImageSrc = useMemo(() => {
     switch (profile_image_id) {
@@ -140,32 +148,22 @@ export default function MypageForm() {
     }
   };
 
-  
+  // 비밀번호 변경 버튼 클릭 -> 모달 오픈
   const onPasswordChange = () => {
-    
-    alert("비밀번호 변경 기능은 비밀번호 재설정 페이지를 이용해주세요.");
-    
+    setIsChangePwdModalOpen(true);
   };
 
-  // 회원 탈퇴
-  const onWithdraw = async () => {
-    const confirmed = window.confirm(
-      "정말로 탈퇴하시겠습니까?\n탈퇴 후에는 복구할 수 없습니다."
-    );
+  const closeChangePwdModal = () => {
+    setIsChangePwdModalOpen(false);
+  };
 
-    if (!confirmed) return;
+  // 회원 탈퇴 버튼 클릭 -> 모달 오픈
+  const onWithdraw = () => {
+    setIsUserExitModalOpen(true);
+  };
 
-    try {
-      const result = await userService.withdrawUser();
-      alert(`회원탈퇴가 완료되었습니다.\n탈퇴 시간: ${result.deletedAt}`);
-      
-      // 토큰 제거 및 로그인 페이지로 이동
-      sessionStorage.removeItem("access_token");
-      window.location.href = "/login";
-    } catch (error) {
-      console.error("회원 탈퇴 실패:", error);
-      alert("회원 탈퇴에 실패했습니다.");
-    }
+  const closeUserExitModal = () => {
+    setIsUserExitModalOpen(false);
   };
 
   // 로딩 중일 때
@@ -210,6 +208,32 @@ export default function MypageForm() {
           profileImages={profileImages}
           selectedId={selectedId}
           onSelect={handleProfileSelect}
+        />
+      )}
+
+      {/* 비밀번호 변경 모달 */}
+      {isChangePwdModalOpen && (
+        <ChangePwdModal
+          isOpen={isChangePwdModalOpen}
+          onClose={closeChangePwdModal}
+          onSubmit={(data) => {
+            // data = { password }
+            // TODO: 비밀번호 변경 API 연결
+            console.log("변경할 비밀번호:", data.password);
+          }}
+        />
+      )}
+
+      {/* 회원 탈퇴 모달 */}
+      {isUserExitModalOpen && (
+        <UserExitModal
+          isOpen={isUserExitModalOpen}
+          onClose={closeUserExitModal}
+          onConfirm={() => {
+            // TODO: 회원 탈퇴 API 연결
+            console.log("회원 탈퇴 확정");
+            closeUserExitModal();
+          }}
         />
       )}
 
@@ -260,7 +284,11 @@ export default function MypageForm() {
           </div>
 
           <div className="flex items-center gap-[25px]">
-            <img src={alien2} alt="alien" className="w-[90px] h-[90px] object-contain" />
+            <img
+              src={alien2}
+              alt="alien"
+              className="w-[90px] h-[90px] object-contain"
+            />
             <span className={statRowTextStyle}>Alien Wins :</span>
             <span className={statValueTextStyle}>{wins_alien}</span>
           </div>
