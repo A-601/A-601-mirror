@@ -6,7 +6,6 @@ import logoImg from "../../assets/logo.png";
 import closeImg from "../../assets/close.png";
 import openImg from "../../assets/open.png";
 
-
 import TutorialModal from "../modal/tutorialModal";
 
 export default function Header() {
@@ -26,39 +25,37 @@ export default function Header() {
         navigate("/mypage");
     };
 
-    const openTutorial = () => {
-        setIsTutorialOpen(true);
-    };
-
-    const closeTutorial = () => {
-        setIsTutorialOpen(false);
-    };
+    const openTutorial = () => setIsTutorialOpen(true);
+    const closeTutorial = () => setIsTutorialOpen(false);
 
     return (
         <>
         <header
             className="
-                fixed top-0 left-0 right-0 z-50
-                w-full
+            fixed top-0 left-0 right-0 z-50
+            w-full
+            pointer-events-none
             "
         >
-        <div className="flex items-center justify-between px-6 !py-4 !pl-7">
+            <div className="flex items-center justify-between px-6 !py-4 !pl-7">
+            {/* 왼쪽 버튼만 클릭 가능 */}
             <button
                 type="button"
                 onClick={goMain}
                 onDoubleClick={openTutorial}
-                className="select-none"
+                className="select-none pointer-events-auto"
                 aria-label="Go to main"
                 style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer" }}
-                >
+            >
                 <img
-                    src={logoImg}
-                    alt="logo"
-                    className="h-[50px] w-auto object-contain"
-                    draggable={false}
+                src={logoImg}
+                alt="logo"
+                className="h-[80px] w-auto object-contain"
+                draggable={false}
                 />
             </button>
 
+            {/* 오른쪽 버튼만 클릭 가능 */}
             <button
                 type="button"
                 onMouseEnter={() => setIsHover(true)}
@@ -66,25 +63,21 @@ export default function Header() {
                 onFocus={() => setIsHover(true)}
                 onBlur={() => setIsHover(false)}
                 onClick={goMyPage}
-                className="select-none transition-transform active:scale-95 !pr-10"
+                className="select-none transition-transform active:scale-95 !pr-10 pointer-events-auto"
                 aria-label="Go to mypage"
                 style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer" }}
-                >
+            >
                 <img
-                    src={rightIconSrc}
-                    alt={isHover ? "open" : "close"}
-                    className="h-[80px] w-[80px] object-contain"
-                    draggable={false}
+                src={rightIconSrc}
+                alt={isHover ? "open" : "close"}
+                className="h-[100px] w-[100px] object-contain"
+                draggable={false}
                 />
             </button>
-        </div>
+            </div>
         </header>
 
-        {/* Tutorial Modal */}
-        <TutorialModal
-            isOpen={isTutorialOpen}
-            onClose={closeTutorial}
-        />
+        <TutorialModal isOpen={isTutorialOpen} onClose={closeTutorial} />
         </>
     );
 }

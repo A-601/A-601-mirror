@@ -1,92 +1,114 @@
-// src/components/MainPage/Input.jsx
-import { memo, useCallback } from 'react';
-import { Input } from 'antd';
-import { createStyles } from 'antd-style';
+import { memo, useCallback } from 'react'
+import { Input } from 'antd'
+import { createStyles } from 'antd-style'
 
-const { Search } = Input;
+const { Search } = Input
 
-/**
- * 프로젝트 테마에 맞춘 Search Input 스타일
- */
 const useStyles = createStyles(() => ({
   searchWrapper: {
     width: 400,
-    
-    // antd Input 스타일 오버라이드
-    '.ant-input-wrapper': {
-      '.ant-input': {
-        backgroundColor: 'rgba(26, 10, 10, 0.8)',
-        border: '1px solid #FF0000',
-        borderRight: 'none',
-        borderRadius: '8px 0 0 8px',
+
+    /* 전체 Search wrapper */
+    '.ant-input-group-wrapper': {
+      width: '100%',
+    },
+
+    /* 입력 영역 */
+    '.ant-input-affix-wrapper': {
+      backgroundColor: 'rgba(26, 10, 10, 0.8)',
+      border: '1px solid #FF0000',
+      borderRight: 'none',
+      borderRadius: '8px 0 0 8px',
+      height: '44px',
+      padding: '0 16px',
+      display: 'flex',
+      alignItems: 'center',
+
+      '&:hover': {
+        borderColor: '#ff4444',
+      },
+
+      '&.ant-input-affix-wrapper-focused': {
+        borderColor: '#ff4444',
+        boxShadow: '0 0 8px rgba(255, 0, 0, 0.3)',
+      },
+
+      'input.ant-input': {
+        backgroundColor: 'transparent',
         color: '#ffffff',
         fontSize: '14px',
-        padding: '8px 16px',
-        height: '44px',
-        
+        height: '42px',
+        padding: 0,
+
         '&::placeholder': {
           color: '#9ca3af',
         },
-        
-        '&:focus': {
-          borderColor: '#ff4444',
-          boxShadow: '0 0 8px rgba(255, 0, 0, 0.3)',
-        },
-        
-        '&:hover': {
-          borderColor: '#ff4444',
-        },
-      },
-      
-      // 검색 버튼 스타일
-      '.ant-input-search-button': {
-        backgroundColor: '#870D0F',
-        border: '1px solid #FF0000',
-        borderRadius: '0 8px 8px 0',
-        height: '44px',
-        width: '50px',
-        
-        '&:hover': {
-          backgroundColor: '#a01012 !important',
-          borderColor: '#ff4444 !important',
-        },
-        
-        '.anticon': {
-          color: '#ffffff',
-          fontSize: '18px',
-        },
       },
     },
-    
-    // filled variant 스타일
-    '.ant-input-outlined': {
-      backgroundColor: 'rgba(26, 10, 10, 0.8)',
+
+    /**
+     * 검색 버튼 (enterButton)
+     * - && 로 wrapper 클래스 중복 → specificity 상승
+     * - 기본 상태에도 !important 적용
+     * - 구조/클래스 케이스를 여러 개 묶어서 커버
+     */
+    '&& .ant-input-group-addon .ant-btn, && .ant-btn.ant-input-search-button, && .ant-input-search-button': {
+      backgroundColor: '#870D0F !important',
+      background: '#870D0F !important',
+      border: '1px solid #FF0000 !important',
+      borderLeft: '1px solid #FF0000 !important',
+      borderRadius: '0 8px 8px 0 !important',
+      height: '44px !important',
+      width: '50px !important',
+      padding: '0 !important',
+      boxShadow: 'none !important',
+      color: '#ffffff !important',
+
+      '&:hover': {
+        backgroundColor: '#a01012 !important',
+        background: '#a01012 !important',
+        borderColor: '#ff4444 !important',
+      },
+
+      '&:active': {
+        backgroundColor: '#7a0b0d !important',
+        background: '#7a0b0d !important',
+      },
+
+      '.anticon': {
+        color: '#ffffff !important',
+        fontSize: '18px !important',
+      },
+    },
+
+    /* primary 케이스를 별도로 더 강하게 한 번 더 커버 */
+    '&& .ant-input-group-addon .ant-btn-primary': {
+      backgroundColor: '#870D0F !important',
+      background: '#870D0F !important',
+      border: '1px solid #FF0000 !important',
+      borderRadius: '0 8px 8px 0 !important',
+      boxShadow: 'none !important',
+      color: '#ffffff !important',
+
+      '&:hover': {
+        backgroundColor: '#a01012 !important',
+        background: '#a01012 !important',
+        borderColor: '#ff4444 !important',
+      },
     },
   },
-}));
+}))
 
-/**
- * 방 검색 Input 컴포넌트
- * 
- * @param {function} onSearch - 검색 실행 핸들러 (keyword: string) => void
- * @param {boolean} loading - 검색 중 로딩 상태
- * 
- * @apiEndpoint GET /rooms/search?title={keyword}&page={page}
- */
 const SearchInput = memo(({ onSearch, loading = false }) => {
-  const { styles } = useStyles();
-  
-  /**
-   * 검색 실행 핸들러
-   * Enter 키 또는 검색 버튼 클릭 시 호출
-   */
-  const handleSearch = useCallback((value) => {
-    const keyword = value.trim();
-    
-    if (onSearch) {
-      onSearch(keyword);
-    }
-  }, [onSearch]);
+  const { styles } = useStyles()
+
+  const handleSearch = useCallback(
+    (value) => {
+      const keyword = value.trim()
+      if (onSearch) onSearch(keyword)
+    },
+    [onSearch]
+  )
 
   return (
     <div className={styles.searchWrapper}>
@@ -99,9 +121,8 @@ const SearchInput = memo(({ onSearch, loading = false }) => {
         onSearch={handleSearch}
       />
     </div>
-  );
-});
+  )
+})
 
-SearchInput.displayName = 'SearchInput';
-
-export default SearchInput;
+SearchInput.displayName = 'SearchInput'
+export default SearchInput
