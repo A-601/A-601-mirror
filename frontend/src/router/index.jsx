@@ -1,4 +1,3 @@
-// src/router/index.jsx
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import PrivateRoute from './PrivateRoute';
 import PublicRoute from './PublicRoute';
@@ -7,8 +6,9 @@ import Signup from '../pages/Login/Signup';
 import FindId from '../pages/Login/FindID';
 import FindPwd from '../pages/Login/FindPwd';
 import MyPage from '../pages/MyProfile/MyProfile';
-
-
+import GameMain from '../pages/Mainpage/GameMain'
+import LobbyUITest from '../pages/Lobby/LobbyUITest';
+import LobbyMain from '../pages/Lobby/LobbyMain';
 /**
  * 라우터 설정
  */
@@ -63,7 +63,34 @@ export const router = createBrowserRouter([
       </PublicRoute>
     ),
   },
+    {
+    path: '/main',
+    element: (
+      <PrivateRoute>
+        <GameMain/>
+      </PrivateRoute>
+    ),
+  },
+
+  {
+    path: '/lobby',
+    element: (
+      <PrivateRoute>
+        <LobbyUITest/>
+      </PrivateRoute>
+    ),
+  },
+   { path: '/lobby/:roomId', 
+    element: <PrivateRoute><LobbyMain /></PrivateRoute> 
+  },
 
 ])
 
-export default router
+
+
+
+
+
+
+
+export default router;
