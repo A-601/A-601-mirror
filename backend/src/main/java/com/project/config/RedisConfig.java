@@ -7,6 +7,7 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 @Configuration
@@ -38,12 +39,11 @@ public class RedisConfig {
         // Key는 String으로 직렬화
         redisTemplate.setKeySerializer(new StringRedisSerializer());
         
-        // Value는 다양한 객체가 들어갈 수 있으므로 (필요시 Jackson2JsonRedisSerializer 등으로 변경 가능)
-        // 현재는 기본적인 StringRedisSerializer 또는 GenericJackson2JsonRedisSerializer 사용 권장
-        // 여기서는 에러 해결을 위해 기본 설정 유지하되, Serializer 설정
-        redisTemplate.setValueSerializer(new StringRedisSerializer()); 
+        // Value는 다양한 객체가 들어갈 수 있으므로 JSON 직렬화 사용
+        GenericJackson2JsonRedisSerializer jsonSerializer = new GenericJackson2JsonRedisSerializer();
+        redisTemplate.setValueSerializer(jsonSerializer); 
         redisTemplate.setHashKeySerializer(new StringRedisSerializer());
-        redisTemplate.setHashValueSerializer(new StringRedisSerializer());
+        redisTemplate.setHashValueSerializer(jsonSerializer);
         
         return redisTemplate;
     }
