@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { createRoomSlice } from './slices/roomSlice';
-
+import { createLobbySlice } from './slices/lobbySlice';
 
 /**
  * 통합 Zustand Store
@@ -15,6 +15,7 @@ export const useAppStore = create(
       // 모든 슬라이스 병합
 
       ...createRoomSlice(...a),
+      ...createLobbySlice(...a),
 
     }),
     {

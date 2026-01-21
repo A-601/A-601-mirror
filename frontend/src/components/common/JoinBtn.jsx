@@ -1,9 +1,12 @@
-// src/components/common/JoinBtn.jsx
+
 import { memo, useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { message } from 'antd'
 import { mainManagers } from '../../hooks/main/mainManager'
 import { useRoomStore } from '../../store/useRoomStore'
+import { useAppStore } from '../../store'                          // 🆕 추가
+import { socketService } from '../../api/services/socket.service'  // 🆕 추가
+import { lobbyService } from '../../api/services/lobby.service'    // 🆕 추가
 import JoinPrivateModal from '../../components/modal/joinRoomModal'
 
 const STATUS_CONFIG = {
@@ -27,6 +30,7 @@ const JoinBtn = memo(({ roomId, status = 'WAITING', isPrivate = false }) => {
   const config = STATUS_CONFIG[status] || STATUS_CONFIG.WAITING
 
   const setJoinInfo = useRoomStore((s) => s.setJoinInfo)
+  const setMyUserId = useAppStore((s) => s.setMyUserId)  // 🆕 추가
 
   const [pinOpen, setPinOpen] = useState(false)
   const [isJoining, setIsJoining] = useState(false)
@@ -48,7 +52,6 @@ const JoinBtn = memo(({ roomId, status = 'WAITING', isPrivate = false }) => {
         // 2) 참가 정보 요청
         const res = await mainManagers.joinRoom({ roomId, password })
 
-        // 서버 명세: message로 상태 구분
         if (res?.message !== '참가 성공') {
           message.warning(res?.message || '참가할 수 없습니다.')
           return
@@ -61,28 +64,51 @@ const JoinBtn = memo(({ roomId, status = 'WAITING', isPrivate = false }) => {
           token: res.token,
         })
 
-        // 4) 로비로 이동 (✅ roomId 문자열 치환)
-        navigate(`/lobby/${res.roomId}`)
+        // 🆕 4) WebSocket 연결
+        const accessToken = sessionStorage.getItem('access_token')
+        // const userId = sessionStorage.getItem('userId')
+        // 🆕 디버깅용 로그 추가
+console.log('🔑 연결 정보:', {
+  accessToken: accessToken ? '있음' : '❌ 없음',
+  
+  roomId: res.roomId,
+})
+ 
+
+        socketService.connect({
+          accessToken,
+          roomId: res.roomId,
+          password,
+          onConnected: () => {
+            console.log('✅ WebSocket 연결 성공!')
+            lobbyService.enterLobby(res.roomId)
+            navigate(`/lobby/${res.roomId}`)
+          },
+          onError: (error) => {
+            console.error('❌ WebSocket 연결 실패:', error)
+            message.error('서버 연결 실패')
+            setIsJoining(false)
+          },
+        })
+
       } catch (err) {
         message.error(err?.message || '방 참가 실패')
-      } finally {
-        setIsJoining(false)
+        setIsJoining(false)  // 🆕 catch에서도 리셋
       }
+      // 🆕 finally 제거 (onConnected에서 navigate 후 자동 언마운트)
     },
-    [config.disabled, roomId, navigate, setJoinInfo]
+    [config.disabled, roomId, navigate, setJoinInfo, setMyUserId]
   )
 
   const handleClick = useCallback(() => {
     if (config.disabled) return
     if (isJoining) return
 
-    // 비공개방이면 PIN 모달
     if (isPrivate) {
       setPinOpen(true)
       return
     }
 
-    // 공개방이면 password=""
     doJoinFlow('')
   }, [config.disabled, isJoining, isPrivate, doJoinFlow])
 
@@ -98,7 +124,7 @@ const JoinBtn = memo(({ roomId, status = 'WAITING', isPrivate = false }) => {
           opacity: isJoining ? 0.7 : 1,
         }}
       >
-        {isJoining ? '처리중...' : config.label}
+        {isJoining ? '연결중...' : config.label}
       </button>
 
       <JoinPrivateModal
@@ -108,7 +134,7 @@ const JoinBtn = memo(({ roomId, status = 'WAITING', isPrivate = false }) => {
           setPinOpen(false)
           doJoinFlow(pin)
         }}
-    />
+      />
     </>
   )
 })

@@ -38,7 +38,6 @@ export const roomService = {
         if (!keyword) {
         return await this.fetchRoomList(p)
         }
-
         const res = await api.get(ENDPOINTS.ROOM.SEARCHROOM, {
             params: { title: keyword, page: p },
         })
@@ -65,7 +64,7 @@ export const roomService = {
         }
 
         const res = await api.post(`${ENDPOINTS.ROOM.JOIN_ROOM}/${id}`, body)
-        console.log(res)
+        console.log("test",res)
         return res.data
     },
 }

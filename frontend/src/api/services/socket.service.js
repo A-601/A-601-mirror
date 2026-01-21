@@ -1,8 +1,7 @@
-// src/services/socketService.js - WebSocket 연결만 담당
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 
-const SOCKET_URL = import.meta.env.VITE_WS_URL || 'ws://도메인/ws-stomp';
+const SOCKET_URL = import.meta.env.VITE_WS_URL ||'http://localhost:8080/ws-stomp';
 
 class SocketService {
   constructor() {
