@@ -24,6 +24,8 @@ export default function GameMain() {
   // 검색 키워드 상태
   const [searchKeyword, setSearchKeyword] = useState('');
 
+  const [refreshKey, setRefreshKey] = useState(0);
+
   const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false);
   const [isRuleOpen, setIsRuleOpen] = useState(false);
 
@@ -37,6 +39,11 @@ export default function GameMain() {
     // TODO: API 연동 시 여기서 검색 API 호출
     // GET /rooms/search?title={keyword}&page=1
     console.log('검색 키워드:', keyword);
+  }, []);
+
+  const handleRoomCreated = useCallback(() => {
+    setIsCreateRoomOpen(false);       
+    setRefreshKey((v) => v + 1);       
   }, []);
 
   return (
@@ -67,12 +74,13 @@ export default function GameMain() {
       </div>
 
       {/* 방 목록 */}
-      <RoomListContainer searchKeyword={searchKeyword} />
+      <RoomListContainer searchKeyword={searchKeyword} refreshKey={refreshKey} />
 
       {/* 방 생성 모달 */}
       <CreateRoomModal
         isOpen={isCreateRoomOpen}
         onClose={() => setIsCreateRoomOpen(false)}
+        onCreated={handleRoomCreated}
       />
 
       <RuleModal

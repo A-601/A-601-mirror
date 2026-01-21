@@ -73,7 +73,7 @@ export default function Header() {
                 <img
                     src={rightIconSrc}
                     alt={isHover ? "open" : "close"}
-                    className="h-[90px] w-[90px] object-contain"
+                    className="h-[50px] w-[90px] object-contain"
                     draggable={false}
                 />
             </button>
