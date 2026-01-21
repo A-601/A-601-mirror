@@ -1,7 +1,7 @@
 import { CloseOutlined } from "@ant-design/icons";
 import { useState } from "react";
 
-export const JoinRoomModal = ({ isOpen, onClose,onSubmit }) => {
+export default function JoinRoomModal ({ isOpen, onClose,onSubmit }) {
   const [pin, setPin] = useState("");
 
   if (!isOpen) return null;

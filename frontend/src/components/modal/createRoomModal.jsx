@@ -68,6 +68,7 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
     setIsSubmitting(true)
     try {
       const created = await mainManagers.createRoom(payload) // payload는 스펙 그대로
+      console.log(created)
       onCreated?.(created)
       handleClose()
     } catch (err) {

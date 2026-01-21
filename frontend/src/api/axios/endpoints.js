@@ -39,7 +39,10 @@ export const ENDPOINTS = {
     },
     ROOM:{
         MAKEROOM: '/api/rooms',
-        ROOMLIST: '/api/rooms/list'
+        ROOMLIST: '/api/rooms/list',
+        SEARCHROOM: '/api/rooms/search',
+        CHECK_JOIN: '/api/rooms/check',
+        JOIN_ROOM: '/api/room/join',
     } 
 
     

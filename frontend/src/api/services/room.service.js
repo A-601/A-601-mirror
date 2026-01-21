@@ -26,10 +26,46 @@ export const roomService = {
             : { title, maxUsers, isPrivate }         
 
         const res = await api.post(ENDPOINTS.ROOM.MAKEROOM, body)
-
-        if (!res?.data?.isSuccess) {
-            throw new Error(res?.data?.message || '방 생성 실패')
-        }
+        console.log(res)
         return res.data.result
+    },
+
+    async searchRoomList(title, page = 1) {
+        const p = Number(page) || 1
+        const keyword = String(title ?? '').trim()
+
+        // title은 명세상 필수. 빈 값이면 목록 API로 돌리는 게 UX상 자연스러움.
+        if (!keyword) {
+        return await this.fetchRoomList(p)
+        }
+
+        const res = await api.get(ENDPOINTS.ROOM.SEARCHROOM, {
+            params: { title: keyword, page: p },
+        })
+        return res.data 
+    },
+
+    async checkCanJoin(roomId) {
+        const id = String(roomId ?? '').trim()
+        if (!id) throw new Error('roomId가 비어있습니다.')
+
+        const res = await api.get(`${ENDPOINTS.ROOM.CHECK_JOIN}/${id}`)
+        console.log("te")
+        console.log(res)
+        return res.data
+    },
+
+    async joinRoom({ roomId, password }) {
+        const id = String(roomId ?? '').trim()
+        if (!id) throw new Error('roomId가 비어있습니다.')
+
+        const body = {
+        roomId: id,
+        password: String(password ?? ''),
+        }
+
+        const res = await api.post(`${ENDPOINTS.ROOM.JOIN_ROOM}/${id}`, body)
+        console.log(res)
+        return res.data
     },
 }
