@@ -115,11 +115,10 @@ const UI = {
 
     const handleGoogleSuccess = async (credentialResponse) => {
     try {
-      setError('')
-      console.log('🔍 Google credential:', credentialResponse.credential)
-      await googleLogin(credentialResponse.credential) // 
+        setError('')
+        await googleLogin(credentialResponse.credential) 
     } catch (err) {
-      setError(err.message || '구글 로그인에 실패했습니다.')
+        setError(err.message || '구글 로그인에 실패했습니다.')
         }
     }
     const handleCustomButtonClick = () => {

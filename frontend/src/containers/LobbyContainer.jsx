@@ -1,11 +1,16 @@
 // src/containers/LobbyContainer.jsx
 import { useState, useCallback, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
 import LobbyHeader from '../components/Lobby/LobbyHeader';
 import VideoGrid from '../components/Lobby/VideoGrid';
 import ChatPanel from '../components/Lobby/ChatPanel';
 import ControlBar from '../components/Lobby/ControlBar';
+
+import { useRoomStore } from '../store'
+import { lobbyManager } from '../hooks/lobby/lobbyManager'
+
+import EditRoomModal from '../components/modal/editRoomModal';
 
 // ============================================================
 // 더미 데이터 (API 연동 전까지 사용)
@@ -27,24 +32,9 @@ const DUMMY_MESSAGES = [
   { id: '5', userId: '5', nickname: '플레이어5', message: 'ㄱㄱ', color: '#FFEAA7' },
 ];
 
-/**
- * 로비 컨테이너 컴포넌트
- * 
- * @description
- * 로비 페이지의 상태 관리 및 레이아웃을 담당
- * - 참가자 관리
- * - 채팅 관리
- * - Ready 상태 관리
- * - WebSocket/LiveKit 연결 (TODO)
- * 
- * @apiEndpoints
- * - GET /rooms/check/{roomId} - 방 참여 가능 여부
- * - POST /room/join/{roomId} - 방 참가 (LiveKit 토큰 발급)
- * - GET /rooms/info/{roomId} - 방 정보 조회
- */
 const LobbyContainer = () => {
   const navigate = useNavigate();
-  const { roomId } = useParams();
+  const roomId = useRoomStore((state) => state.roomId)
 
   // ============================================================
   // State
@@ -53,56 +43,52 @@ const LobbyContainer = () => {
     title: '기묘한 우주선',
     maxUsers: 6,
     isPrivate: false,
+    pin: '',
   });
+
   const [participants, setParticipants] = useState(DUMMY_PARTICIPANTS);
   const [messages, setMessages] = useState(DUMMY_MESSAGES);
   const [selectedUserId, setSelectedUserId] = useState(null);
   const [isChatOpen, setIsChatOpen] = useState(true);
   const [isReady, setIsReady] = useState(false);
-  
+
+  const [isEditRoomModalOpen, setIsEditRoomModalOpen] = useState(false);
+
   // 현재 사용자 정보 (TODO: 실제 로그인 정보로 대체)
   const currentUserId = '1';
   const isHost = true; // TODO: 실제 방장 여부 확인
 
   // ============================================================
-  // API 연동 (TODO)
+  // API 연동: 방 정보 조회
   // ============================================================
-  
-  // useEffect(() => {
-  //   // 방 정보 조회
-  //   const fetchRoomInfo = async () => {
-  //     const response = await axios.get(`/rooms/info/${roomId}`);
-  //     setRoomInfo(response.data);
-  //   };
-  //   fetchRoomInfo();
-  // }, [roomId]);
+  useEffect(() => {
+    if (!roomId) return
 
-  // useEffect(() => {
-  //   // WebSocket 연결
-  //   // LiveKit 연결
-  // }, []);
+    const fetchRoom = async () => {
+      try {
+        const info = await lobbyManager.fetchRoomInfo()
+        setRoomInfo(info)
+      } catch (err) {
+        console.error('방 정보 조회 실패:', err)
+        navigate('/main')
+      }
+    }
+
+    fetchRoom()
+  }, [roomId, navigate])
 
   // ============================================================
   // Handlers
   // ============================================================
 
-  /**
-   * 유저 선택 핸들러
-   */
   const handleSelectUser = useCallback((userId) => {
     setSelectedUserId(userId);
   }, []);
 
-  /**
-   * 채팅 패널 토글
-   */
   const handleToggleChat = useCallback(() => {
     setIsChatOpen((prev) => !prev);
   }, []);
 
-  /**
-   * 메시지 전송 핸들러
-   */
   const handleSendMessage = useCallback((message) => {
     const newMessage = {
       id: Date.now().toString(),
@@ -112,76 +98,62 @@ const LobbyContainer = () => {
       color: '#FF6B6B',
     };
     setMessages((prev) => [...prev, newMessage]);
-    
-    // TODO: WebSocket으로 메시지 전송
-    // stompClient.send('/app/chat', {}, JSON.stringify(newMessage));
   }, [currentUserId]);
-
-  /**
-   * 최대 인원 토글 (방장 전용)
-   */
-  const handleToggleMaxUsers = useCallback(() => {
-    setRoomInfo((prev) => ({
-      ...prev,
-      maxUsers: prev.maxUsers === 6 ? 8 : 6,
-    }));
-    
-    // TODO: API로 방 설정 변경
-    // axios.patch('/rooms', { maxUsers: newMaxUsers });
-  }, []);
 
   /**
    * 기기 세팅 핸들러
    */
   const handleDeviceSetting = useCallback(() => {
-    // TODO: 기기 세팅 모달 열기
     console.log('기기 세팅 클릭');
   }, []);
 
   /**
-   * 방 세팅 핸들러 (방장 전용)
+   * 방 세팅(모달 열기)
    */
   const handleRoomSetting = useCallback(() => {
-    // TODO: 방 세팅 모달 열기
-    console.log('방 세팅 클릭');
+    setIsEditRoomModalOpen(true);
   }, []);
 
-  /**
-   * Ready 토글 핸들러
-   */
+  const handleCloseEditRoomModal = useCallback(() => {
+    setIsEditRoomModalOpen(false);
+  }, []);
+
+
+  const handleSubmitEditRoom = useCallback(
+  async ({ maxUsers, isPrivate, pin }) => {
+    const payload = {
+      title: roomInfo.title,                
+      maxUsers: Number.parseInt(String(maxUsers), 10), 
+      isPrivate: Boolean(isPrivate),
+      pin: Boolean(isPrivate) ? String(pin ?? '') : '',
+    }
+
+    await lobbyManager.updateRoom(payload)
+
+    setIsEditRoomModalOpen(false)
+
+    const info = await lobbyManager.fetchRoomInfo()
+    setRoomInfo(info)
+  },
+  [roomInfo.title]
+)
+
   const handleReadyToggle = useCallback(() => {
     setIsReady((prev) => !prev);
-    
-    // TODO: WebSocket으로 Ready 상태 전송
-    // PUB /app/room/ready/{roomId}
   }, []);
 
-  /**
-   * 게임 시작 핸들러 (방장 전용)
-   */
   const handleStartGame = useCallback(() => {
-    // TODO: 게임 시작 API 호출
-    // PUB /app/rooms/start/{roomId}
     console.log('게임 시작');
     navigate('/game');
   }, [navigate]);
 
-  /**
-   * 나가기 핸들러
-   */
   const handleLeave = useCallback(() => {
-    // TODO: 방 나가기 API 호출
-    // PUB /app/room/leave/{roomId}
     navigate('/main');
   }, [navigate]);
 
   // ============================================================
   // Computed Values
   // ============================================================
-  
-  /**
-   * 모든 참가자 Ready 여부
-   */
   const allReady = participants
     .filter((p) => !p.isLocal)
     .every((p) => p.isReady);
@@ -204,7 +176,6 @@ const LobbyContainer = () => {
         currentUsers={participants.length}
         maxUsers={roomInfo.maxUsers}
         isHost={isHost}
-        onToggleMaxUsers={handleToggleMaxUsers}
       />
 
       {/* 메인 콘텐츠 */}
@@ -248,7 +219,7 @@ const LobbyContainer = () => {
         />
       </div>
 
-      {/* 채팅 열기 버튼 (채팅창이 닫혀있을 때만) */}
+      {/* 채팅 열기 버튼 */}
       {!isChatOpen && (
         <button
           onClick={handleToggleChat}
@@ -272,6 +243,14 @@ const LobbyContainer = () => {
           <MessageCircle size={24} color="#fff" />
         </button>
       )}
+
+      {/* EditRoomModal 렌더링 + 수정완료 연결 */}
+      <EditRoomModal
+        isOpen={isEditRoomModalOpen}
+        onClose={handleCloseEditRoomModal}
+        onSubmit={handleSubmitEditRoom}
+        currentTitle={roomInfo.title}
+      />
     </div>
   );
 };

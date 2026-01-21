@@ -54,7 +54,7 @@ export default function Header() {
                 <img
                     src={logoImg}
                     alt="logo"
-                    className="h-[80px] w-auto object-contain"
+                    className="h-[50px] w-auto object-contain"
                     draggable={false}
                 />
             </button>
@@ -73,7 +73,7 @@ export default function Header() {
                 <img
                     src={rightIconSrc}
                     alt={isHover ? "open" : "close"}
-                    className="h-[100px] w-[100px] object-contain"
+                    className="h-[80px] w-[80px] object-contain"
                     draggable={false}
                 />
             </button>
