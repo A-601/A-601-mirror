@@ -193,7 +193,7 @@ const RoomCardItem = memo(({
         </div>
         
         {/* 참가 버튼 */}
-        <JoinBtn roomId={roomId} status={status} />
+        <JoinBtn roomId={roomId} status={status} isPrivate={isPrivate} />
       </div>
     </Card>
   );

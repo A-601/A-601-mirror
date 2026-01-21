@@ -27,8 +27,8 @@ pipeline {
 
         // LiveKit
         LIVEKIT_API_KEY = credentials('LIVEKIT_API_KEY')
-        LIVEKIT_API_SECRET = credentials('LIVEKIT_API_SECRET')
-        DOMAIN_NAME = 'a601.xn--hk3b17f.xn--3e0b707e'
+        LIVEKIT_API_SECRET = credentials('LIVEKIT_API_SECRET') 
+        DOMAIN_NAME = credentials('DOMAIN_NAME') 
         LIVEKIT_URL_PUBLIC = credentials('LIVEKIT_URL_PUBLIC')
 
         // Email
@@ -63,8 +63,8 @@ pipeline {
                     sh '''
                         echo "📝 [FE] 환경변수 생성..."
                         cat > .env.production << EOF
-VITE_API_URL=/api
-VITE_API_BASE_URL=http://localhost:8080
+VITE_API_URL=
+VITE_API_BASE_URL=
 VITE_WS_URL=/ws
 VITE_LIVEKIT_URL=${LIVEKIT_URL_PUBLIC}
 VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
@@ -102,12 +102,6 @@ EOF
         // ═══════════════════════════════════════════════════════
         stage('Deploy') {
             steps {
-                // 프론트엔드 빌드 결과물 복사 (배포 전 필수)
-                sh '''
-                   echo "📁 [Nginx] dist 복사..."
-                   rm -rf nginx/dist 2>/dev/null || true
-                   cp -r frontend/dist nginx/
-                '''
 
                 sh '''
                     echo "📝 .env 파일 생성..."
@@ -138,12 +132,8 @@ GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
 EOF
                     
                     echo "🐳 Docker Compose 배포..."
-                    
-                    # [Fix] KeyError: 'ContainerConfig' 해결을 위한 강력한 삭제
-                    # docker-compose v1 버그로 인해, 이름이 변경되거나 기존 컨테이너가 남아있으면 에러 발생
-                    # backend, frontend가 포함된 모든 컨테이너를 찾아서 강제 삭제
-                    echo "🛑 호환성 문제 컨테이너 강제 정리..."
-                    
+
+                    echo "🛑 기존 컨테이너 정리..."
                     docker ps -a --format "{{.Names}}" | grep -E "backend|frontend" | xargs -r docker rm -f
                     
                     # 기존 컨테이너 중 배포 대상만 재시작
