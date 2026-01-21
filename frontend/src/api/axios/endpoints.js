@@ -43,7 +43,11 @@ export const ENDPOINTS = {
         SEARCHROOM: '/api/rooms/search',
         CHECK_JOIN: '/api/rooms/check',
         JOIN_ROOM: '/api/room/join',
-    } 
+        GETINFO: '/api/rooms/info',
+        CHECK_TITLE_DUPLICATE: '/api/rooms/title',
+        ROOMS: '/api/rooms',
+    },
+
 
     
 }

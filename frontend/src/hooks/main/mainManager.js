@@ -12,7 +12,8 @@ export const mainManagers = {
 
     async createRoom(payload) {
         try {
-            return await roomService.createRoom(payload)
+            const res = await roomService.createRoom(payload)
+            return res
         } catch (err) {
             throw new Error(err?.message || '방 생성 중 오류가 발생했습니다.')
         }
@@ -40,5 +41,10 @@ export const mainManagers = {
         } catch (err) {
             throw new Error(err?.message || '방 참가 요청 실패')
         }
+    },
+
+    async checkRoomTitleDuplicate(title) {
+        const data = await roomService.checkTitleDuplicate(title)
+        return Boolean(data?.isDuplicate)
     },
 }
