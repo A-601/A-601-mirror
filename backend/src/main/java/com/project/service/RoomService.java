@@ -185,7 +185,7 @@ public class RoomService {
         }
 
         // 5. LiveKit 토큰 발급
-        String token = liveKitService.createToken(roomId, String.valueOf(user.getId()), null);
+        String token = liveKitService.createToken(roomId, user.getLoginId(), user.getNickname(), null);
 
         return RoomJoinResponse.builder()
                 .message("참가 성공")
