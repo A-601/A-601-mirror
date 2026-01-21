@@ -1,186 +1,141 @@
 // src/containers/LobbyContainer.jsx
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
+import { LiveKitRoom, useRoomContext } from '@livekit/components-react';
+import '@livekit/components-styles';
+
 import LobbyHeader from '../components/Lobby/LobbyHeader';
-import VideoGrid from '../components/Lobby/VideoGrid';
+import LobbyVideoGrid from '../components/Lobby/VideoGrid';
 import ChatPanel from '../components/Lobby/ChatPanel';
 import ControlBar from '../components/Lobby/ControlBar';
-
-import { useRoomStore } from '../store'
-import { lobbyManager } from '../hooks/lobby/lobbyManager'
-
 import EditRoomModal from '../components/modal/editRoomModal';
 
-// ============================================================
-// 더미 데이터 (API 연동 전까지 사용)
-// ============================================================
-const DUMMY_PARTICIPANTS = [
-  { id: '1', nickname: 'Player1', isLocal: true, isMicOn: false, isCamOn: false, color: '#FF6B6B' },
-  { id: '2', nickname: 'Player2', isLocal: false, isMicOn: true, isCamOn: false, color: '#4ECDC4' },
-  { id: '3', nickname: 'Player3', isLocal: false, isMicOn: true, isCamOn: false, color: '#45B7D1' },
-  { id: '4', nickname: 'Player4', isLocal: false, isMicOn: true, isCamOn: false, color: '#96CEB4' },
-  { id: '5', nickname: 'Player5', isLocal: false, isMicOn: true, isCamOn: false, color: '#FFEAA7' },
-  { id: '6', nickname: 'Player6', isLocal: false, isMicOn: true, isCamOn: false, color: '#DDA0DD' },
-];
+import { useRoomStore } from '../store';
+import { lobbyManager } from '../hooks/lobby/lobbyManager';
 
-const DUMMY_MESSAGES = [
-  { id: '1', userId: '1', nickname: '플레이어1', message: '안녕하세요!', color: '#FF6B6B' },
-  { id: '2', userId: '2', nickname: '플레이어2', message: '반갑습니다~', color: '#4ECDC4' },
-  { id: '3', userId: '3', nickname: '플레이어3', message: '게임 시작할까요?', color: '#45B7D1' },
-  { id: '4', userId: '4', nickname: '플레이어4', message: '준비됐습니다', color: '#96CEB4' },
-  { id: '5', userId: '5', nickname: '플레이어5', message: 'ㄱㄱ', color: '#FFEAA7' },
-];
+// ⭐ RoomContent 컴포넌트 (LiveKitRoom 내부)
+const RoomContent = ({
+  roomInfo,
+  selectedUserId,
+  onSelectUser,
+  isChatOpen,
+  onToggleChat,
+  currentUserId,
+  isHost,
+  isReady,
+  onDeviceSetting,
+  onRoomSetting,
+  onReadyToggle,
+  onStartGame,
+  onLeave,
+  isEditRoomModalOpen,
+  onCloseEditRoomModal,
+  onSubmitEditRoom,
+}) => {
+  const room = useRoomContext();
+  const [messages, setMessages] = useState([]);
 
-const LobbyContainer = () => {
-  const navigate = useNavigate();
-  const roomId = useRoomStore((state) => state.roomId)
-
-  // ============================================================
-  // State
-  // ============================================================
-  const [roomInfo, setRoomInfo] = useState({
-    title: '기묘한 우주선',
-    maxUsers: 6,
-    isPrivate: false,
-    pin: '',
-  });
-
-  const [participants, setParticipants] = useState(DUMMY_PARTICIPANTS);
-  const [messages, setMessages] = useState(DUMMY_MESSAGES);
-  const [selectedUserId, setSelectedUserId] = useState(null);
-  const [isChatOpen, setIsChatOpen] = useState(true);
-  const [isReady, setIsReady] = useState(false);
-
-  const [isEditRoomModalOpen, setIsEditRoomModalOpen] = useState(false);
-
-  // 현재 사용자 정보 (TODO: 실제 로그인 정보로 대체)
-  const currentUserId = '1';
-  const isHost = true; // TODO: 실제 방장 여부 확인
-
-  // ============================================================
-  // API 연동: 방 정보 조회
-  // ============================================================
+  // Data Channel 이벤트 구독
   useEffect(() => {
-    if (!roomId) return
+    if (!room) {
+      console.log('❌ Room이 없음');
+      return;
+    }
 
-    const fetchRoom = async () => {
+    console.log('✅ Room 연결됨, 이벤트 리스너 등록');
+
+    const decoder = new TextDecoder();
+
+    const handleDataReceived = (payload, participant) => {
+      console.log('🎉🎉🎉 DATA RECEIVED!!!');
       try {
-        const info = await lobbyManager.fetchRoomInfo()
-        setRoomInfo(info)
-      } catch (err) {
-        console.error('방 정보 조회 실패:', err)
-        navigate('/main')
+        let textData;
+        if (payload instanceof Uint8Array) {
+          textData = decoder.decode(payload);
+        } else if (typeof payload === 'string') {
+          textData = payload;
+        } else {
+          console.error('❌ 알 수 없는 payload 타입:', typeof payload);
+          return;
+        }
+
+        const message = JSON.parse(textData);
+        console.log('📩 파싱된 메시지:', message);
+
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: Date.now().toString() + Math.random(),
+            userId: participant?.identity || 'unknown',
+            nickname: participant?.identity || '익명',
+            message: message.text,
+            color: message.color || '#FF6B6B',
+          },
+        ]);
+      } catch (error) {
+        console.error('❌ 메시지 처리 실패:', error);
       }
-    }
-
-    fetchRoom()
-  }, [roomId, navigate])
-
-  // ============================================================
-  // Handlers
-  // ============================================================
-
-  const handleSelectUser = useCallback((userId) => {
-    setSelectedUserId(userId);
-  }, []);
-
-  const handleToggleChat = useCallback(() => {
-    setIsChatOpen((prev) => !prev);
-  }, []);
-
-  const handleSendMessage = useCallback((message) => {
-    const newMessage = {
-      id: Date.now().toString(),
-      userId: currentUserId,
-      nickname: '나',
-      message,
-      color: '#FF6B6B',
     };
-    setMessages((prev) => [...prev, newMessage]);
-  }, [currentUserId]);
 
-  /**
-   * 기기 세팅 핸들러
-   */
-  const handleDeviceSetting = useCallback(() => {
-    console.log('기기 세팅 클릭');
-  }, []);
+    room.on('dataReceived', handleDataReceived);
 
-  /**
-   * 방 세팅(모달 열기)
-   */
-  const handleRoomSetting = useCallback(() => {
-    setIsEditRoomModalOpen(true);
-  }, []);
+   
 
-  const handleCloseEditRoomModal = useCallback(() => {
-    setIsEditRoomModalOpen(false);
-  }, []);
+    return () => {
+      console.log('🧹 이벤트 리스너 해제');
+      room.off('dataReceived', handleDataReceived);
+    };
+  }, [room]);
 
+  // 메시지 전송
+  const handleSendMessage = useCallback(
+    (text) => {
+      if (!room) return;
 
-  const handleSubmitEditRoom = useCallback(
-  async ({ maxUsers, isPrivate, pin }) => {
-    const payload = {
-      title: roomInfo.title,                
-      maxUsers: Number.parseInt(String(maxUsers), 10), 
-      isPrivate: Boolean(isPrivate),
-      pin: Boolean(isPrivate) ? String(pin ?? '') : '',
-    }
+      const messageData = {
+        text,
+        color: '#FF6B6B',
+        timestamp: Date.now(),
+      };
 
-    await lobbyManager.updateRoom(payload)
+      try {
+        const encoder = new TextEncoder();
+        const data = encoder.encode(JSON.stringify(messageData));
 
-    setIsEditRoomModalOpen(false)
+        room.localParticipant.publishData(data, {
+          reliable: true,
+        });
 
-    const info = await lobbyManager.fetchRoomInfo()
-    setRoomInfo(info)
-  },
-  [roomInfo.title]
-)
+        console.log('📤 메시지 전송:', messageData);
 
-  const handleReadyToggle = useCallback(() => {
-    setIsReady((prev) => !prev);
-  }, []);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: Date.now().toString(),
+            userId: currentUserId,
+            nickname: '나',
+            message: text,
+            color: '#FF6B6B',
+          },
+        ]);
+      } catch (error) {
+        console.error('❌ 메시지 전송 실패:', error);
+      }
+    },
+    [room, currentUserId]
+  );
 
-  const handleStartGame = useCallback(() => {
-    console.log('게임 시작');
-    navigate('/game');
-  }, [navigate]);
-
-  const handleLeave = useCallback(() => {
-    navigate('/main');
-  }, [navigate]);
-
-  // ============================================================
-  // Computed Values
-  // ============================================================
-  const allReady = participants
-    .filter((p) => !p.isLocal)
-    .every((p) => p.isReady);
-
-  // ============================================================
-  // Render
-  // ============================================================
   return (
-    <div
-      style={{
-        width: '100%',
-        minHeight: '100vh',
-        background: 'linear-gradient(135deg, #0a0a0f 0%, #1a0a1a 50%, #0a0a0f 100%)',
-        padding: 16,
-      }}
-    >
-      {/* 헤더 */}
+    <>
       <LobbyHeader
         title={roomInfo.title}
-        currentUsers={participants.length}
+        currentUsers={0}
         maxUsers={roomInfo.maxUsers}
         isHost={isHost}
       />
 
-      {/* 메인 콘텐츠 */}
       <div style={{ display: 'flex', gap: 16, height: 'calc(100vh - 180px)' }}>
-        {/* 비디오 그리드 + 컨트롤 */}
         <div
           style={{
             flex: 1,
@@ -190,39 +145,36 @@ const LobbyContainer = () => {
             transition: 'all 0.3s ease',
           }}
         >
-          <VideoGrid
-            participants={participants.slice(0, roomInfo.maxUsers)}
+          <LobbyVideoGrid
             maxPlayers={roomInfo.maxUsers}
             selectedUserId={selectedUserId}
-            onSelectUser={handleSelectUser}
+            onSelectUser={onSelectUser}
           />
 
           <ControlBar
             isHost={isHost}
             isReady={isReady}
-            allReady={allReady}
-            onDeviceSetting={handleDeviceSetting}
-            onRoomSetting={handleRoomSetting}
-            onReadyToggle={handleReadyToggle}
-            onStartGame={handleStartGame}
-            onLeave={handleLeave}
+            allReady={false}
+            onDeviceSetting={onDeviceSetting}
+            onRoomSetting={onRoomSetting}
+            onReadyToggle={onReadyToggle}
+            onStartGame={onStartGame}
+            onLeave={onLeave}
           />
         </div>
 
-        {/* 채팅 패널 */}
         <ChatPanel
           messages={messages}
           isOpen={isChatOpen}
-          onClose={handleToggleChat}
+          onClose={onToggleChat}
           onSendMessage={handleSendMessage}
           currentUserId={currentUserId}
         />
       </div>
 
-      {/* 채팅 열기 버튼 */}
       {!isChatOpen && (
         <button
-          onClick={handleToggleChat}
+          onClick={onToggleChat}
           style={{
             position: 'fixed',
             right: 24,
@@ -244,13 +196,185 @@ const LobbyContainer = () => {
         </button>
       )}
 
-      {/* EditRoomModal 렌더링 + 수정완료 연결 */}
       <EditRoomModal
         isOpen={isEditRoomModalOpen}
-        onClose={handleCloseEditRoomModal}
-        onSubmit={handleSubmitEditRoom}
+        onClose={onCloseEditRoomModal}
+        onSubmit={onSubmitEditRoom}
         currentTitle={roomInfo.title}
       />
+    </>
+  );
+};
+
+// ⭐ 메인 LobbyContainer 컴포넌트
+const LobbyContainer = () => {
+  const navigate = useNavigate();
+  const roomId = useRoomStore((state) => state.roomId);
+  const { liveKitUrl, token, clearJoinInfo } = useRoomStore();
+
+  const serverUrl = useMemo(() => {
+    if (!liveKitUrl) return null;
+    const url = liveKitUrl.replace(/^ws:\/\//, 'http://').replace(/^wss:\/\//, 'https://');
+    console.log('🔗 LiveKit Server URL:', url);
+    return url;
+  }, [liveKitUrl]);
+
+  const [roomInfo, setRoomInfo] = useState({
+    title: '기묘한 우주선',
+    maxUsers: 6,
+    isPrivate: false,
+    pin: '',
+  });
+
+  const [selectedUserId, setSelectedUserId] = useState(null);
+  const [isChatOpen, setIsChatOpen] = useState(true);
+  const [isReady, setIsReady] = useState(false);
+  const [isEditRoomModalOpen, setIsEditRoomModalOpen] = useState(false);
+
+  const currentUserId = sessionStorage.getItem('user_id') || 'unknown';
+  const isHost = true;
+
+  // 방 정보 조회
+  useEffect(() => {
+    if (!roomId) return;
+
+    const fetchRoom = async () => {
+      try {
+        const info = await lobbyManager.fetchRoomInfo();
+        setRoomInfo(info);
+      } catch (err) {
+        console.error('방 정보 조회 실패:', err);
+        navigate('/main');
+      }
+    };
+
+    fetchRoom();
+  }, [roomId, navigate]);
+
+  // LiveKit 정보 없으면 메인으로
+  useEffect(() => {
+    if (!serverUrl || !token) {
+      navigate('/main');
+    }
+  }, [serverUrl, token, navigate]);
+
+  const handleSelectUser = useCallback((userId) => {
+    setSelectedUserId(userId);
+  }, []);
+
+  const handleToggleChat = useCallback(() => {
+    setIsChatOpen((prev) => !prev);
+  }, []);
+
+  const handleDeviceSetting = useCallback(() => {
+    console.log('기기 세팅 클릭');
+  }, []);
+
+  const handleRoomSetting = useCallback(() => {
+    setIsEditRoomModalOpen(true);
+  }, []);
+
+  const handleCloseEditRoomModal = useCallback(() => {
+    setIsEditRoomModalOpen(false);
+  }, []);
+
+  const handleSubmitEditRoom = useCallback(
+    async ({ maxUsers, isPrivate, pin }) => {
+      const payload = {
+        title: roomInfo.title,
+        maxUsers: Number.parseInt(String(maxUsers), 10),
+        isPrivate: Boolean(isPrivate),
+        pin: Boolean(isPrivate) ? String(pin ?? '') : '',
+      };
+
+      await lobbyManager.updateRoom(payload);
+      setIsEditRoomModalOpen(false);
+
+      const info = await lobbyManager.fetchRoomInfo();
+      setRoomInfo(info);
+    },
+    [roomInfo.title]
+  );
+
+  const handleReadyToggle = useCallback(() => {
+    setIsReady((prev) => !prev);
+  }, []);
+
+  const handleStartGame = useCallback(() => {
+    console.log('게임 시작');
+    navigate('/game');
+  }, [navigate]);
+
+  const handleLeave = useCallback(() => {
+    clearJoinInfo();
+    navigate('/main');
+  }, [clearJoinInfo, navigate]);
+
+  if (!serverUrl || !token) {
+    return (
+      <div
+        style={{
+          width: '100%',
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'linear-gradient(135deg, #0a0a0f 0%, #1a0a1a 50%, #0a0a0f 100%)',
+        }}
+      >
+        <div style={{ textAlign: 'center' }}>
+          <h2 style={{ color: '#FF0000', fontSize: 24, marginBottom: 16 }}>로딩 중...</h2>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        width: '100%',
+        minHeight: '100vh',
+        background: 'linear-gradient(135deg, #0a0a0f 0%, #1a0a1a 50%, #0a0a0f 100%)',
+        padding: 16,
+      }}
+    >
+      <LiveKitRoom
+        video={true}
+        audio={true}
+        token={token}
+        serverUrl={serverUrl}
+        connect={true}
+        onConnected={() => {
+          console.log('✅ LiveKit 연결 성공!');
+        }}
+        onDisconnected={() => {
+          console.log('🔌 LiveKit 연결 종료');
+        }}
+        onError={(error) => {
+          console.error('❌ LiveKit 연결 오류:', error);
+        }}
+        data-lk-theme="default"
+        style={{ height: '100%' }}
+      >
+        <RoomContent
+          roomInfo={roomInfo}
+          selectedUserId={selectedUserId}
+          onSelectUser={handleSelectUser}
+          isChatOpen={isChatOpen}
+          onToggleChat={handleToggleChat}
+          currentUserId={currentUserId}
+          isHost={isHost}
+          isReady={isReady}
+          onDeviceSetting={handleDeviceSetting}
+          onRoomSetting={handleRoomSetting}
+          onReadyToggle={handleReadyToggle}
+          onStartGame={handleStartGame}
+          onLeave={handleLeave}
+          isEditRoomModalOpen={isEditRoomModalOpen}
+          onCloseEditRoomModal={handleCloseEditRoomModal}
+          onSubmitEditRoom={handleSubmitEditRoom}
+        />
+      </LiveKitRoom>
     </div>
   );
 };

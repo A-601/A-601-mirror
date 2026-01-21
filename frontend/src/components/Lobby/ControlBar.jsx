@@ -1,28 +1,22 @@
-
 import { memo, useCallback } from 'react';
+import { useLocalParticipant } from '@livekit/components-react';
+import { Video, VideoOff, Settings, LogOut, Play, CheckCircle } from 'lucide-react';
 
 /**
- * 컨트롤 버튼 스타일 설정
+ * 버튼 스타일 설정 (기존 디자인 유지)
  */
 const BUTTON_STYLES = {
-  primary: {
-    background: '#ad8283',
-    border: '2px solid #870D0F',
-  },
-  secondary: {
-    background: '#870D0F',
-    border: '2px solid #870D0F',
-  },
-  danger: {
-    background: '#ad8283',
-    border: '2px solid #870D0F',
-  },
+  primary: { background: '#ad8283', border: '2px solid #870D0F' },
+  secondary: { background: '#870D0F', border: '2px solid #870D0F' },
+  danger: { background: '#444', border: '2px solid #222' },
+  active: { background: '#870D0F', border: '2px solid #870D0F' },
+  muted: { background: '#555', border: '2px solid #333' },
 };
 
 /**
- * 개별 컨트롤 버튼 컴포넌트
+ * 공통 컨트롤 버튼 컴포넌트
  */
-const ControlButton = memo(({ label, variant = 'primary', onClick, disabled = false }) => {
+const ControlButton = memo(({ label, icon: Icon, variant = 'primary', onClick, disabled = false }) => {
   const style = BUTTON_STYLES[variant] || BUTTON_STYLES.primary;
 
   return (
@@ -32,18 +26,20 @@ const ControlButton = memo(({ label, variant = 'primary', onClick, disabled = fa
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: 8,
-        padding: '12px 20px',
+        gap: 10,
+        padding: '12px 24px',
         ...style,
-        borderRadius: 8,
+        borderRadius: 12,
         color: '#fff',
-        fontSize: 20,
-        fontWeight: 500,
+        fontSize: 18,
+        fontWeight: 600,
         cursor: disabled ? 'not-allowed' : 'pointer',
         opacity: disabled ? 0.5 : 1,
-        transition: 'all 0.2s',
+        transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.3)',
       }}
     >
+      {Icon && <Icon size={22} />}
       {label}
     </button>
   );
@@ -52,16 +48,7 @@ const ControlButton = memo(({ label, variant = 'primary', onClick, disabled = fa
 ControlButton.displayName = 'ControlButton';
 
 /**
- * 컨트롤 바 컴포넌트
- * 
- * @param {boolean} isHost - 방장 여부
- * @param {boolean} isReady - 준비 상태
- * @param {boolean} allReady - 모든 참가자 준비 완료 여부
- * @param {function} onDeviceSetting - 기기 세팅 클릭 핸들러
- * @param {function} onRoomSetting - 방 세팅 클릭 핸들러 (방장 전용)
- * @param {function} onReadyToggle - Ready 토글 핸들러
- * @param {function} onStartGame - 게임 시작 핸들러 (방장 전용)
- * @param {function} onLeave - 나가기 핸들러
+ * 메인 컨트롤 바 컴포넌트
  */
 const ControlBar = memo(({ 
   isHost = false,
@@ -73,65 +60,80 @@ const ControlBar = memo(({
   onStartGame,
   onLeave
 }) => {
-  /**
-   * Ready/Start 버튼 클릭 핸들러
-   */
+  // ⭐ LiveKit Hook 사용
+  const { localParticipant } = useLocalParticipant();
+  const isCameraEnabled = localParticipant?.isCameraEnabled ?? false;
+
+  // ⭐ 비디오 토글 핸들러 (마이크 대신 비디오)
+  const toggleCamera = useCallback(async () => {
+    if (!localParticipant) return;
+    try {
+      await localParticipant.setCameraEnabled(!isCameraEnabled);
+      console.log(isCameraEnabled ? '📹 카메라 OFF' : '📹 카메라 ON');
+    } catch (error) {
+      console.error('❌ 카메라 토글 실패:', error);
+    }
+  }, [localParticipant, isCameraEnabled]);
+
+  // Ready/Start 버튼 클릭 핸들러
   const handleReadyOrStart = useCallback(() => {
     if (isHost) {
-      // 방장: 게임 시작
-      if (onStartGame) onStartGame();
+      if (allReady && onStartGame) onStartGame();
     } else {
-      // 일반 참가자: Ready 토글
       if (onReadyToggle) onReadyToggle();
     }
-  }, [isHost, onStartGame, onReadyToggle]);
-
-  /**
-   * Ready/Start 버튼 라벨
-   */
-  const getReadyButtonLabel = () => {
-    if (isHost) {
-      return allReady ? 'Start' : 'Start (대기중)';
-    }
-    return isReady ? 'Ready 취소' : 'Ready';
-  };
+  }, [isHost, allReady, onStartGame, onReadyToggle]);
 
   return (
     <div
       style={{
         display: 'flex',
         justifyContent: 'center',
-        gap: 12,
-        padding: '16px 0',
+        alignItems: 'center',
+        gap: 16,
+        padding: '24px 0',
+        width: '100%',
       }}
     >
-      {/* 기기 세팅 */}
+      {/* ⭐ 1. 비디오 토글 버튼 (마이크 버튼 대체) */}
       <ControlButton 
-        label="기기 세팅" 
+        label={isCameraEnabled ? "Video On" : "Video Off"} 
+        icon={isCameraEnabled ? Video : VideoOff}
+        variant={isCameraEnabled ? "active" : "muted"}
+        onClick={toggleCamera}
+      />
+
+      {/* 2. 기기 세팅 */}
+      <ControlButton 
+        label="기기 설정" 
+        icon={Settings}
         variant="primary"
         onClick={onDeviceSetting}
       />
 
-      {/* 방 세팅 (방장만) */}
+      {/* 3. 방 세팅 (방장 전용) */}
       {isHost && (
         <ControlButton 
-          label="방 세팅" 
+          label="방 설정" 
+          icon={Settings}
           variant="primary"
           onClick={onRoomSetting}
         />
       )}
 
-      {/* Ready / Start */}
+      {/* 4. Ready / Start 버튼 */}
       <ControlButton 
-        label={getReadyButtonLabel()}
+        label={isHost ? (allReady ? "게임 시작" : "대기 중...") : (isReady ? "준비 완료" : "준비")}
+        icon={isHost ? Play : CheckCircle}
         variant="secondary"
         onClick={handleReadyOrStart}
         disabled={isHost && !allReady}
       />
 
-      {/* 나가기 */}
+      {/* 5. 나가기 */}
       <ControlButton 
         label="나가기" 
+        icon={LogOut}
         variant="danger"
         onClick={onLeave}
       />
