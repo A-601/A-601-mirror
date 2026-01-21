@@ -1,117 +1,150 @@
-// src/components/common/JoinBtn.jsx
-import { memo, useCallback, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { message } from 'antd'
-import { mainManagers } from '../../hooks/main/mainManager'
-import { useRoomStore } from '../../store/useRoomStore'
-import JoinPrivateModal from '../../components/modal/joinRoomModal'
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useRoomStore } from '../../store/useRoomStore';
 
-const STATUS_CONFIG = {
-  WAITING: { label: '승선', backgroundColor: '#dc2626', cursor: 'pointer', disabled: false },
-  INGAME: { label: '진행중', backgroundColor: '#4b5563', cursor: 'not-allowed', disabled: true },
-  FULL: { label: '만원', backgroundColor: '#4b5563', cursor: 'not-allowed', disabled: true },
-}
+import JoinRoomModal from '../modal/JoinRoomModal';
+import { roomService } from '../../api/services/room.service';
 
-const baseButtonStyle = {
-  padding: '8px 24px',
-  borderRadius: '8px',
-  border: 'none',
-  color: 'white',
-  fontWeight: 'bold',
-  transition: 'all 0.2s',
-  fontSize: '14px',
-}
+/**
+ * 방 참가 버튼 컴포넌트
+ */
+const JoinBtn = ({ roomId, status, isPrivate }) => {
+  const navigate = useNavigate();
+  const { setJoinInfo } = useRoomStore();
+  
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isJoining, setIsJoining] = useState(false);
 
-const JoinBtn = memo(({ roomId, status = 'WAITING', isPrivate = false }) => {
-  const navigate = useNavigate()
-  const config = STATUS_CONFIG[status] || STATUS_CONFIG.WAITING
+  // 버튼 비활성화 여부
+  const isDisabled = status === 'INGAME' || status === 'FULL';
 
-  const setJoinInfo = useRoomStore((s) => s.setJoinInfo)
+  // 버튼 텍스트
+  const getButtonText = () => {
+    if (status === 'INGAME') return '게임 중';
+    if (status === 'FULL') return '만석';
+    if (isJoining) return '입장 중...';
+    return '승선';
+  };
 
-  const [pinOpen, setPinOpen] = useState(false)
-  const [isJoining, setIsJoining] = useState(false)
+  // 버튼 스타일
+  const getButtonStyle = () => {
+    const baseStyle = {
+      padding: '8px 20px',
+      borderRadius: '8px',
+      fontSize: '14px',
+      fontWeight: 500,
+      border: 'none',
+      cursor: isDisabled || isJoining ? 'not-allowed' : 'pointer',
+      transition: 'all 0.2s',
+    };
 
-  const doJoinFlow = useCallback(
-    async (password) => {
-      if (config.disabled) return
-      if (!roomId) return message.error('roomId가 없습니다.')
-
-      setIsJoining(true)
-      try {
-        // 1) 참가 가능 여부 체크
-        const check = await mainManagers.checkCanJoin(roomId)
-        if (!check?.canJoin) {
-          message.warning('현재 참가할 수 없는 방입니다.')
-          return
-        }
-
-        // 2) 참가 정보 요청
-        const res = await mainManagers.joinRoom({ roomId, password })
-
-        // 서버 명세: message로 상태 구분
-        if (res?.message !== '참가 성공') {
-          message.warning(res?.message || '참가할 수 없습니다.')
-          return
-        }
-
-        // 3) zustand 저장
-        setJoinInfo({
-          roomId: res.roomId,
-          liveKitUrl: res.liveKitUrl,
-          token: res.token,
-        })
-
-        // 4) 로비로 이동 (✅ roomId 문자열 치환)
-        navigate(`/lobby/${res.roomId}`)
-      } catch (err) {
-        message.error(err?.message || '방 참가 실패')
-      } finally {
-        setIsJoining(false)
-      }
-    },
-    [config.disabled, roomId, navigate, setJoinInfo]
-  )
-
-  const handleClick = useCallback(() => {
-    if (config.disabled) return
-    if (isJoining) return
-
-    // 비공개방이면 PIN 모달
-    if (isPrivate) {
-      setPinOpen(true)
-      return
+    if (isDisabled) {
+      return {
+        ...baseStyle,
+        background: '#4b5563',
+        color: '#9ca3af',
+      };
     }
 
-    // 공개방이면 password=""
-    doJoinFlow('')
-  }, [config.disabled, isJoining, isPrivate, doJoinFlow])
+    if (isJoining) {
+      return {
+        ...baseStyle,
+        background: '#8B5CF6',
+        color: '#fff',
+      };
+    }
+
+    return {
+      ...baseStyle,
+      background: '#FF0000',
+      color: '#fff',
+      '&:hover': {
+        background: '#cc0000',
+      },
+    };
+  };
+
+  // 승선 버튼 클릭
+  const handleJoinClick = () => {
+    if (isDisabled || isJoining) return;
+
+    // 비공개방이면 모달 열기
+    if (isPrivate) {
+      setIsModalOpen(true);
+    } else {
+      // 공개방이면 바로 입장
+      handleJoinRoom('');
+    }
+  };
+
+  // 실제 방 입장 처리
+  const handleJoinRoom = async (password = '') => {
+    setIsJoining(true);
+
+    try {
+      // API 호출
+      const response = await roomService.joinRoom({
+        roomId: roomId,
+        password: password,
+      });
+
+      console.log('✅ Join Room Response:', response);
+
+      // 실패 메시지 처리
+      if (response.message !== '참가 성공') {
+        alert(response.message);
+        setIsModalOpen(false);
+        return;
+      }
+
+      // 성공: Zustand에 저장
+      setJoinInfo({
+        roomId: response.roomId,
+        liveKitUrl: response.liveKitUrl,
+        token: response.token,
+      });
+
+      // 모달 닫기
+      setIsModalOpen(false);
+
+      // 로비로 이동
+      navigate(`/lobby/${response.roomId}`);
+
+    } catch (error) {
+      console.error('❌ Join Room Error:', error);
+      
+      const errorMessage = error.response?.data?.message || error.message || '방 참가에 실패했습니다.';
+      alert(errorMessage);
+      
+      setIsModalOpen(false);
+    } finally {
+      setIsJoining(false);
+    }
+  };
+
+  // 모달에서 승선하기 클릭
+  const handleModalSubmit = ({ pin }) => {
+    handleJoinRoom(pin);
+  };
 
   return (
     <>
       <button
-        onClick={handleClick}
-        disabled={config.disabled || isJoining}
-        style={{
-          ...baseButtonStyle,
-          backgroundColor: config.backgroundColor,
-          cursor: config.disabled ? 'not-allowed' : 'pointer',
-          opacity: isJoining ? 0.7 : 1,
-        }}
+        onClick={handleJoinClick}
+        disabled={isDisabled || isJoining}
+        style={getButtonStyle()}
       >
-        {isJoining ? '처리중...' : config.label}
+        {getButtonText()}
       </button>
 
-      <JoinPrivateModal
-        isOpen={pinOpen}
-        onClose={() => setPinOpen(false)}
-        onSubmit={({ pin }) => {
-          setPinOpen(false)
-          doJoinFlow(pin)
-        }}
-    />
+      {/* 비공개방 비밀번호 입력 모달 */}
+      <JoinRoomModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSubmit={handleModalSubmit}
+      />
     </>
-  )
-})
+  );
+};
 
-JoinBtn.displayName = 'JoinBtn'
-export default JoinBtn
+export default JoinBtn;
