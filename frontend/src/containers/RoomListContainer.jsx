@@ -7,7 +7,7 @@ import { mainManagers } from '../hooks/main/mainManager'
 const PAGE_SIZE = 6
 const MemoizedRoomCard = memo(RoomCardItem)
 
-const RoomListContainer = ({refreshKey=0}) => {
+const RoomListContainer = ({ searchKeyword = '', refreshKey = 0 }) => {
   const [currentPage, setCurrentPage] = useState(1)
 
   const [rooms, setRooms] = useState([])
@@ -17,26 +17,36 @@ const RoomListContainer = ({refreshKey=0}) => {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const fetchRooms = useCallback(async (page) => {
-    setIsLoading(true)
-    setError('')
-    try {
-      const data = await mainManagers.getRoomList(page)
-      console.log(data)
-      setRooms(data?.content ?? [])
-      setTotalPage(Number(data?.totalPage ?? 0))
-      setTotalElements(Number(data?.totalElements ?? 0))
-    } catch (err) {
-      setRooms([])
-      setTotalPage(0)
-      setTotalElements(0)
-      setError(err?.message || '방 목록 조회 실패')
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchKeyword])
 
-  // mount + currentPage 변경 시 호출
+  const fetchRooms = useCallback(
+    async (page) => {
+      setIsLoading(true)
+      setError('')
+
+      try {
+        const keyword = String(searchKeyword ?? '').trim()
+        const data = keyword
+          ? await mainManagers.searchRoomList(keyword, page)
+          : await mainManagers.getRoomList(page)
+
+        setRooms(data?.content ?? [])
+        setTotalPage(Number(data?.totalPage ?? 0))
+        setTotalElements(Number(data?.totalElements ?? 0))
+      } catch (err) {
+        setRooms([])
+        setTotalPage(0)
+        setTotalElements(0)
+        setError(err?.message || '방 목록 조회 실패')
+      } finally {
+        setIsLoading(false)
+      }
+    },
+    [searchKeyword]
+  )
+
   useEffect(() => {
     fetchRooms(currentPage)
   }, [fetchRooms, currentPage, refreshKey])
@@ -46,32 +56,22 @@ const RoomListContainer = ({refreshKey=0}) => {
   }, [])
 
   const showEmpty = !isLoading && !error && totalElements === 0
+  const isSearching = String(searchKeyword ?? '').trim().length > 0
 
   return (
     <RoomListWrapper>
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '10px',
-          minHeight: '400px',
-        }}
-      >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minHeight: '400px' }}>
         {isLoading && (
-          <div style={{ padding: '20px', textAlign: 'center' }}>
-            방 목록을 불러오는 중입니다...
-          </div>
+          <div style={{ padding: '20px', textAlign: 'center' }}>방 목록을 불러오는 중입니다...</div>
         )}
 
         {!isLoading && error && (
-          <div style={{ padding: '20px', textAlign: 'center' }}>
-            {error}
-          </div>
+          <div style={{ padding: '20px', textAlign: 'center' }}>{error}</div>
         )}
 
         {showEmpty && (
           <div style={{ padding: '20px', textAlign: 'center' }}>
-            현재 생성된 방이 없습니다.
+            {isSearching ? '검색 결과가 없습니다.' : '현재 생성된 방이 없습니다.'}
           </div>
         )}
 
@@ -101,5 +101,4 @@ const RoomListContainer = ({refreshKey=0}) => {
     </RoomListWrapper>
   )
 }
-
 export default RoomListContainer
