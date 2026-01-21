@@ -303,29 +303,6 @@ public class UserService {
     }
 
     @Transactional
-    public void withdraw(Long userId, String accessToken) {
-        User user = userRepository.findByIdAndDeletedAtIsNull(userId)
-                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
-
-        user.withdraw();
-        // userRepository.save(user); // Transactional handles save
-
-        // Logout logic
-        redisAuthRepository.deleteRefreshToken(String.valueOf(userId));
-
-        // Extract expiration from accessToken logic needed here or use default/passed
-        // value?
-        // Spec says: "Access Token: 블랙리스트 등록(남은 TTL만큼)"
-        // Simple approach: Use jwtProvider to get remaining time
-        long remainingTime = jwtProvider.getRemainingTime(accessToken);
-        if (remainingTime > 0) {
-            redisAuthRepository.saveBlacklist(accessToken, remainingTime);
-        }
-
-        log.info(">>>> [Withdraw] Success UserId: {}", userId);
-    }
-
-    @Transactional
     public ReissueResponse reissue(ReissueRequest request) {
         String refreshToken = request.getRefreshToken();
 

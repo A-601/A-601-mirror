@@ -26,6 +26,7 @@ RDS_ENDPOINT=project-db.xxx.ap-northeast-2.rds.amazonaws.com
 # [Redis]
 REDIS_HOST=localhost
 REDIS_PORT=6379
+REDIS_PASSWORD=password
 
 # [Object Storage - MinIO/AWS S3]
 MINIO_ROOT_USER=minioadmin

@@ -5,6 +5,7 @@ import com.project.common.auth.CustomUserDetails;
 import com.project.dto.mypage.GetMyInfoResponse;
 import com.project.dto.mypage.NicknameUpdateRequest;
 import com.project.dto.mypage.ProfileImageUpdateRequest;
+import com.project.dto.mypage.ChangePasswordRequest;
 import com.project.service.MyPageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -67,5 +68,34 @@ public class MyPageController {
         log.info(">>>> [Update ProfileImage] Success: {}", userDetails.getUsername());
 
         return ResponseEntity.ok(ApiResponse.onSuccess(null, "프로필 이미지가 성공적으로 변경되었습니다."));
+    }
+
+    @PostMapping("/me/changePwd")
+    @Operation(summary = "비밀번호 변경", description = "사용자의 비밀번호를 변경합니다.")
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestBody @Valid ChangePasswordRequest request) {
+
+        log.info(">>>> [Change Password] Request UserId: {}", userDetails.getUsername());
+        myPageService.changePassword(userDetails.getUser().getId(), request.getNewPassword());
+        log.info(">>>> [Change Password] Success: {}", userDetails.getUsername());
+
+        return ResponseEntity.ok(ApiResponse.onSuccess(null, "비밀번호 변경이 완료되었습니다."));
+    }
+
+    @DeleteMapping("/me/withdraw")
+    @Operation(summary = "회원 탈퇴", description = "회원 탈퇴를 요청합니다.")
+    public ResponseEntity<ApiResponse<Void>> withdraw(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestHeader("Authorization") String bearerToken) {
+        log.info(">>>> [Withdraw] Request UserId: {}", userDetails.getUser().getId());
+
+        String accessToken = "";
+        if (bearerToken != null && bearerToken.startsWith("Bearer ")) {
+            accessToken = bearerToken.substring(7);
+        }
+
+        myPageService.withdraw(userDetails.getUser().getId(), accessToken);
+        return ResponseEntity.ok(ApiResponse.onSuccess(null, "회원 탈퇴가 완료되었습니다."));
     }
 }
