@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Room, RoomEvent, Track } from 'livekit-client'
-import { useRoomStore } from '../store/useRoomStore'
+import { useRoomStore } from '../store'
 
 /**
  * LiveKit 연결 및 관리 훅

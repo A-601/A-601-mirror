@@ -3,8 +3,9 @@ import { Card } from 'antd';
 import { createStyles } from 'antd-style';
 import { MicOff, Users, MessageCircle, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useRoomStore } from '../../store/useRoomStore';
+
 import { useLiveKit } from '../../hooks/useLobbyLiveKit';
+import { useRoomStore } from '../../store';
 
 /**
  * UserCam 스타일 (RoomCardItem 스타일 활용)
