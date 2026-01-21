@@ -27,8 +27,8 @@ pipeline {
 
         // LiveKit
         LIVEKIT_API_KEY = credentials('LIVEKIT_API_KEY')
-        LIVEKIT_API_SECRET = credentials('LIVEKIT_API_SECRET')
-        DOMAIN_NAME = 'a601.xn--hk3b17f.xn--3e0b707e'
+        LIVEKIT_API_SECRET = credentials('LIVEKIT_API_SECRET') 
+        DOMAIN_NAME = credentials('DOMAIN_NAME') 
         LIVEKIT_URL_PUBLIC = credentials('LIVEKIT_URL_PUBLIC')
 
         // Email
@@ -64,7 +64,7 @@ pipeline {
                         echo "📝 [FE] 환경변수 생성..."
                         cat > .env.production << EOF
 VITE_API_URL=/api
-VITE_API_BASE_URL=http://localhost:8080
+VITE_API_BASE_URL=${DOMAIN_NAME}
 VITE_WS_URL=/ws
 VITE_LIVEKIT_URL=${LIVEKIT_URL_PUBLIC}
 VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
