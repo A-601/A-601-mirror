@@ -50,7 +50,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/users/login", "/api/users/token/refresh", "/api/users/oauth/google",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
-                                "/swagger-resources/**", "/ws-stomp/**")
+                                "/swagger-resources/**", "/ws-stomp/**", "/api/swagger-ui/**", "/api/api-docs/**")
                         .permitAll()
                         .requestMatchers("/api/users/signup", "/api/users/signup/**", "/api/users/check-nickname",
                                 "/error", "/api/users/findLoginId", "/api/games/**",
