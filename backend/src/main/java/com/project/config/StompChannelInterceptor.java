@@ -73,13 +73,13 @@ public class StompChannelInterceptor implements ChannelInterceptor {
                     
                     // DB에서 사용자 정보 조회하여 loginId 획득 (RoomService와 식별자 통일)
                     CustomUserDetails userDetails = (CustomUserDetails) userDetailsService.loadUserById(userIdPk);
-                    // RoomService와 RoomConnectionService는 loginId를 식별자로 사용함.
-                    String loginId = userDetails.getUser().getLoginId();
+                    // RoomService와 RoomConnectionService는 이제 userId(PK)를 식별자로 사용함.
+                    String loginId = String.valueOf(userDetails.getUser().getId());
 
                     accessor.setUser(new StompPrincipal(loginId));
                     // 세션 속성에도 저장 (MESSAGE 프레임에서 사용)
                     accessor.getSessionAttributes().put("userId", loginId);
-                    log.info("✅ JWT 토큰 검증 성공 - loginId: {}, sessionId: {}", loginId, accessor.getSessionId());
+                    log.info("✅ JWT 토큰 검증 성공 - userId: {}, sessionId: {}", loginId, accessor.getSessionId());
                 }
 
             } catch (Exception e) {
