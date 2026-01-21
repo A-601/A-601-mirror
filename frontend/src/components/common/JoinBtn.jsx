@@ -1,35 +1,12 @@
 // src/components/common/JoinBtn.jsx
-import { memo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { memo, useCallback, useState } from 'react'
 
-/**
- * 상태별 버튼 설정 (정적 객체로 분리)
- * 매 렌더링마다 객체 생성하지 않도록 최적화
- */
 const STATUS_CONFIG = {
-  WAITING: {
-    label: '승선',
-    backgroundColor: '#dc2626',
-    cursor: 'pointer',
-    disabled: false,
-  },
-  INGAME: {
-    label: '진행중',
-    backgroundColor: '#4b5563',
-    cursor: 'not-allowed',
-    disabled: true,
-  },
-  FULL: {
-    label: '만원',
-    backgroundColor: '#4b5563',
-    cursor: 'not-allowed',
-    disabled: true,
-  },
-};
+  WAITING: { label: '승선', backgroundColor: '#dc2626', cursor: 'pointer', disabled: false },
+  INGAME: { label: '진행중', backgroundColor: '#4b5563', cursor: 'not-allowed', disabled: true },
+  FULL: { label: '만원', backgroundColor: '#4b5563', cursor: 'not-allowed', disabled: true },
+}
 
-/**
- * 기본 버튼 스타일 (정적 객체)
- */
 const baseButtonStyle = {
   padding: '8px 24px',
   borderRadius: '8px',
@@ -38,42 +15,56 @@ const baseButtonStyle = {
   fontWeight: 'bold',
   transition: 'all 0.2s',
   fontSize: '14px',
-};
+}
 
-/**
- * 방 참가 버튼 컴포넌트
- */
-const JoinBtn = memo(({ roomId, status = 'WAITING', onJoin }) => {
-  const navigate = useNavigate();
-  const config = STATUS_CONFIG[status] || STATUS_CONFIG.WAITING;
-  
-  const handleClick = useCallback(() => {
-    if (config.disabled) return;
-    
-    // 외부 핸들러 호출 (API 호출 등)
-    if (onJoin) {
-      onJoin(roomId);
-    }
-    
-    // /lobby로 이동
-    navigate('/lobby/roomId');
-  }, [roomId, config.disabled, onJoin, navigate]);
+const JoinBtn = memo(
+  ({
+    roomId,
+    title,
+    status = 'WAITING',
+    isPrivate = false,
+    onJoinPublic,        
+    onOpenPrivateJoin,   
+  }) => {
+    const config = STATUS_CONFIG[status] || STATUS_CONFIG.WAITING
+    const [isJoining, setIsJoining] = useState(false)
 
-  return (
-    <button
-      onClick={handleClick}
-      disabled={config.disabled}
-      style={{
-        ...baseButtonStyle,
-        backgroundColor: config.backgroundColor,
-        cursor: config.cursor,
-      }}
-    >
-      {config.label}
-    </button>
-  );
-});
+    const handleClick = useCallback(async () => {
+      if (config.disabled) return
+      if (!roomId) return
 
-JoinBtn.displayName = 'JoinBtn';
+      if (isJoining) return
+      setIsJoining(true)
 
-export default JoinBtn;
+      try {
+        if (isPrivate) {
+          onOpenPrivateJoin?.({ roomId, title })
+          return
+        }
+
+        // 공개방은 바로 조인 플로우 실행(상위 doJoinFlow)
+        await onJoinPublic?.(roomId)
+      } finally {
+        setIsJoining(false)
+      }
+    }, [config.disabled, isJoining, isPrivate, roomId, title, onJoinPublic, onOpenPrivateJoin])
+
+    return (
+      <button
+        onClick={handleClick}
+        disabled={config.disabled || isJoining}
+        style={{
+          ...baseButtonStyle,
+          backgroundColor: config.backgroundColor,
+          cursor: config.disabled ? 'not-allowed' : 'pointer',
+          opacity: isJoining ? 0.7 : 1,
+        }}
+      >
+        {isJoining ? '처리중...' : config.label}
+      </button>
+    )
+  }
+)
+
+JoinBtn.displayName = 'JoinBtn'
+export default JoinBtn

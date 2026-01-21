@@ -1,12 +1,11 @@
-
-import { memo } from 'react';
+// src/components/Lobby/UserCam.jsx
+import { memo, useRef, useEffect } from 'react';
 import { Card } from 'antd';
 import { createStyles } from 'antd-style';
 import { MicOff, Mic } from 'lucide-react';
+import { useIsSpeaking, useTrackMutedIndicator } from '@livekit/components-react';
+import { Track } from 'livekit-client';
 
-/**
- * UserCam 스타일
- */
 const useStyles = createStyles(() => ({
   root: {
     width: '100%',
@@ -17,8 +16,6 @@ const useStyles = createStyles(() => ({
     border: '1px solid #FF0000',
     transition: 'all 0.3s',
     overflow: 'hidden',
-    cursor: 'pointer',
-    
     '&:hover': {
       borderColor: '#00BFFF',
       boxShadow: '0 4px 12px rgba(0, 191, 255, 0.5)',
@@ -28,87 +25,201 @@ const useStyles = createStyles(() => ({
     borderColor: '#00BFFF',
     boxShadow: '0 4px 20px rgba(0, 191, 255, 0.7)',
   },
+  speaking: {
+    borderColor: '#00FF00',
+    boxShadow: '0 4px 20px rgba(0, 255, 0, 0.7)',
+  },
 }));
 
-/**
- * Card body 스타일
- */
-const cardBodyStyle = {
-  padding: 0,
-  height: '100%',
-  display: 'flex',
-  flexDirection: 'column',
+const getProfileImageById = (id) => {
+  try {
+    return new URL(`../../assets/${id}.png`, import.meta.url).href;
+  } catch {
+    return new URL(`../../assets/1.png`, import.meta.url).href;
+  }
 };
 
-/**
- * 개별 유저 카메라 컴포넌트
- * 
- * @param {object} participant - 참가자 정보
- * @param {string} participant.id - 참가자 ID
- * @param {string} participant.nickname - 닉네임
- * @param {boolean} participant.isMicOn - 마이크 상태
- * @param {boolean} participant.isCamOn - 카메라 상태
- * @param {boolean} participant.isLocal - 로컬 사용자 여부
- * @param {boolean} isSelected - 선택 상태
- * @param {function} onClick - 클릭 핸들러
- */
-const UserCam = memo(({ participant, isSelected = false, onClick }) => {
+const UserCam = memo(({ participant, isSelected, onClick }) => {
   const { styles, cx } = useStyles();
-  const { nickname, isMicOn } = participant;
+  const videoRef = useRef(null);
+  const audioRef = useRef(null);
+
+  const isSpeaking = useIsSpeaking(participant);
+  const { isMuted } = useTrackMutedIndicator({
+    participant,
+    source: Track.Source.Microphone,
+  });
+
+  const profileImageId = participant?.metadata ? 
+  JSON.parse(participant.metadata)?.profile_image_id || 1 : 1;
+  
+  const profileImageSrc = getProfileImageById(profileImageId);
+
+  const isLocal = participant?.isLocal ?? false;
+  const nickname = participant?.identity || '알 수 없음';
+
+useEffect(() => {
+  if (!participant || !videoRef.current) return;
+
+  let mounted = true;
+  const videoElement = videoRef.current;
+
+  const attachVideo = async () => {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    
+    if (!mounted) return;
+
+    const videoTrack = participant.videoTrackPublications.values().next().value;
+    
+    if (videoTrack?.track && videoElement) {
+      videoTrack.track.attach(videoElement);
+      // console.log 제거
+    } else {
+      setTimeout(attachVideo, 500);
+    }
+  };
+
+  attachVideo();
+
+  return () => {
+    mounted = false;
+    const videoTrack = participant.videoTrackPublications.values().next().value;
+    if (videoTrack?.track && videoElement) {
+      videoTrack.track.detach(videoElement);
+    }
+  };
+}, [participant, nickname]);
+
+  // ⭐ 오디오 트랙 attach (원격만)
+  useEffect(() => {
+    if (!participant || isLocal || !audioRef.current) return;
+
+    const audioElement = audioRef.current;
+    const audioTrack = participant.audioTrackPublications.values().next().value;
+
+    if (audioTrack?.track) {
+      audioTrack.track.attach(audioElement);
+      console.log('🎤 Audio attached for', nickname);
+    }
+
+    return () => {
+      if (audioTrack?.track) {
+        audioTrack.track.detach(audioElement);
+      }
+    };
+  }, [participant, isLocal, nickname]);
+
+  if (!participant) return null;
 
   return (
-    <Card
-      className={cx(styles.root, isSelected && styles.selected)}
-      styles={{ body: cardBodyStyle }}
-      onClick={onClick}
-    >
-      {/* 카메라 영역 */}
-      <div
-        style={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: 'linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)',
-          position: 'relative',
-        }}
-      >
-        {/* TODO: 실제 비디오 스트림 연결 */}
-        {/* <video ref={videoRef} autoPlay playsInline /> */}
+    <>
+      {!isLocal && <audio ref={audioRef} autoPlay playsInline />}
 
-        {/* 마이크 상태 아이콘 */}
+      <Card
+        className={cx(
+          styles.root,
+          isSelected && styles.selected,
+          isSpeaking && styles.speaking
+        )}
+        styles={{
+          body: {
+            padding: 0,
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+          },
+        }}
+        onClick={onClick}
+        hoverable
+      >
         <div
           style={{
-            position: 'absolute',
-            top: 8,
-            right: 8,
-            background: isMicOn ? 'rgba(0, 191, 255, 0.8)' : 'rgba(255, 0, 0, 0.8)',
-            borderRadius: 4,
-            padding: '4px 6px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 2,
+            flex: 1,
+            position: 'relative',
+            overflow: 'hidden',
+            background: 'linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)',
           }}
         >
-          {isMicOn ? (
-            <Mic size={14} color="#fff" />
-          ) : (
-            <MicOff size={14} color="#fff" />
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted={isLocal}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              backgroundColor: '#000',
+            }}
+          />
+
+          <div
+            style={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              background: isMuted ? 'rgba(255, 0, 0, 0.8)' : 'rgba(0, 255, 0, 0.8)',
+              borderRadius: 4,
+              padding: '4px 6px',
+              display: 'flex',
+              alignItems: 'center',
+              zIndex: 10,
+            }}
+          >
+            {isMuted ? <MicOff size={14} color="#fff" /> : <Mic size={14} color="#fff" />}
+          </div>
+
+          {isLocal && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 8,
+                left: 8,
+                background: 'rgba(0, 191, 255, 0.8)',
+                borderRadius: 4,
+                padding: '4px 8px',
+                fontSize: 12,
+                color: '#fff',
+                fontWeight: 'bold',
+                zIndex: 10,
+              }}
+            >
+              나
+            </div>
+          )}
+
+          {isSpeaking && (
+            <div
+              style={{
+                position: 'absolute',
+                bottom: 8,
+                left: '50%',
+                transform: 'translateX(-50%)',
+                background: 'rgba(0, 255, 0, 0.8)',
+                borderRadius: 4,
+                padding: '4px 8px',
+                fontSize: 11,
+                color: '#fff',
+                fontWeight: 'bold',
+                zIndex: 10,
+              }}
+            >
+              🎤 말하는 중
+            </div>
           )}
         </div>
-      </div>
 
-      {/* 닉네임 영역 */}
-      <div
-        style={{
-          padding: '8px 12px',
-          borderTop: '1px solid rgba(255, 0, 0, 0.3)',
-          background: 'rgba(0, 0, 0, 0.5)',
-        }}
-      >
-        <span style={{ color: '#fff', fontSize: 14 }}>{nickname}</span>
-      </div>
-    </Card>
+        <div
+          style={{
+            padding: '8px 12px',
+            borderTop: '1px solid rgba(255, 0, 0, 0.3)',
+            background: 'rgba(0, 0, 0, 0.5)',
+          }}
+        >
+          <span style={{ color: '#fff', fontSize: 14 }}>{nickname}</span>
+        </div>
+      </Card>
+    </>
   );
 });
 

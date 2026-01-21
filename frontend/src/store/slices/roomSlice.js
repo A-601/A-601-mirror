@@ -1,9 +1,30 @@
-//import Zustand// stores/slices/roomSlice.js
-import api from '../../lib/api';
+// src/stores/slices/roomSlice.js
 
-/**
- * 방 목록 관련 상태 관리
- * - 방 목록 조회
- * - 방 생성/삭제
- * - 필터/검색
- */
+const initialRoomState = {
+    roomId: '',
+    liveKitUrl: '',
+    token: '',
+}
+
+
+export const createRoomSlice = (set, get) => ({
+    ...initialRoomState,
+
+    setJoinInfo: ({ roomId, liveKitUrl, token } = {}) =>
+        set(
+        {
+            roomId: roomId ?? '',
+            liveKitUrl: liveKitUrl ?? '',
+            token: token ?? '',
+        },
+        false,
+        'room/setJoinInfo'
+        ),
+
+    clearJoinInfo: () =>
+        set(
+        { ...initialRoomState },
+        false,
+        'room/clearJoinInfo'
+        ),
+})

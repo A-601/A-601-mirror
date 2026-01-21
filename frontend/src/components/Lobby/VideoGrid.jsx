@@ -1,31 +1,18 @@
-import { memo, useCallback } from 'react';
+
+import { memo } from 'react';
+import {
+  useParticipants,
+  useLocalParticipant,
+} from '@livekit/components-react';
 import UserCam from './UserCam';
 
-/**
- * 비디오 그리드 컴포넌트
- * 
- * @param {Array} participants - 참가자 목록
- * @param {number} maxPlayers - 최대 인원 (6 또는 8)
- * @param {string} selectedUserId - 선택된 유저 ID
- * @param {function} onSelectUser - 유저 선택 핸들러
- */
-const VideoGrid = memo(({ 
-  participants = [], 
-  maxPlayers = 6, 
-  selectedUserId,
-  onSelectUser 
-}) => {
-  // 6인: 3x2, 8인: 4x2
+const LobbyVideoGrid = memo(({ maxPlayers = 6, selectedUserId, onSelectUser }) => {
+  // ⭐ LiveKit hooks 사용
+  const participants = useParticipants();
+  const localParticipant = useLocalParticipant();
+  
   const gridCols = maxPlayers === 6 ? 3 : 4;
-
-  /**
-   * 유저 클릭 핸들러
-   */
-  const handleUserClick = useCallback((userId) => {
-    if (onSelectUser) {
-      onSelectUser(userId);
-    }
-  }, [onSelectUser]);
+  const emptySlots = Math.max(0, maxPlayers - participants.length);
 
   return (
     <div
@@ -38,17 +25,20 @@ const VideoGrid = memo(({
       }}
     >
       {/* 참가자 카메라 */}
-      {participants.map((participant) => (
-        <UserCam
-          key={participant.id}
-          participant={participant}
-          isSelected={selectedUserId === participant.id}
-          onClick={() => handleUserClick(participant.id)}
-        />
-      ))}
+      {participants.map((participant) => {
+        console.log('🎬 Rendering participant:', participant.identity);
+        return (
+          <UserCam
+            key={participant.identity}
+            participant={participant}
+            isSelected={selectedUserId === participant.identity}
+            onClick={() => onSelectUser(participant.identity)}
+          />
+        );
+      })}
 
       {/* 빈 슬롯 */}
-      {Array.from({ length: maxPlayers - participants.length }).map((_, idx) => (
+      {Array.from({ length: emptySlots }).map((_, idx) => (
         <div
           key={`empty-${idx}`}
           style={{
@@ -69,6 +59,6 @@ const VideoGrid = memo(({
   );
 });
 
-VideoGrid.displayName = 'VideoGrid';
+LobbyVideoGrid.displayName = 'LobbyVideoGrid';
 
-export default VideoGrid;
+export default LobbyVideoGrid;
