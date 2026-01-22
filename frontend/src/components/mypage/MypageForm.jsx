@@ -7,6 +7,7 @@ import aiImg from "../../assets/ai.webp";
 import SelectProfileModal from "../../components/modal/selectProfileModal";
 import ChangePwdModal from "../../components/modal/changePwdModal";
 import UserExitModal from "../../components/modal/userExitModal";
+import { useNavigate } from "react-router-dom";
 
 /**
  * 이미지들을 preload + decode 완료 후 ready=true
@@ -95,7 +96,7 @@ export default function MypageForm() {
     wins_human: 0,
     profile_image_id: 1,
   });
-
+  const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
 
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -103,6 +104,10 @@ export default function MypageForm() {
 
   const [isEditingNickname, setIsEditingNickname] = useState(false);
   const [draftNickname, setDraftNickname] = useState("");
+
+  const goToMain= ()=>{
+    navigate("/main")
+  }
 
   useEffect(() => {
     fetchProfile();
@@ -443,8 +448,21 @@ export default function MypageForm() {
           비밀번호변경
         </button>
 
-        <button onClick={onWithdraw} className={buttonStyle}>
-          회원 탈퇴
+        <button onClick={goToMain} className={buttonStyle}>
+          돌아가기
+        </button>
+      </div>
+      
+      <div className="flex items-center justify-center w-full !-mt-2">
+        <button 
+          onClick={onWithdraw}
+          className="
+            text-white/40 text-[14px] font-normal
+            hover:text-white/70 hover:underline
+            transition-all duration-200
+          "
+        >
+          회원탈퇴
         </button>
       </div>
     </div>

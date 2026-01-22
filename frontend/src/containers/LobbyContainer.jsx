@@ -1,8 +1,10 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { MessageCircle } from 'lucide-react'
-import { LiveKitRoom, useRoomContext } from '@livekit/components-react'
-import '@livekit/components-styles'
+// src/containers/LobbyContainer.jsx
+import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { MessageCircle } from 'lucide-react';
+import { LiveKitRoom, useRoomContext } from '@livekit/components-react';
+import '@livekit/components-styles';
+import { DeviceSettingModal } from '../components/modal/DeviceSettingModal';
 
 import LobbyHeader from '../components/Lobby/LobbyHeader'
 import VideoGrid from '../components/Lobby/VideoGrid'
@@ -241,19 +243,11 @@ const LobbyContainer = () => {
   const isReady = myInfo?.isReady || false
   const allReady = roomInfo.status === 'ALLREADY'
 
-  // VideoGrid participants 변환
-  const participants = useMemo(
-    () =>
-      (userList || []).map((user) => ({
-        id: user.userId,
-        nickname: user.nickName,
-        isLocal: user.userId === myUserId,
-        isReady: user.isReady,
-        status: user.status,
-        color: getRandomColor(user.userId),
-      })),
-    [userList, myUserId]
-  )
+  const [selectedUserId, setSelectedUserId] = useState(null);
+  const [isChatOpen, setIsChatOpen] = useState(true);
+  const [isReady, setIsReady] = useState(false);
+  const [isEditRoomModalOpen, setIsEditRoomModalOpen] = useState(false);
+  const [isDeviceSettingModalOpen, setIsDeviceSettingModalOpen] = useState(false); 
 
   // 1) 최초 진입/새로고침: 내 userId를 store에 세팅
   useEffect(() => {
@@ -377,8 +371,32 @@ const LobbyContainer = () => {
   const handleToggleChat = useCallback(() => setIsChatOpen((prev) => !prev), [])
 
   const handleDeviceSetting = useCallback(() => {
-    console.log('기기 세팅 클릭')
-  }, [])
+    setIsDeviceSettingModalOpen(true); 
+  }, []);
+
+  const handleCloseDeviceSettingModal = useCallback(() => {
+    setIsDeviceSettingModalOpen(false);
+  }, []);
+
+  const handleCompleteDeviceSetting = useCallback(
+    async ({ videoEnabled, audioEnabled }) => {
+      const { localParticipant } = useRoomStore.getState();
+      
+      try {
+        if (localParticipant) {
+          await localParticipant.setCameraEnabled(videoEnabled);
+          await localParticipant.setMicrophoneEnabled(audioEnabled);
+          console.log('✅ 기기 설정 적용:', { videoEnabled, audioEnabled });
+        }
+        
+        setIsDeviceSettingModalOpen(false);
+      } catch (error) {
+        console.error('❌ 기기 설정 실패:', error);
+        alert('기기 설정에 실패했습니다.');
+      }
+    },
+    []
+  );
 
   const handleRoomSetting = useCallback(() => {
     setIsEditRoomModalOpen(true)
@@ -482,6 +500,12 @@ const LobbyContainer = () => {
           onSubmitEditRoom={handleSubmitEditRoom}
         />
       </LiveKitRoom>
+
+      <DeviceSettingModal
+        isOpen={isDeviceSettingModalOpen}
+        onClose={handleCloseDeviceSettingModal}
+        onComplete={handleCompleteDeviceSetting}
+      />
     </div>
   )
 }
