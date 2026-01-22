@@ -422,8 +422,9 @@ public class WebSocketController {
             // 통합 로직 호출 (호스트 위임, 방 삭제 체크, 브로드캐스트 포함)
             roomService.leaveRoom(roomId, userId);
             
-            // 소켓 세션 맵핑 제거
+            // ⚠️ 중요: 소켓 세션 제거하여 자동 disconnect 이벤트 시 중복 처리 방지
             redisRoomRepository.removeSocketSession(headerAccessor.getSessionId());
+            log.info("🔓 소켓 세션 제거 - sessionId: {}, userId: {}", headerAccessor.getSessionId(), userId);
 
             // 개인 응답 (성공 메시지)
             LeaveResponseDto response = LeaveResponseDto.builder()
@@ -774,12 +775,6 @@ public class WebSocketController {
             String userId = getUserIdFromSession(headerAccessor);
             log.info("📊 상태 요청 - userId: {}, roomId: {}", userId, roomId);
             
-            // 1. GAME_STATUS 공개 브로드캐스트 (모든 클라이언트)
-            GameStatusDto statusMsg = buildGameStatusDto(roomId);
-            messagingTemplate.convertAndSend("/topic/room/" + roomId, statusMsg);
-            log.info("✅ GAME_STATUS 전송 완료");
-            
-            // 2. IS_HOST 개인 전송 (요청한 사용자만)
             RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
 
             // accessToken 추출 (player map 또는 header에서)
@@ -797,6 +792,14 @@ public class WebSocketController {
                 }
             }
 
+            // 1. GAME_STATUS를 개인 토픽으로 전송 (요청한 사용자만)
+            if (accessToken != null && !accessToken.isEmpty()) {
+                GameStatusDto statusMsg = buildGameStatusDto(roomId);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, statusMsg);
+                log.info("✅ [requestStatus] GAME_STATUS 개인전송 - roomId: {}, userId: {}, destination: /topic/room/{}/{}", roomId, userId, roomId, accessToken);
+            }
+
+            // 2. IS_HOST 개인 전송 (요청한 사용자만)
             if (accessToken != null && !accessToken.isEmpty()) {
                 RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
                 boolean isHost = roomInfo != null && roomInfo.getHostId().equals(userId);

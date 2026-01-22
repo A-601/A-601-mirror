@@ -75,9 +75,7 @@ public class RoomConnectionService {
         // 4. 입장 알림 브로드캐스트
         // joinRoom에서는 토큰만 받고, 실제 입장 알림은 소켓 연결 시점에 보냄
         broadcastService.notifyUserJoined(roomId, userId);
-
-        // 5. 소켓 연결 시 현재 게임 상태 전송
-        broadcastService.broadcastGameStatusOnConnect(roomId);
+        // ⚠️ broadcastGameStatusOnConnect는 notifyUserJoined 내부에서 이미 GAME_STATUS 전송하므로 제거
 
         boolean isHost = roomInfo.getHostId().equals(userId);
 

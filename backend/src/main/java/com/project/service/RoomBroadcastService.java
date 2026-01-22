@@ -72,6 +72,7 @@ public class RoomBroadcastService {
         // 함께 현재 게임 상태(인원 포함) 브로드캐스트
         GameStatusDto statusMsg = buildGameStatusDto(roomId);
         messagingTemplate.convertAndSend("/topic/room/" + roomId, statusMsg);
+        log.info("✅ [notifyUserJoined] GAME_STATUS 전송 - roomId: {}, userId: {}", roomId, userId);
 
         log.info("사용자 입장 알림 - roomId: {}, userId: {}", roomId, userId);
     }
@@ -111,7 +112,7 @@ public class RoomBroadcastService {
     public void updateGameStatus(String roomId, String status) {
         GameStatusDto message = buildGameStatusDto(roomId);
         messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
-        log.info("게임 상태 변경 - roomId: {}, status: {}", roomId, status);
+        log.info("✅ [updateGameStatus] GAME_STATUS 전송 - roomId: {}, status: {}", roomId, status);
     }
 
     /**
@@ -157,7 +158,7 @@ public class RoomBroadcastService {
     public void broadcastGameStatusOnConnect(String roomId) {
         GameStatusDto statusMsg = buildGameStatusDto(roomId);
         messagingTemplate.convertAndSend("/topic/room/" + roomId, statusMsg);
-        log.info("소켓 연결 시 게임 상태 브로드캐스트 - roomId: {}", roomId);
+        log.info("✅ [broadcastGameStatusOnConnect] GAME_STATUS 전송 - roomId: {}", roomId);
     }
 
     /**

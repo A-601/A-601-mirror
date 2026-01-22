@@ -217,11 +217,13 @@ public class RoomService {
         RoomInfo info = redisRoomRepository.getRoomInfo(roomId);
         if (info == null) return;
         
-        // 소켓 세션 정보도 함께 정리 (RoomConnectionService 사용 예시)
-        // roomConnectionService.disconnectFromRoom(roomId, userId, null); 
-        // -> 현재 disconnectFromRoom은 비즈니스 로직이 없으므로 직접 호출하지 않아도 무방하나, 
-        //    추후 세션 정리 로직이 필요하면 여기서 호출.
-
+        // ⚠️ 중복 처리 방지: 플레이어가 이미 제거된 경우 종료
+        RoomPlayer existingPlayer = redisRoomRepository.getPlayer(roomId, userId);
+        if (existingPlayer == null) {
+            log.info("🔄 플레이어 이미 제거됨 - roomId: {}, userId: {} (중복 처리 방지)", roomId, userId);
+            return;
+        }
+        
         redisRoomRepository.removePlayer(roomId, userId);
 
         Map<String, RoomPlayer> remainingPlayers = redisRoomRepository.getAllPlayers(roomId);
