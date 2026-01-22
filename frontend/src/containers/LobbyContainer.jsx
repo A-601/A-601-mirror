@@ -10,7 +10,7 @@ import VideoGrid from '../components/Lobby/VideoGrid'
 import ChatPanel from '../components/Lobby/ChatPanel'
 import ControlBar from '../components/Lobby/ControlBar'
 import EditRoomModal from '../components/modal/editRoomModal'
-import { DeviceSettingModal } from '../components/modal/DeviceSettingModal'
+import { DeviceSettingModal } from '../components/modal/deviceSettingModal'
 
 import { socketService } from '../api/services/socket.service'
 import { lobbyService } from '../api/services/lobby.service'
