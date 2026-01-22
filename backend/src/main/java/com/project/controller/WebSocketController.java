@@ -678,6 +678,114 @@ public class WebSocketController {
     }
 
     /**
+     * 상태 요청 (공개 + 개인)
+     * /app/room/{roomId}/status-request -> /topic/room/{roomId} (공개) + /topic/room/{roomId}/{accessToken} (개인)
+     */
+    @MessageMapping("/room/{roomId}/status-request")
+    public void requestStatus(@DestinationVariable String roomId, SimpMessageHeaderAccessor headerAccessor) {
+        try {
+            String userId = getUserIdFromSession(headerAccessor);
+            log.info("📊 상태 요청 - userId: {}, roomId: {}", userId, roomId);
+            
+            // 1. GAME_STATUS 공개 브로드캐스트 (모든 클라이언트)
+            Map<String, Object> statusMsg = buildGameStatusMessage(roomId);
+            messagingTemplate.convertAndSend("/topic/room/" + roomId, statusMsg);
+            log.info("✅ GAME_STATUS 전송 완료");
+            
+            // 2. IS_HOST 개인 전송 (요청한 사용자만)
+            RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
+            if (player != null && player.getAccessToken() != null && !player.getAccessToken().isEmpty()) {
+                RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
+                boolean isHost = roomInfo != null && roomInfo.getHostId().equals(userId);
+                
+                Map<String, Object> hostStatus = new HashMap<>();
+                hostStatus.put("type", "IS_HOST");
+                hostStatus.put("isHost", isHost);
+                
+                String accessToken = player.getAccessToken();
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, hostStatus);
+                log.info("✅ IS_HOST 전송 - userId: {}, isHost: {}, destination: /topic/room/{}/{}", 
+                         userId, isHost, roomId, accessToken);
+            } else {
+                log.warn("⚠️ 플레이어 또는 accessToken 없음 - userId: {}, roomId: {}", userId, roomId);
+                if (player != null) {
+                    log.warn("   플레이어 존재, accessToken: {}", player.getAccessToken());
+                }
+            }
+            
+        } catch (Exception e) {
+            log.error("❌ 상태 요청 처리 실패 - roomId: {}", roomId, e);
+        }
+    }
+
+    /**
+     * 구독 직후 개인 상태 요청 (방장 여부)
+     * /app/room/{roomId}/{accessToken}/status-request -> /topic/room/{roomId}/{accessToken}
+     */
+    @MessageMapping("/room/{roomId}/{accessToken}/status-request")
+    public void requestPersonalStatus(@DestinationVariable String roomId, 
+                                     @DestinationVariable String accessToken,
+                                     SimpMessageHeaderAccessor headerAccessor) {
+        try {
+            String userId = getUserIdFromSession(headerAccessor);
+            log.info("👤 개인 상태 요청 - userId: {}, roomId: {}", userId, roomId);
+            
+            // 방장 여부 확인
+            RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
+            boolean isHost = roomInfo != null && roomInfo.getHostId().equals(userId);
+            
+            // 응답 메시지 구성
+            Map<String, Object> response = new HashMap<>();
+            response.put("type", "IS_HOST");
+            response.put("isHost", isHost);
+            
+            // 개인 토픽으로 응답
+            messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, response);
+            log.info("✅ 개인 상태 응답 - userId: {}, isHost: {}", userId, isHost);
+            
+        } catch (Exception e) {
+            log.error("개인 상태 요청 처리 실패 - roomId: {}", roomId, e);
+        }
+    }
+
+    /**
+     * GAME_STATUS 메시지 구성 헬퍼 메서드
+     */
+    private Map<String, Object> buildGameStatusMessage(String roomId) {
+        RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
+        Map<String, RoomPlayer> allPlayers = redisRoomRepository.getAllPlayers(roomId);
+        
+        // userList 구성
+        List<Map<String, Object>> userList = new ArrayList<>();
+        if (allPlayers != null) {
+            for (RoomPlayer player : allPlayers.values()) {
+                Map<String, Object> userInfo = new HashMap<>();
+                userInfo.put("userId", player.getUserId());
+                userInfo.put("nickName", player.getNickname());
+                userInfo.put("isReady", null);  // 차후 구현
+                userInfo.put("status", null);   // 차후 구현
+                userList.add(userInfo);
+            }
+        }
+        
+        // data 객체 구성
+        Map<String, Object> data = new HashMap<>();
+        data.put("hostId", roomInfo != null ? roomInfo.getHostId() : null);
+        data.put("title", roomInfo != null ? roomInfo.getTitle() : null);
+        data.put("currentUsers", allPlayers != null ? allPlayers.size() : 0);
+        data.put("maxUsers", roomInfo != null ? roomInfo.getMaxUsers() : 0);
+        data.put("status", roomInfo != null ? roomInfo.getStatus().name() : "UNKNOWN");
+        data.put("userList", userList);
+        
+        // 최상위 메시지 객체
+        Map<String, Object> message = new HashMap<>();
+        message.put("type", "GAME_STATUS");
+        message.put("data", data);
+        
+        return message;
+    }
+
+    /**
      * 헬퍼 메서드: 헤더에서 액세스 토큰 추출 (Bearer 지원)
      */
     private String getAccessTokenFromHeader(SimpMessageHeaderAccessor headerAccessor) {
