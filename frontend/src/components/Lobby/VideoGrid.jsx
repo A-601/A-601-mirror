@@ -26,7 +26,7 @@ const LobbyVideoGrid = memo(({ maxPlayers = 6, selectedUserId, onSelectUser }) =
     >
       {/* 참가자 카메라 */}
       {participants.map((participant) => {
-        console.log('🎬 Rendering participant:', participant.identity);
+        // console.log('🎬 Rendering participant:', participant.identity);
         return (
           <UserCam
             key={participant.identity}

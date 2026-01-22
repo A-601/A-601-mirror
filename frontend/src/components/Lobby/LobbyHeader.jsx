@@ -65,7 +65,7 @@ const LobbyHeader = memo(({
           </button>
         )}
 
-        {/* 현재 인원 표시 */}
+        z
         <div 
           style={{ 
             display: 'flex', 

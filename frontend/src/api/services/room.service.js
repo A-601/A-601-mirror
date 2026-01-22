@@ -45,7 +45,6 @@ export const roomService = {
         if (!keyword) {
         return await this.fetchRoomList(p)
         }
-
         const res = await api.get(ENDPOINTS.ROOM.SEARCHROOM, {
             params: { title: keyword, page: p },
         })
@@ -57,8 +56,6 @@ export const roomService = {
         if (!id) throw new Error('roomId가 비어있습니다.')
 
         const res = await api.get(`${ENDPOINTS.ROOM.CHECK_JOIN}/${id}`)
-        console.log("te")
-        console.log(res)
         return res.data
     },
 
@@ -72,17 +69,23 @@ export const roomService = {
         }
 
         const res = await api.post(`${ENDPOINTS.ROOM.JOIN_ROOM}/${id}`, body)
-        console.log(res)
         return res.data
     },
 
-    async fetchRoomInfo(roomId) {
+    // room.service.js
+    async fetchRoomInfo(roomId, password) {
         const id = String(roomId ?? '').trim()
         if (!id) throw new Error('roomId가 비어있습니다.')
 
-        const res = await api.get(`${ENDPOINTS.ROOM.GETINFO}/${id}`)
+        const pw = String(password ?? '').trim()
+
+        // 비공개방이면 password를 함께 보냄 (query param)
+        const res = await api.get(`${ENDPOINTS.ROOM.GETINFO}/${id}`, {
+            params: pw ? { password: pw } : undefined,
+        })
         return res.data
     },
+
 
     async checkTitleDuplicate(title) {
         const t = String(title ?? '').trim()
