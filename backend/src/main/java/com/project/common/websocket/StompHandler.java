@@ -49,7 +49,7 @@ public class StompHandler implements ChannelInterceptor {
                 // 토큰에서 PK(Long) 추출 후 DB 조회하여 LoginId(String) 획득
                 Long userIdPk = jwtProvider.getUserId(jwt);
                 CustomUserDetails userDetails = (CustomUserDetails) userDetailsService.loadUserById(userIdPk);
-                String loginId = userDetails.getUser().getLoginId();
+                String loginId = String.valueOf(userDetails.getUser().getId());
                 
                 // 간이 인증 객체 생성 (Principal 설정)
                 UsernamePasswordAuthenticationToken auth = 
