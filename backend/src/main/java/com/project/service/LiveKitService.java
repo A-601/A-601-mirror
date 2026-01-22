@@ -26,8 +26,8 @@ public class LiveKitService {
 
     public String createToken(String roomId, String userId, String name, String role) {
         AccessToken token = new AccessToken(apiKey, apiSecret);
-        token.setName(name);
-        token.setIdentity(userId);
+        token.setName(userId);
+        token.setIdentity(name);
         
         // Grant permissions
         token.addGrants(new RoomJoin(true), new RoomName(roomId));
