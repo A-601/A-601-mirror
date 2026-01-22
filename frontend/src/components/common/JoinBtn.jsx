@@ -89,7 +89,7 @@ const JoinBtn = memo(({ roomId, title, status = 'WAITING', isPrivate = false }) 
           onConnected: () => {
             console.log('✅ WebSocket 연결 성공!')
 
-            // ✅ userId를 넘겨 개인 topic도 구독되도록
+            //  userId를 넘겨 개인 topic도 구독되도록
             lobbyService.enterLobby(res.roomId, userId)
 
             // 로비로 이동

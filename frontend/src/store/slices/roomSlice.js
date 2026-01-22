@@ -23,6 +23,8 @@ export const createRoomSlice = (set, get) => ({
         'room/setJoinInfo'
         ),
 
+    setJoinPassword: (pin) => set({ joinPassword: String(pin ?? '') }),
+
     clearJoinInfo: () =>
         set(
         { ...initialRoomState },
