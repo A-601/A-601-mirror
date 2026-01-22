@@ -10,13 +10,17 @@ import com.project.dto.ChatMessageDto;
 import com.project.dto.RoomConnectResponse;
 import com.project.dto.room.RoomJoinRequest;
 import com.project.dto.room.IsHostDto;
+import com.project.dto.room.LeaveResponseDto;
 import com.project.dto.room.PlayerListDto;
 import com.project.dto.room.GameEndDto;
 import com.project.dto.game.GameStartDto;
 import com.project.dto.game.ActionFailedDto;
+import com.project.dto.game.ActionRequestDto;
 import com.project.dto.game.PirateShootDto;
 import com.project.dto.game.VideoViewDto;
 import com.project.dto.game.PlayerDeathDto;
+import com.project.dto.game.GameStartBroadcastDto;
+import com.project.dto.game.GameStatusDto;
 import com.project.repository.RedisRoomRepository;
 import com.project.service.GamePhaseService;
 import com.project.service.RoomConnectionService;
@@ -176,12 +180,13 @@ public class WebSocketController {
         try {
             String userId = getUserIdFromSession(headerAccessor);
 
-            Map<String, Object> chatMessage = new HashMap<>();
-            chatMessage.put("type", "CHAT");
-            chatMessage.put("roomId", roomId);
-            chatMessage.put("userId", userId);
-            chatMessage.put("content", message);
-            chatMessage.put("timestamp", LocalDateTime.now().toString());
+            ChatMessageDto chatMessage = ChatMessageDto.builder()
+                .type("CHAT")
+                .roomId(roomId)
+                .userId(userId)
+                .content(message)
+                .timestamp(LocalDateTime.now().toString())
+                .build();
 
             messagingTemplate.convertAndSend("/topic/room/" + roomId, chatMessage);
 
@@ -243,10 +248,11 @@ public class WebSocketController {
             log.info("✅ 플레이어 목록 브로드캐스트: {}", playerIds);
 
             // 기존 게임 시작 알림 유지 (상태 전파)
-            Map<String, Object> gameStartMsg = new HashMap<>();
-            gameStartMsg.put("type", "GAME_START_BROADCAST");
-            gameStartMsg.put("message", "Game started!");
-            gameStartMsg.put("status", "INGAME");
+            GameStartBroadcastDto gameStartMsg = GameStartBroadcastDto.builder()
+                .type("GAME_START_BROADCAST")
+                .message("Game started!")
+                .status("INGAME")
+                .build();
             messagingTemplate.convertAndSend("/topic/room/" + roomId, gameStartMsg);
             log.info("✅ 게임 시작 알림 전송");
 
@@ -420,9 +426,12 @@ public class WebSocketController {
             redisRoomRepository.removeSocketSession(headerAccessor.getSessionId());
 
             // 개인 응답 (성공 메시지)
-            messagingTemplate.convertAndSend("/topic/leave-response/" + userId,
-                Map.of("success", true, "message", "Successfully left the room")
-            );
+            LeaveResponseDto response = LeaveResponseDto.builder()
+                .success(true)
+                .message("Successfully left the room")
+                .build();
+
+            messagingTemplate.convertAndSend("/topic/leave-response/" + userId, response);
 
             log.info("User {} left room {}", userId, roomId);
 
@@ -433,11 +442,11 @@ public class WebSocketController {
 
     @MessageMapping("/game/action/pirate/{roomId}")
     public void usePirate(@DestinationVariable String roomId,
-                          @Payload Map<String, String> payload,
+                          @Payload ActionRequestDto payload,
                           SimpMessageHeaderAccessor headerAccessor) {
         try {
             String userId = getUserIdFromSession(headerAccessor);
-            String targetUserId = payload.get("targetUserId");
+            String targetUserId = payload.getTargetUserId();
             RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
 
             log.info("🔫 밀항자 총 쏘기 요청 - userId: {}, targetUserId: {}, payload: {}", userId, targetUserId, payload);
@@ -604,11 +613,11 @@ public class WebSocketController {
 
     @MessageMapping("/game/action/cctv/{roomId}")
     public void useCCTV(@DestinationVariable String roomId,
-                        @Payload Map<String, String> payload,
+                        @Payload ActionRequestDto payload,
                         SimpMessageHeaderAccessor headerAccessor) {
         try {
             String userId = getUserIdFromSession(headerAccessor);
-            String targetUserId = payload.get("targetUserId");
+            String targetUserId = payload.getTargetUserId();
             RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
 
             log.info("🎥 CCTV 능력 사용 요청 - userId: {}, targetUserId: {}, payload: {}", userId, targetUserId, payload);
@@ -766,7 +775,7 @@ public class WebSocketController {
             log.info("📊 상태 요청 - userId: {}, roomId: {}", userId, roomId);
             
             // 1. GAME_STATUS 공개 브로드캐스트 (모든 클라이언트)
-            Map<String, Object> statusMsg = buildGameStatusMessage(roomId);
+            GameStatusDto statusMsg = buildGameStatusDto(roomId);
             messagingTemplate.convertAndSend("/topic/room/" + roomId, statusMsg);
             log.info("✅ GAME_STATUS 전송 완료");
             
@@ -826,10 +835,11 @@ public class WebSocketController {
             boolean isHost = roomInfo != null && roomInfo.getHostId().equals(userId);
             
             // 응답 메시지 구성
-            Map<String, Object> response = new HashMap<>();
-            response.put("type", "IS_HOST");
-            response.put("isHost", isHost);
-            
+            IsHostDto response = IsHostDto.builder()
+                .type("IS_HOST")
+                .isHost(isHost)
+                .build();
+
             // 개인 토픽으로 응답
             messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, response);
             log.info("✅ 개인 상태 응답 - userId: {}, isHost: {}", userId, isHost);
@@ -842,38 +852,36 @@ public class WebSocketController {
     /**
      * GAME_STATUS 메시지 구성 헬퍼 메서드
      */
-    private Map<String, Object> buildGameStatusMessage(String roomId) {
+    private GameStatusDto buildGameStatusDto(String roomId) {
         RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
         Map<String, RoomPlayer> allPlayers = redisRoomRepository.getAllPlayers(roomId);
-        
-        // userList 구성
-        List<Map<String, Object>> userList = new ArrayList<>();
+
+        List<GameStatusDto.UserInfo> userList = new ArrayList<>();
         if (allPlayers != null) {
             for (RoomPlayer player : allPlayers.values()) {
-                Map<String, Object> userInfo = new HashMap<>();
-                userInfo.put("userId", player.getUserId());
-                userInfo.put("nickName", player.getNickname());
-                userInfo.put("isReady", null);  // 차후 구현
-                userInfo.put("status", null);   // 차후 구현
+                GameStatusDto.UserInfo userInfo = GameStatusDto.UserInfo.builder()
+                    .userId(player.getUserId())
+                    .nickName(player.getNickname())
+                    .isReady(null)  // 차후 구현
+                    .status(null)   // 차후 구현
+                    .build();
                 userList.add(userInfo);
             }
         }
-        
-        // data 객체 구성
-        Map<String, Object> data = new HashMap<>();
-        data.put("hostId", roomInfo != null ? roomInfo.getHostId() : null);
-        data.put("title", roomInfo != null ? roomInfo.getTitle() : null);
-        data.put("currentUsers", allPlayers != null ? allPlayers.size() : 0);
-        data.put("maxUsers", roomInfo != null ? roomInfo.getMaxUsers() : 0);
-        data.put("status", roomInfo != null ? roomInfo.getStatus().name() : "UNKNOWN");
-        data.put("userList", userList);
-        
-        // 최상위 메시지 객체
-        Map<String, Object> message = new HashMap<>();
-        message.put("type", "GAME_STATUS");
-        message.put("data", data);
-        
-        return message;
+
+        GameStatusDto.GameStatusData data = GameStatusDto.GameStatusData.builder()
+            .hostId(roomInfo != null ? roomInfo.getHostId() : null)
+            .title(roomInfo != null ? roomInfo.getTitle() : null)
+            .currentUsers(allPlayers != null ? allPlayers.size() : 0)
+            .maxUsers(roomInfo != null ? roomInfo.getMaxUsers() : 0)
+            .status(roomInfo != null ? roomInfo.getStatus().name() : "UNKNOWN")
+            .userList(userList)
+            .build();
+
+        return GameStatusDto.builder()
+            .type("GAME_STATUS")
+            .data(data)
+            .build();
     }
 
     /**
@@ -907,8 +915,13 @@ public class WebSocketController {
      * 방 연결 응답 발송
      */
     private void sendConnectResponse(String userId, boolean success, String message) {
-        messagingTemplate.convertAndSend("/topic/connect-response/" + userId,
-            Map.of("success", success, "message", message)
-        );
+        RoomConnectResponse response = RoomConnectResponse.builder()
+            .success(success)
+            .message(message)
+            .roomId(null)
+            .isHost(false)
+            .build();
+
+        messagingTemplate.convertAndSend("/topic/connect-response/" + userId, response);
     }
 }

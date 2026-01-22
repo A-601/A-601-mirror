@@ -3,6 +3,7 @@ package com.project.service;
 import com.project.domain.redis.RoomInfo;
 import com.project.domain.type.RoomPhases;
 import com.project.dto.game.GamePhaseDto;
+import com.project.dto.game.GamePhaseMessageDto;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -117,16 +118,18 @@ public class GamePhaseService {
     private void broadcastPhaseUpdate(String roomId, GamePhaseState state) {
         int playerCount = redisRoomRepository.getAllPlayers(roomId).size();
         
-        GamePhaseDto phaseDto = GamePhaseDto.builder()
+        GamePhaseMessageDto.GamePhaseData data = GamePhaseMessageDto.GamePhaseData.builder()
                 .phase(state.phase)
                 .currentTurn(state.turn)
                 .currentUsers(playerCount)
                 .timerEnd(state.phaseStartTime + state.phaseDuration)
                 .build();
 
-        Map<String, Object> phaseMsg = new HashMap<>();
-        phaseMsg.put("type", "GAME_PHASE");
-        phaseMsg.put("data", phaseDto);
+        GamePhaseMessageDto phaseMsg = GamePhaseMessageDto.builder()
+                .type("GAME_PHASE")
+                .data(data)
+                .build();
+                
         messagingTemplate.convertAndSend("/topic/room/" + roomId, phaseMsg);
     }
 
