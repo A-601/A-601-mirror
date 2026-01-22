@@ -1,4 +1,4 @@
-import userBg from '../../assets/LoginBackground.gif'
+import userBg from '../../assets/LoginBackground.webp'
 
 export default function LoginBackground({children,}) {
     return (
