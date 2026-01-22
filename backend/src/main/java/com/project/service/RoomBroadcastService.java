@@ -3,6 +3,7 @@ package com.project.service;
 import com.project.domain.redis.RoomLog;
 import com.project.domain.redis.RoomInfo;
 import com.project.domain.redis.RoomPlayer;
+import com.project.dto.room.IsHostDto;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -209,18 +210,27 @@ public class RoomBroadcastService {
             for (RoomPlayer player : allPlayers.values()) {
                 boolean isHost = roomInfo.getHostId().equals(player.getUserId());
                 
-                Map<String, Object> response = new HashMap<>();
-                response.put("type", "IS_HOST");
-                response.put("isHost", isHost);
+                // accessToken 검증
+                String accessToken = player.getAccessToken();
+                if (accessToken == null || accessToken.isEmpty()) {
+                    log.warn("⚠️ accessToken 없음 - userId: {}, roomId: {} - IS_HOST 전송 불가", 
+                             player.getUserId(), roomId);
+                    continue;
+                }
+                
+                IsHostDto hostDto = IsHostDto.builder()
+                    .type("IS_HOST")
+                    .isHost(isHost)
+                    .build();
                 
                 // 개인 토픽으로 전송
                 messagingTemplate.convertAndSend(
-                    "/topic/room/" + roomId + "/" + player.getAccessToken(), 
-                    response
+                    "/topic/room/" + roomId + "/" + accessToken, 
+                    hostDto
                 );
                 
-                log.debug("IS_HOST 업데이트 전송 - roomId: {}, userId: {}, isHost: {}", 
-                         roomId, player.getUserId(), isHost);
+                log.info("✅ IS_HOST 업데이트 전송 - roomId: {}, userId: {}, isHost: {}, destination: /topic/room/{}/{}", 
+                         roomId, player.getUserId(), isHost, roomId, accessToken);
             }
         } catch (Exception e) {
             log.warn("방장 상태 브로드캐스트 실패 - roomId: {}", roomId, e);
