@@ -1,11 +1,12 @@
+// src/router/PublicRoute.jsx
 import { Navigate } from 'react-router-dom'
 
-// 임시 로그인 판별(나중에 zustand authStore로 대체)
 const isAuthed = () => {
-    return Boolean(localStorage.getItem('access_token'))
+    return Boolean(sessionStorage.getItem('access_token'))
 }
 
 export default function PublicRoute({ children }) {
-    if (isAuthed()) return <Navigate to="/" replace />
+    // 이미 로그인 상태면 메인으로
+    if (isAuthed()) return <Navigate to="/main" replace />
     return children
 }

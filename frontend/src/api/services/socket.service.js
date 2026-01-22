@@ -79,10 +79,10 @@ class SocketService {
       return null
     }
 
-    // ✅ 구독 시점 로그
+    // 구독 시점 로그
     console.log('[ws] subscribe OK ✅', topic)
 
-    // ✅ 중복 구독 방지(선택): 같은 topic을 또 구독하려는 경우 기존 구독 해제 후 재구독
+    // 중복 구독 방지(선택): 같은 topic을 또 구독하려는 경우 기존 구독 해제 후 재구독
     if (this.subscriptions.has(topic)) {
       console.warn('[ws] subscribe() duplicate topic -> replace:', topic)
       try {
@@ -96,12 +96,12 @@ class SocketService {
     const subscription = this.client.subscribe(topic, (message) => {
       const raw = message?.body
 
-      // ✅ 수신 로그 (raw)
+      // 수신 로그 (raw)
       console.log('[ws] recv 📩', { topic, raw })
 
       try {
         const parsed = JSON.parse(raw)
-        // ✅ 수신 로그 (parsed)
+        // 수신 로그 (parsed)
         console.log('[ws] recv parsed ✅', { topic, parsed })
 
         handler(parsed)
@@ -130,7 +130,7 @@ class SocketService {
       return
     }
 
-    // ✅ 전송 로그
+    // 전송 로그
     console.log('[ws] publish 🚀', { destination, body })
 
     this.client.publish({
