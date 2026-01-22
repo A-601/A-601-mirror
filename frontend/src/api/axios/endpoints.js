@@ -36,5 +36,18 @@ export const ENDPOINTS = {
             REFRESHTOKEN: '/api/users/token/refresh',
             GUESTLOGIN: '/api/users/guest',
         }
-    }
+    },
+    ROOM:{
+        MAKEROOM: '/api/rooms',
+        ROOMLIST: '/api/rooms/list',
+        SEARCHROOM: '/api/rooms/search',
+        CHECK_JOIN: '/api/rooms/check',
+        JOIN_ROOM: '/api/room/join',
+        GETINFO: '/api/rooms/info',
+        CHECK_TITLE_DUPLICATE: '/api/rooms/title',
+        ROOMS: '/api/rooms',
+    },
+
+
+    
 }
