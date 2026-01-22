@@ -1,12 +1,12 @@
-
 import { memo, useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { message } from 'antd'
+
 import { mainManagers } from '../../hooks/main/mainManager'
-import { useRoomStore } from '../../store/useRoomStore'
-import { useAppStore } from '../../store'                          // 🆕 추가
-import { socketService } from '../../api/services/socket.service'  // 🆕 추가
-import { lobbyService } from '../../api/services/lobby.service'    // 🆕 추가
+import { useRoomStore, useAppStore } from '../../store'
+import { socketService } from '../../api/services/socket.service'
+import { lobbyService } from '../../api/services/lobby.service'
+
 import JoinPrivateModal from '../../components/modal/joinRoomModal'
 
 const STATUS_CONFIG = {
@@ -25,20 +25,21 @@ const baseButtonStyle = {
   fontSize: '14px',
 }
 
-const JoinBtn = memo(
-  ({
-    roomId,
-    title,
-    status = 'WAITING',
-    isPrivate = false,
-    onJoinPublic,        
-    onOpenPrivateJoin,   
-  }) => {
-    const config = STATUS_CONFIG[status] || STATUS_CONFIG.WAITING
-    const [isJoining, setIsJoining] = useState(false)
+const getSessionUserId = () => {
+  return (
+    sessionStorage.getItem('userId') ||
+    sessionStorage.getItem('user_id') ||
+    sessionStorage.getItem('id') ||
+    ''
+  )
+}
+
+const JoinBtn = memo(({ roomId, title, status = 'WAITING', isPrivate = false }) => {
+  const navigate = useNavigate()
+  const config = STATUS_CONFIG[status] || STATUS_CONFIG.WAITING
 
   const setJoinInfo = useRoomStore((s) => s.setJoinInfo)
-  const setMyUserId = useAppStore((s) => s.setMyUserId)  // 🆕 추가
+  const setMyUserId = useAppStore((s) => s.setMyUserId)
 
   const [pinOpen, setPinOpen] = useState(false)
   const [isJoining, setIsJoining] = useState(false)
@@ -47,41 +48,39 @@ const JoinBtn = memo(
     async (password) => {
       if (config.disabled) return
       if (!roomId) return
-
       if (isJoining) return
+
       setIsJoining(true)
 
       try {
-        if (isPrivate) {
-          onOpenPrivateJoin?.({ roomId, title })
-          return
-        }
-
-        // 2) 참가 정보 요청
+        // 1) 참가 정보 요청
         const res = await mainManagers.joinRoom({ roomId, password })
 
         if (res?.message !== '참가 성공') {
           message.warning(res?.message || '참가할 수 없습니다.')
+          setIsJoining(false)
           return
         }
 
-        // 3) zustand 저장
+        // (선택) 내 userId를 store에도 세팅 (개인 topic 구독에 도움이 됨)
+        const userId = getSessionUserId()
+        if (userId) setMyUserId(userId)
+
+        // 2) LiveKit 참가 정보 + (private면) 비번 저장 (persist로 새로고침 복구 가능)
         setJoinInfo({
           roomId: res.roomId,
           liveKitUrl: res.liveKitUrl,
           token: res.token,
+          joinPassword: password || '',
         })
 
-        // 🆕 4) WebSocket 연결
+        // 3) WebSocket 연결
         const accessToken = sessionStorage.getItem('access_token')
-        // const userId = sessionStorage.getItem('userId')
-        // 🆕 디버깅용 로그 추가
-console.log('🔑 연결 정보:', {
-  accessToken: accessToken ? '있음' : '❌ 없음',
-  
-  roomId: res.roomId,
-})
- 
+
+        console.log('🔑 연결 정보:', {
+          accessToken: accessToken ? '있음' : '❌ 없음',
+          roomId: res.roomId,
+        })
 
         socketService.connect({
           accessToken,
@@ -89,7 +88,11 @@ console.log('🔑 연결 정보:', {
           password,
           onConnected: () => {
             console.log('✅ WebSocket 연결 성공!')
-            lobbyService.enterLobby(res.roomId)
+
+            // ✅ userId를 넘겨 개인 topic도 구독되도록
+            lobbyService.enterLobby(res.roomId, userId)
+
+            // 로비로 이동
             navigate(`/lobby/${res.roomId}`)
           },
           onError: (error) => {
@@ -98,14 +101,13 @@ console.log('🔑 연결 정보:', {
             setIsJoining(false)
           },
         })
-
       } catch (err) {
+        console.error(err)
         message.error(err?.message || '방 참가 실패')
-        setIsJoining(false)  // 🆕 catch에서도 리셋
+        setIsJoining(false)
       }
-      // 🆕 finally 제거 (onConnected에서 navigate 후 자동 언마운트)
     },
-    [config.disabled, roomId, navigate, setJoinInfo, setMyUserId]
+    [config.disabled, roomId, isJoining, setJoinInfo, navigate, setMyUserId]
   )
 
   const handleClick = useCallback(() => {

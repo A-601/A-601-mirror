@@ -1,22 +1,36 @@
 // src/store/index.js
 import { create } from 'zustand'
+import { devtools, persist, createJSONStorage } from 'zustand/middleware'
+
 import { createRoomSlice } from './slices/roomSlice'
+import { createLobbySlice } from './slices/lobbySlice'
 
-export const useStore = create((...a) => ({
-    ...createRoomSlice(...a),
-}))
+export const useStore = create(
+  devtools(
+    persist(
+      (...a) => ({
+        ...createRoomSlice(...a),
+        ...createLobbySlice(...a),
+      }),
+      {
+        name: 'AppStore',
+        storage: createJSONStorage(() => sessionStorage),
+        // 새로고침 복구에 필요한 최소만 저장 
+        partialize: (state) => ({
+          roomId: state.roomId,
+          liveKitUrl: state.liveKitUrl,
+          token: state.token,
+          joinPassword: state.joinPassword,
+        }),
+      }
+    ),
+    {
+      name: 'AppStore',
+      enabled: import.meta.env.DEV,
+    }
+  )
+)
 
-<<<<<<< HEAD
-// 개별 Slice도 필요시 export
-
-// export { createRoomSlice } from './slices/roomSlice';
-// export { createLobbySlice } from './slices/lobbySlice';
-// export { createGameSlice } from './slices/gameSlice';
-// export { createUserSlice } from './slices/userSlice';
-
-
-// 별칭으로 export 추가(lobby.service.js에서 사용) - 혜진.1.21
-export { useAppStore as useLobbyStore } from './useAppStore';
-=======
 export const useRoomStore = useStore
->>>>>>> origin/fe/develop
+export const useLobbyStore = useStore
+export const useAppStore = useStore
