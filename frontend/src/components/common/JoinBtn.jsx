@@ -25,9 +25,17 @@ const baseButtonStyle = {
   fontSize: '14px',
 }
 
-const JoinBtn = memo(({ roomId, status = 'WAITING', isPrivate = false }) => {
-  const navigate = useNavigate()
-  const config = STATUS_CONFIG[status] || STATUS_CONFIG.WAITING
+const JoinBtn = memo(
+  ({
+    roomId,
+    title,
+    status = 'WAITING',
+    isPrivate = false,
+    onJoinPublic,        
+    onOpenPrivateJoin,   
+  }) => {
+    const config = STATUS_CONFIG[status] || STATUS_CONFIG.WAITING
+    const [isJoining, setIsJoining] = useState(false)
 
   const setJoinInfo = useRoomStore((s) => s.setJoinInfo)
   const setMyUserId = useAppStore((s) => s.setMyUserId)  // 🆕 추가
@@ -38,14 +46,14 @@ const JoinBtn = memo(({ roomId, status = 'WAITING', isPrivate = false }) => {
   const doJoinFlow = useCallback(
     async (password) => {
       if (config.disabled) return
-      if (!roomId) return message.error('roomId가 없습니다.')
+      if (!roomId) return
 
+      if (isJoining) return
       setIsJoining(true)
+
       try {
-        // 1) 참가 가능 여부 체크
-        const check = await mainManagers.checkCanJoin(roomId)
-        if (!check?.canJoin) {
-          message.warning('현재 참가할 수 없는 방입니다.')
+        if (isPrivate) {
+          onOpenPrivateJoin?.({ roomId, title })
           return
         }
 

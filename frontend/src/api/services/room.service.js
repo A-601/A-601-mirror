@@ -26,8 +26,15 @@ export const roomService = {
             : { title, maxUsers, isPrivate }         
 
         const res = await api.post(ENDPOINTS.ROOM.MAKEROOM, body)
-        console.log(res)
-        return res.data.result
+        
+        const data = res?.data
+        const roomId = data?.roomId
+        if (!roomId) {
+            console.error('createRoom unexpected response:', data)
+            throw new Error('방 생성 응답에 roomId가 없습니다.')
+        }
+
+        return data 
     },
 
     async searchRoomList(title, page = 1) {
@@ -65,6 +72,41 @@ export const roomService = {
 
         const res = await api.post(`${ENDPOINTS.ROOM.JOIN_ROOM}/${id}`, body)
         console.log("test",res)
+        return res.data
+    },
+
+    async fetchRoomInfo(roomId) {
+        const id = String(roomId ?? '').trim()
+        if (!id) throw new Error('roomId가 비어있습니다.')
+
+        const res = await api.get(`${ENDPOINTS.ROOM.GETINFO}/${id}`)
+        return res.data
+    },
+
+    async checkTitleDuplicate(title) {
+        const t = String(title ?? '').trim()
+        if (!t) throw new Error('방 제목(title)이 비어있습니다.')
+
+        const res = await api.post(ENDPOINTS.ROOM.CHECK_TITLE_DUPLICATE, { title: t })
+        return res.data
+        },
+
+        async updateRoom(payload) {
+        const title = String(payload?.title ?? '').trim()
+        const maxUsers = Number.parseInt(String(payload?.maxUsers ?? ''), 10)
+        const isPrivate = Boolean(payload?.isPrivate)
+        const pin = String(payload?.pin ?? '').trim()
+
+        if (!title) throw new Error('방 제목(title)은 필수입니다.')
+        if (!Number.isInteger(maxUsers)) throw new Error('방 정원(maxUsers)은 정수여야 합니다.')
+        if (![6, 8].includes(maxUsers)) throw new Error('방 정원(maxUsers)은 6 또는 8만 가능합니다.')
+        if (isPrivate && !pin) throw new Error('비공개 방은 PIN이 필요합니다.')
+
+        const body = isPrivate
+        ? { title, maxUsers, isPrivate, pin }
+        : { title, maxUsers, isPrivate, pin: '' } 
+
+        const res = await api.patch(ENDPOINTS.ROOM.ROOMS, body)
         return res.data
     },
 }

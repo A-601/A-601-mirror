@@ -1,3 +1,4 @@
+// src/containers/RoomListContainer.jsx
 import { useState, useEffect, useCallback, memo } from 'react'
 import RoomListWrapper from '../components/common/RoomListWrapper'
 import RoomCardItem from '../components/common/RoomCardItem'
@@ -7,7 +8,14 @@ import { mainManagers } from '../hooks/main/mainManager'
 const PAGE_SIZE = 6
 const MemoizedRoomCard = memo(RoomCardItem)
 
-const RoomListContainer = ({ searchKeyword = '', refreshKey = 0 }) => {
+const RoomListContainer = ({
+  searchKeyword = '',
+  refreshKey = 0,
+  onRoomsChange,
+
+  onJoinPublic,
+  onOpenPrivateJoin,
+}) => {
   const [currentPage, setCurrentPage] = useState(1)
 
   const [rooms, setRooms] = useState([])
@@ -32,11 +40,15 @@ const RoomListContainer = ({ searchKeyword = '', refreshKey = 0 }) => {
           ? await mainManagers.searchRoomList(keyword, page)
           : await mainManagers.getRoomList(page)
 
-        setRooms(data?.content ?? [])
+        const content = data?.content ?? []
+        setRooms(content)
+        onRoomsChange?.(content)
+
         setTotalPage(Number(data?.totalPage ?? 0))
         setTotalElements(Number(data?.totalElements ?? 0))
       } catch (err) {
         setRooms([])
+        onRoomsChange?.([])
         setTotalPage(0)
         setTotalElements(0)
         setError(err?.message || '방 목록 조회 실패')
@@ -44,7 +56,7 @@ const RoomListContainer = ({ searchKeyword = '', refreshKey = 0 }) => {
         setIsLoading(false)
       }
     },
-    [searchKeyword]
+    [searchKeyword, onRoomsChange]
   )
 
   useEffect(() => {
@@ -86,6 +98,9 @@ const RoomListContainer = ({ searchKeyword = '', refreshKey = 0 }) => {
               maxUsers={room.maxUsers}
               isPrivate={room.isPrivate}
               status={room.status}
+
+              onJoinPublic={onJoinPublic}
+              onOpenPrivateJoin={onOpenPrivateJoin}
             />
           ))}
       </div>
@@ -101,4 +116,5 @@ const RoomListContainer = ({ searchKeyword = '', refreshKey = 0 }) => {
     </RoomListWrapper>
   )
 }
+
 export default RoomListContainer
