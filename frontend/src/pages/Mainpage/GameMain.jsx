@@ -1,6 +1,6 @@
 // src/pages/Main/GameMain.jsx
-import { useState, useCallback, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useCallback, useMemo, useEffect } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { message } from 'antd'
 
 import RoomListContainer from '../../containers/RoomListContainer'
@@ -20,6 +20,7 @@ import { useRoomStore } from '../../store'
 
 export default function GameMain() {
   const navigate = useNavigate()
+  const location = useLocation()
 
   const [searchKeyword, setSearchKeyword] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
@@ -33,6 +34,13 @@ export default function GameMain() {
 
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false)
   const [joinTarget, setJoinTarget] = useState({ roomId: '', title: '' })
+
+  // ✅ /main으로 "돌아왔을 때" 방 목록 리프레시 트리거
+  useEffect(() => {
+    if (location.pathname === '/main') {
+      setRefreshKey((v) => v + 1)
+    }
+  }, [location.pathname])
 
   const handleSearch = useCallback((keyword) => {
     setSearchKeyword(keyword)
@@ -134,7 +142,7 @@ export default function GameMain() {
 
   return (
     <MainBackground>
-      <div className="min-h-screen bg-space-dark flex flex-col items-center justify-center">
+      <div className="w-full h-full flex flex-col items-center justify-center">
         <div style={{ display: 'flex', justifyContent: 'center', gap: 12, padding: '16px 0' }}>
           <SearchInput onSearch={handleSearch} />
 

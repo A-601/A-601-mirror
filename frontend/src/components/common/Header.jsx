@@ -43,7 +43,7 @@ export default function Header() {
                 type="button"
                 onClick={goMain}
                 onDoubleClick={openTutorial}
-                className="select-none pointer-events-auto"
+                className="select-none pointer-events-auto !-ml-8"
                 aria-label="Go to main"
                 style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer" }}
             >

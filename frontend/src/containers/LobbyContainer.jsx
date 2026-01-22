@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
 import { LiveKitRoom, useRoomContext } from '@livekit/components-react'
@@ -26,12 +26,7 @@ const getRandomColor = (userId) => {
 }
 
 const getSessionUserId = () => {
-  return (
-    sessionStorage.getItem('userId') ||
-    sessionStorage.getItem('user_id') ||
-    sessionStorage.getItem('id') ||
-    ''
-  )
+  return sessionStorage.getItem('userId') || sessionStorage.getItem('user_id') || sessionStorage.getItem('id') || ''
 }
 
 // ============================================================
@@ -198,7 +193,7 @@ const RoomContent = ({
 }
 
 // ============================================================
-// Main LobbyContainer
+// Main LobbyContainer (B 방식: checkCanJoin → private면 pw 확보 → fetchRoomInfo → connect)
 // ============================================================
 const LobbyContainer = () => {
   const navigate = useNavigate()
@@ -216,6 +211,7 @@ const LobbyContainer = () => {
 
   // lobbySlice
   const roomInfo = useAppStore((s) => s.roomInfo)
+  const setRoomInfo = useAppStore((s) => s.setRoomInfo) // ✅ 추가
   const userList = useAppStore((s) => s.userList)
   const myUserId = useAppStore((s) => s.myUserId)
   const isGameStarted = useAppStore((s) => s.isGameStarted)
@@ -227,6 +223,11 @@ const LobbyContainer = () => {
   const [selectedUserId, setSelectedUserId] = useState(null)
   const [isChatOpen, setIsChatOpen] = useState(true)
   const [isEditRoomModalOpen, setIsEditRoomModalOpen] = useState(false)
+
+  // 방 메타 (checkCanJoin 기반)
+  const [roomMeta, setRoomMeta] = useState({ loaded: false, isPrivate: false })
+  const connectAttemptKeyRef = useRef('')
+  const didFetchInfoRef = useRef(false)
 
   // LiveKit serverUrl 변환
   const serverUrl = useMemo(() => {
@@ -260,10 +261,59 @@ const LobbyContainer = () => {
     if (userId) setMyUserId(userId)
   }, [setMyUserId])
 
-  // 2) 새로고침/직접 URL 진입 대비: STOMP 재연결 + (방/개인) 재구독
+  // 2) 방 메타 확인 (checkCanJoin)
+  useEffect(() => {
+    if (!roomId) return
+
+    const run = async () => {
+      try {
+        const canJoin = await lobbyManager.checkCanJoin(roomId)
+        const isPrivate = Boolean(canJoin?.isPrivate)
+        setRoomMeta({ loaded: true, isPrivate })
+      } catch (err) {
+        console.error('방 참가 가능 여부 조회 실패:', err)
+        navigate('/main')
+      }
+    }
+
+    run()
+  }, [roomId, navigate])
+
+  // 3) 방 정보 조회 (HTTP)  ✅ fetch 성공 시 setRoomInfo로 store 반영
+  useEffect(() => {
+    if (!roomId) return
+    if (!roomMeta.loaded) return
+
+    const jp = String(joinPassword ?? '').trim()
+
+    if (roomMeta.isPrivate && !jp) {
+      console.warn('[LobbyContainer] private room: joinPassword empty -> skip fetchRoomInfo (wait for pin)')
+      return
+    }
+
+    const fetchKey = `${roomId}|${roomMeta.isPrivate}|${jp}`
+    if (didFetchInfoRef.current === fetchKey) return
+    didFetchInfoRef.current = fetchKey
+
+    const fetchRoom = async () => {
+      try {
+        const info = await lobbyManager.fetchRoomInfo(roomId, jp)
+        console.log('📦 room info fetched:', info)
+
+        // ✅ 여기서 store roomInfo 업데이트 (title 반영)
+        setRoomInfo(info)
+      } catch (err) {
+        console.error('방 정보 조회 실패:', err)
+        navigate('/main')
+      }
+    }
+
+    fetchRoom()
+  }, [roomId, roomMeta, joinPassword, navigate, setRoomInfo])
+
+  // 4) STOMP 재연결 + 재구독
   useEffect(() => {
     if (!roomId) {
-      // roomId가 없으면 로비에 있을 수 없음
       navigate('/main')
       return
     }
@@ -276,17 +326,28 @@ const LobbyContainer = () => {
       return
     }
 
-    // ✅ 연결이 이미 되어있으면 subscribe만 보장
+    if (!roomMeta.loaded) return
+
+    const jp = String(joinPassword ?? '').trim()
+
+    if (roomMeta.isPrivate && !jp) {
+      console.warn('[LobbyContainer] private room: joinPassword empty -> wait for pin')
+      return
+    }
+
     if (socketService.isConnected) {
       lobbyService.enterLobby(roomId, userId)
       return
     }
 
-    // ✅ 연결이 끊겨있으면 재연결
+    const attemptKey = `${roomId}|${Boolean(accessToken)}|${roomMeta.isPrivate}|${jp}`
+    if (connectAttemptKeyRef.current === attemptKey) return
+    connectAttemptKeyRef.current = attemptKey
+
     socketService.connect({
       accessToken,
       roomId,
-      password: joinPassword || '',
+      password: jp,
       onConnected: () => {
         console.log('✅ (LobbyContainer) WebSocket 재연결 성공')
         lobbyService.enterLobby(roomId, userId)
@@ -295,34 +356,16 @@ const LobbyContainer = () => {
         console.error('❌ (LobbyContainer) WebSocket 재연결 실패:', e)
       },
     })
-  }, [roomId, joinPassword, navigate])
+  }, [roomId, joinPassword, navigate, roomMeta])
 
-  // 3) 방 정보 조회 (HTTP)
-  useEffect(() => {
-    if (!roomId) return
-
-    const fetchRoom = async () => {
-      try {
-        // lobbyManager 내부가 roomId를 store나 params에서 가져가는 구조일 수 있어 그대로 호출
-        const info = await lobbyManager.fetchRoomInfo()
-        console.log('📦 room info fetched:', info)
-      } catch (err) {
-        console.error('방 정보 조회 실패:', err)
-        navigate('/main')
-      }
-    }
-
-    fetchRoom()
-  }, [roomId, navigate])
-
-  // 4) LiveKit 정보 없으면 메인으로
+  // 5) LiveKit 정보 없으면 메인으로
   useEffect(() => {
     if (!serverUrl || !token) {
       navigate('/main')
     }
   }, [serverUrl, token, navigate])
 
-  // 5) 게임 시작 감지
+  // 6) 게임 시작 감지
   useEffect(() => {
     if (isGameStarted) {
       console.log('🎮 게임 시작! 역할:', myRole)
@@ -357,10 +400,10 @@ const LobbyContainer = () => {
       await lobbyManager.updateRoom(payload)
       setIsEditRoomModalOpen(false)
 
-      // 필요 시 재조회
-      await lobbyManager.fetchRoomInfo()
+      const jp = String(joinPassword ?? '').trim()
+      await lobbyManager.fetchRoomInfo(roomId, jp)
     },
-    [roomInfo.title]
+    [roomInfo.title, joinPassword, roomId]
   )
 
   const handleReadyToggle = useCallback(() => {
@@ -390,7 +433,7 @@ const LobbyContainer = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: 'linear-gradient(135deg, #0a0a0f 0%, #1a0a1a 50%, #0a0a0f 100%)',
+          background: 'transparent',
         }}
       >
         <div style={{ textAlign: 'center' }}>
@@ -405,7 +448,7 @@ const LobbyContainer = () => {
       style={{
         width: '100%',
         minHeight: '100vh',
-        background: 'linear-gradient(135deg, #0a0a0f 0%, #1a0a1a 50%, #0a0a0f 100%)',
+        background: 'transparent',
         padding: 16,
       }}
     >
