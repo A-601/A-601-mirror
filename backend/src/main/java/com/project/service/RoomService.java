@@ -87,9 +87,8 @@ public class RoomService {
             throw new IllegalArgumentException("방 제목이 이미 존재합니다.");
         }
         String roomId = UUID.randomUUID().toString();
-        log.info("🆕 방 생성 시작 - roomId: {}, 제목: {}, 호스트: {}", roomId, request.getTitle(), user.getLoginId());
-        
-        RoomInfo roomInfo = RoomInfo.builder().hostId(user.getLoginId()).title(request.getTitle()).password(Boolean.TRUE.equals(request.getIsPrivate()) ? request.getPin() : null).maxUsers(request.getMaxUsers()).status(RoomStatus.WAITING).phase(RoomPhases.DAY).currentTurn(1).build();
+        log.info("🆕 방 생성 시작 - roomId: {}, 제목: {}, 호스트 ID: {}", roomId, request.getTitle(), user.getId());
+        RoomInfo roomInfo = RoomInfo.builder().hostId(String.valueOf(user.getId())).title(request.getTitle()).password(Boolean.TRUE.equals(request.getIsPrivate()) ? request.getPin() : null).maxUsers(request.getMaxUsers()).status(RoomStatus.WAITING).phase(RoomPhases.DAY).currentTurn(1).build();
         redisRoomRepository.saveRoomInfo(roomId, roomInfo);
         log.info("✅ 방 정보 Redis 저장 완료 - roomId: {}", roomId);
         
@@ -98,7 +97,7 @@ public class RoomService {
 
         // [추가] 방 생성자를 즉시 플레이어로 등록
         RoomPlayer hostPlayer = RoomPlayer.builder()
-                .userId(user.getLoginId())
+                .userId(String.valueOf(user.getId()))
                 .nickname(user.getNickname())
                 .profileImg(String.valueOf(user.getProfileImgId()))
                 .role("NONE")
@@ -118,7 +117,7 @@ public class RoomService {
          RoomInfo targetRoom = null;
          for (String id : redisRoomRepository.getAllRoomIds()) {
              RoomInfo info = redisRoomRepository.getRoomInfo(id);
-             if (info != null && info.getHostId().equals(user.getLoginId())) {
+             if (info != null && info.getHostId().equals(String.valueOf(user.getId()))) {
                  roomId = id; targetRoom = info; break;
              }
          }
@@ -171,7 +170,7 @@ public class RoomService {
             }
         }
 
-        if (redisRoomRepository.getPlayer(roomId, user.getLoginId()) == null) {
+        if (redisRoomRepository.getPlayer(roomId, String.valueOf(user.getId())) == null) {
             int currentCount = redisRoomRepository.getAllPlayers(roomId).size();
             if (currentCount >= roomInfo.getMaxUsers()) {
                 return RoomJoinResponse.builder().message("이미 참여 인원이 가득 찼습니다.").build();
@@ -180,7 +179,7 @@ public class RoomService {
 
         // 4. 플레이어 정보 Redis 저장
         RoomPlayer player = RoomPlayer.builder()
-                .userId(user.getLoginId())
+                .userId(String.valueOf(user.getId()))
                 .nickname(user.getNickname())
                 .profileImg(String.valueOf(user.getProfileImgId())) // TODO: ID -> URL 변환 로직 필요
                 .role("NONE")
@@ -200,10 +199,10 @@ public class RoomService {
         }
 
         // 5. LiveKit 토큰 발급
-        String token = liveKitService.createToken(roomId, user.getLoginId(), null);
+        String token = liveKitService.createToken(roomId, String.valueOf(user.getId()), user.getNickname(), null);
 
-        // 방장 여부 확인
-        boolean isHost = roomInfo.getHostId().equals(user.getLoginId());
+        // 6. 방장 여부 확인
+        boolean isHost = roomInfo.getHostId().equals(String.valueOf(user.getId()));
 
         return RoomJoinResponse.builder()
                 .message("참가 성공")
