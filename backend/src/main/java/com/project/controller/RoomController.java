@@ -92,7 +92,7 @@ public class RoomController {
     @PostMapping("/room/leave/{roomId}")
     public ResponseEntity<Void> leaveRoom(@PathVariable String roomId,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
-        roomService.leaveRoom(roomId, userDetails.getUser().getLoginId());
+        roomService.leaveRoom(roomId, String.valueOf(userDetails.getUser().getId()));
         return ResponseEntity.ok().build();
     }
 }
