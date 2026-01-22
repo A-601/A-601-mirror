@@ -1,5 +1,6 @@
 // src/pages/Lobby/LobbyMain.jsx
 import LobbyContainer from '../../containers/LobbyContainer';
+import LobbyBackground from '../../components/common/lobbyBackground'
 
 /**
  * 로비 메인 페이지
@@ -18,5 +19,10 @@ import LobbyContainer from '../../containers/LobbyContainer';
  * @route /lobby/:roomId
  */
 export default function LobbyMain() {
-  return <LobbyContainer />;
+   return (
+    <LobbyBackground>
+      <LobbyContainer />
+    </LobbyBackground>
+  )
+  
 }
