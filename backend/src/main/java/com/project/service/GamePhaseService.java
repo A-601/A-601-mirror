@@ -10,6 +10,7 @@ import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -123,9 +124,10 @@ public class GamePhaseService {
                 .timerEnd(state.phaseStartTime + state.phaseDuration)
                 .build();
 
-        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/game-phase",
-            Map.of("data", phaseDto)
-        );
+        Map<String, Object> phaseMsg = new HashMap<>();
+        phaseMsg.put("type", "GAME_PHASE");
+        phaseMsg.put("data", phaseDto);
+        messagingTemplate.convertAndSend("/topic/room/" + roomId, phaseMsg);
     }
 
     /**

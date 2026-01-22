@@ -52,12 +52,12 @@ public class RoomBroadcastService {
      */
     public void notifyUserJoined(String roomId, String userId) {
         Map<String, String> message = new HashMap<>();
-        message.put("event", "USER_JOINED");
+        message.put("type", "USER_JOINED");
         message.put("userId", userId);
         message.put("timestamp", String.valueOf(System.currentTimeMillis()));
 
         saveRoomLog(roomId, "NOTICE", userId + "님이 참가했습니다.", userId, null);
-        broadcastToRoom(roomId, "user-joined", message);
+        messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
         log.info("사용자 입장 알림 - roomId: {}, userId: {}", roomId, userId);
     }
 
@@ -69,12 +69,12 @@ public class RoomBroadcastService {
      */
     public void notifyUserLeft(String roomId, String userId) {
         Map<String, String> message = new HashMap<>();
-        message.put("event", "USER_LEFT");
+        message.put("type", "USER_LEFT");
         message.put("userId", userId);
         message.put("timestamp", String.valueOf(System.currentTimeMillis()));
 
         saveRoomLog(roomId, "NOTICE", userId + "님이 나갔습니다.", userId, null);
-        broadcastToRoom(roomId, "user-left", message);
+        messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
         log.info("사용자 퇴장 알림 - roomId: {}, userId: {}", roomId, userId);
     }
 
@@ -86,10 +86,10 @@ public class RoomBroadcastService {
      */
     public void updateGameStatus(String roomId, String status) {
         Map<String, String> message = new HashMap<>();
-        message.put("event", "GAME_STATUS_CHANGED");
+        message.put("type", "GAME_STATUS");
         message.put("status", status);
         message.put("timestamp", String.valueOf(System.currentTimeMillis()));
-        broadcastToRoom(roomId, "game-status", message);
+        messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
         log.info("게임 상태 변경 - roomId: {}, status: {}", roomId, status);
     }
 

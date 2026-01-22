@@ -20,4 +20,5 @@ public class RoomPlayer {
     private String status;        // CONNECT, ONLINE, OFFLINE
     private String socketSessionId; // 웹소켓 세션 ID
     private Long joinedAt;        // 참가 시각 (타임스탬프)
+    private String accessToken;   // 개인 토픽 라우팅용 액세스 토큰
 }

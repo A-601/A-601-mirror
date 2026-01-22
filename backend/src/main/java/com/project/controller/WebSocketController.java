@@ -51,6 +51,7 @@ public class WebSocketController {
         try {
             String userId = getUserIdFromSession(headerAccessor);
             String sessionId = headerAccessor.getSessionId();
+            String accessToken = getAccessTokenFromHeader(headerAccessor);
             String roomId = request != null ? request.getRoomId() : null;
 
             log.info("🔗 /app/room/connect 수신 - userId: {}, sessionId: {}, roomId: {}", userId, sessionId, roomId);
@@ -76,6 +77,17 @@ public class WebSocketController {
             // 결과 전송
             messagingTemplate.convertAndSend("/topic/connect-response/" + userId, response);
 
+            // 개인 토픽 라우팅용 토큰 저장 (있을 경우)
+            try {
+                RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
+                if (player != null && accessToken != null && !accessToken.isEmpty()) {
+                    player.setAccessToken(accessToken);
+                    redisRoomRepository.addPlayer(roomId, player);
+                }
+            } catch (Exception ex) {
+                log.warn("Failed to persist accessToken for userId: {} in roomId: {}", userId, roomId, ex);
+            }
+
         } catch (Exception e) {
             log.error("❌ Error connecting to room", e);
             sendConnectResponse(getUserIdFromSession(headerAccessor), false, "Internal Server Error: " + e.getMessage());
@@ -98,6 +110,7 @@ public class WebSocketController {
         try {
             String userId = getUserIdFromSession(headerAccessor);
             String sessionId = headerAccessor.getSessionId();
+            String accessToken = getAccessTokenFromHeader(headerAccessor);
 
             if (userId == null || "unknown_user".equals(userId)) {
                 sendConnectResponse("unknown", false, "User authentication failed");
@@ -115,6 +128,17 @@ public class WebSocketController {
 
             // 결과 전송
             messagingTemplate.convertAndSend("/topic/connect-response/" + userId, response);
+
+            // 개인 토픽 라우팅용 토큰 저장 (있을 경우)
+            try {
+                RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
+                if (player != null && accessToken != null && !accessToken.isEmpty()) {
+                    player.setAccessToken(accessToken);
+                    redisRoomRepository.addPlayer(roomId, player);
+                }
+            } catch (Exception ex) {
+                log.warn("Failed to persist accessToken for userId: {} in roomId: {}", userId, roomId, ex);
+            }
             
             // 주의: 입장 알림(broadcast)은 roomConnectionService 내부에서 수행됨
 
@@ -135,14 +159,14 @@ public class WebSocketController {
         try {
             String userId = getUserIdFromSession(headerAccessor);
 
-            ChatMessageDto chatMessage = ChatMessageDto.builder()
-                    .roomId(roomId)
-                    .userId(userId)
-                    .content(message)
-                    .timestamp(LocalDateTime.now())
-                    .build();
+            Map<String, Object> chatMessage = new HashMap<>();
+            chatMessage.put("type", "CHAT");
+            chatMessage.put("roomId", roomId);
+            chatMessage.put("userId", userId);
+            chatMessage.put("content", message);
+            chatMessage.put("timestamp", LocalDateTime.now().toString());
 
-            messagingTemplate.convertAndSend("/topic/room/" + roomId + "/chat", chatMessage);
+            messagingTemplate.convertAndSend("/topic/room/" + roomId, chatMessage);
 
             log.debug("Chat message from {} in room {}: {}", userId, roomId, message);
 
@@ -200,9 +224,11 @@ public class WebSocketController {
             log.info("✅ 플레이어 목록 브로드캐스트: {}", playerIds);
 
             // 기존 게임 시작 알림 유지 (상태 전파)
-            messagingTemplate.convertAndSend("/topic/room/" + roomId + "/game-start",
-                Map.of("message", "Game started!", "status", "INGAME")
-            );
+            Map<String, Object> gameStartMsg = new HashMap<>();
+            gameStartMsg.put("type", "GAME_START_BROADCAST");
+            gameStartMsg.put("message", "Game started!");
+            gameStartMsg.put("status", "INGAME");
+            messagingTemplate.convertAndSend("/topic/room/" + roomId, gameStartMsg);
             log.info("✅ 게임 시작 알림 전송");
 
             // 초기 게임 페이즈 설정 (GamePhaseService 사용)
@@ -292,8 +318,20 @@ public class WebSocketController {
             payload.put("type", "GAME_START");
             payload.put("data", data);
 
-            // ✅ 개인 토픽으로 전송 (각 유저에게만 자신의 역할 정보 전달)
-            messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + uid, payload);
+            // ✅ 개인 토픽으로 전송 (액세스 토큰 기반)
+            String token = null;
+            try {
+                RoomPlayer p = redisRoomRepository.getPlayer(roomId, uid);
+                if (p != null) token = p.getAccessToken();
+            } catch (Exception ex) {
+                log.warn("Failed to load accessToken for userId: {} in roomId: {}", uid, roomId, ex);
+            }
+            if (token != null && !token.isEmpty()) {
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + token, payload);
+            } else {
+                // Fallback: 기존 채널 유지 (임시)
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + uid, payload);
+            }
             
             log.info("✅ Sent role to user: {}, role: {}", uid, role);
         }
@@ -326,9 +364,11 @@ public class WebSocketController {
             redisRoomRepository.updateRoomInfo(roomId, roomInfo);
 
             // 게임 종료 이벤트 및 페이즈 정리
-            messagingTemplate.convertAndSend("/topic/room/" + roomId + "/game-end",
-                Map.of("message", "Game ended!", "status", "WAITING")
-            );
+            Map<String, Object> gameEndMsg = new HashMap<>();
+            gameEndMsg.put("type", "GAME_END");
+            gameEndMsg.put("message", "Game ended!");
+            gameEndMsg.put("status", "WAITING");
+            messagingTemplate.convertAndSend("/topic/room/" + roomId, gameEndMsg);
             gamePhaseService.endGamePhase(roomId);
 
             log.info("Game stopped in room {}", roomId);
@@ -383,7 +423,8 @@ public class WebSocketController {
             // 1. 기본 검증
             if (roomInfo == null) {
                 log.warn("❌ 방이 존재하지 않음 - roomId: {}", roomId);
-                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                String accessToken = getAccessTokenFromHeader(headerAccessor);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken,
                     Map.of("type", "ACTION_FAILED", "message", "방이 존재하지 않습니다"));
                 return;
             }
@@ -391,7 +432,8 @@ public class WebSocketController {
             RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
             if (player == null) {
                 log.warn("❌ 플레이어를 찾을 수 없음 - userId: {}", userId);
-                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                String accessToken = getAccessTokenFromHeader(headerAccessor);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken,
                     Map.of("type", "ACTION_FAILED", "message", "플레이어 정보를 찾을 수 없습니다"));
                 return;
             }
@@ -400,14 +442,16 @@ public class WebSocketController {
             // 생존 여부 확인
             if (!player.isAlive()) {
                 log.warn("❌ 사망한 플레이어는 능력을 사용할 수 없음 - userId: {}", userId);
-                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                String accessToken = getAccessTokenFromHeader(headerAccessor);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken,
                     Map.of("type", "ACTION_FAILED", "message", "사망한 플레이어는 능력을 사용할 수 없습니다"));
                 return;
             }
 
             if (!RoleStatus.PIRATE.name().equals(player.getRole())) {
                 log.warn("❌ 밀항자가 아님 - userId: {}, role: {}", userId, player.getRole());
-                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                String accessToken = getAccessTokenFromHeader(headerAccessor);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken,
                     Map.of("type", "ACTION_FAILED", "message", "밀항자만 사용할 수 있습니다"));
                 return;
             }
@@ -415,7 +459,8 @@ public class WebSocketController {
             // 생존 여부 확인
             if (!player.isAlive()) {
                 log.warn("❌ 사망한 플레이어는 능력을 사용할 수 없음 - userId: {}", userId);
-                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                String accessToken = getAccessTokenFromHeader(headerAccessor);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken,
                     Map.of("type", "ACTION_FAILED", "message", "사망한 플레이어는 능력을 사용할 수 없습니다"));
                 return;
             }
@@ -423,7 +468,8 @@ public class WebSocketController {
             RoomPlayer targetPlayer = redisRoomRepository.getPlayer(roomId, targetUserId);
             if (targetPlayer == null) {
                 log.warn("❌ 대상 플레이어를 찾을 수 없음 - targetUserId: {}", targetUserId);
-                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                String accessToken = getAccessTokenFromHeader(headerAccessor);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken,
                     Map.of("type", "ACTION_FAILED", "message", "대상 플레이어를 찾을 수 없습니다"));
                 return;
             }
@@ -434,7 +480,8 @@ public class WebSocketController {
             
             if (phaseState == null || !RoomPhases.DAY.equals(phaseState.phase)) {
                 log.warn("❌ 낮 페이즈가 아님 - roomId: {}, phase: {}", roomId, phaseState != null ? phaseState.phase : "null");
-                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                String accessToken = getAccessTokenFromHeader(headerAccessor);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken,
                     Map.of("type", "ACTION_FAILED", "message", "총은 낮에만 사용 가능합니다"));
                 return;
             }
@@ -446,7 +493,8 @@ public class WebSocketController {
             if (actions != null && actions.values().stream()
                     .anyMatch(a -> userId.equals(a.getUserId()) && RoleStatus.PIRATE.name().equals(a.getRole()))) {
                 log.warn("이미 총을 사용함 - userId: {}, turn: {}", userId, phaseState.turn);
-                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                String accessToken = getAccessTokenFromHeader(headerAccessor);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken,
                     Map.of("type", "ACTION_FAILED", "message", "이미 총을 사용했습니다"));
                 return;
             }
@@ -471,8 +519,9 @@ public class WebSocketController {
             response.put("targetUserId", targetUserId);
             response.put("success", true);
             
-            // ✅ 개인 토픽으로 전송 (행위자에게만 결과 전달)
-            messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId, response);
+            // ✅ 개인 토픽으로 전송 (행위자에게만 결과 전달 - 액세스 토큰 기반)
+            String accessToken = getAccessTokenFromHeader(headerAccessor);
+            messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, response);
             log.info("✅ 밀항자 총 쏘기 결과 개인 전송 - actorUserId: {}, targetUserId: {}", userId, targetUserId);
 
             // 7. 모든 플레이어에게 사망 알림 (공용 토픽)
@@ -491,8 +540,9 @@ public class WebSocketController {
             log.error("밀항자 총 쏘기 중 오류", e);
             try {
                 String userId = getUserIdFromSession(headerAccessor);
-                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
-                    Map.of("type", "ACTION_FAILED", "message", "총 쏘기 중 오류 발생: " + e.getMessage()));
+                String accessToken = getAccessTokenFromHeader(headerAccessor);
+                Map<String, Object> err = Map.of("type", "ACTION_FAILED", "message", "총 쏘기 중 오류 발생: " + e.getMessage());
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, err);
             } catch (Exception ex) {
                 log.error("브로드캐스트 전송 실패", ex);
             }
@@ -537,7 +587,8 @@ public class WebSocketController {
             // 생존 여부 확인
             if (!player.isAlive()) {
                 log.warn("❌ 사망한 플레이어는 능력을 사용할 수 없음 - userId: {}", userId);
-                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId,
+                String accessToken = getAccessTokenFromHeader(headerAccessor);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken,
                     Map.of("type", "ACTION_FAILED", "message", "사망한 플레이어는 능력을 사용할 수 없습니다"));
                 return;
             }
@@ -556,7 +607,8 @@ public class WebSocketController {
             
             if (phaseState == null || !RoomPhases.NIGHT.equals(phaseState.phase)) {
                 log.warn("❌ 밤 페이즈가 아님 - roomId: {}, phase: {}", roomId, phaseState != null ? phaseState.phase : "null");
-                messagingTemplate.convertAndSend("/topic/room/" + roomId, 
+                String accessToken = getAccessTokenFromHeader(headerAccessor);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, 
                     Map.of("type", "ACTION_FAILED", "message", "CCTV는 밤에만 사용 가능합니다"));
                 return;
             }
@@ -568,7 +620,8 @@ public class WebSocketController {
             if (actions != null && actions.values().stream()
                     .anyMatch(a -> userId.equals(a.getUserId()) && RoleStatus.VIDEO_ENGINEER.name().equals(a.getRole()))) {
                 log.warn("이미 CCTV를 사용함 - userId: {}, turn: {}", userId, phaseState.turn);
-                messagingTemplate.convertAndSend("/topic/room/" + roomId,
+                String accessToken = getAccessTokenFromHeader(headerAccessor);
+                messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken,
                     Map.of("type", "ACTION_FAILED", "message", "이미 CCTV를 사용했습니다"));
                 return;
             }
@@ -589,15 +642,16 @@ public class WebSocketController {
             response.put("targetUserId", targetUserId);
             response.put("isAlien", isAlien);
             
-            // ✅ 개인 토픽으로 전송 (행위자에게만 결과 전달)
-            messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId, response);
+            // ✅ 개인 토픽으로 전송 (행위자에게만 결과 전달 - 액세스 토큰 기반)
+            String accessToken = getAccessTokenFromHeader(headerAccessor);
+            messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, response);
             log.info("✅ CCTV 결과 개인 전송 - actorUserId: {}, targetUserId: {}, isAlien: {}", userId, targetUserId, isAlien);
 
         } catch (Exception e) {
             log.error("CCTV 능력 사용 중 오류", e);
             try {
-                messagingTemplate.convertAndSend("/topic/room/" + roomId, 
-                    Map.of("type", "ACTION_FAILED", "message", "CCTV 사용 중 오류 발생: " + e.getMessage()));
+                Map<String, Object> err = Map.of("type", "ACTION_FAILED", "message", "CCTV 사용 중 오류 발생: " + e.getMessage());
+                messagingTemplate.convertAndSend("/topic/room/" + roomId, err);
             } catch (Exception ex) {
                 log.error("브로드캐스트 전송 실패", ex);
             }
@@ -621,6 +675,33 @@ public class WebSocketController {
         
         log.warn("Could not extract userId from session");
         return "unknown_user";
+    }
+
+    /**
+     * 헬퍼 메서드: 헤더에서 액세스 토큰 추출 (Bearer 지원)
+     */
+    private String getAccessTokenFromHeader(SimpMessageHeaderAccessor headerAccessor) {
+        try {
+            String auth = headerAccessor.getFirstNativeHeader("Authorization");
+            if (auth != null) {
+                if (auth.startsWith("Bearer ")) {
+                    return auth.substring(7);
+                }
+                return auth; // 비표준 포맷 지원
+            }
+            String token = headerAccessor.getFirstNativeHeader("accessToken");
+            if (token != null && !token.isEmpty()) {
+                return token;
+            }
+            Map<String, Object> sessionAttributes = headerAccessor.getSessionAttributes();
+            if (sessionAttributes != null && sessionAttributes.containsKey("accessToken")) {
+                Object t = sessionAttributes.get("accessToken");
+                if (t instanceof String) return (String) t;
+            }
+        } catch (Exception e) {
+            log.warn("Failed to extract access token from headers", e);
+        }
+        return "";
     }
 
     /**
