@@ -2,9 +2,9 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 
-import logoImg from "../../assets/logo.png";
-import closeImg from "../../assets/close.png";
-import openImg from "../../assets/open.png";
+import logoImg from "../../assets/logo.webp";
+import closeImg from "../../assets/close.webp";
+import openImg from "../../assets/open.webp";
 
 import TutorialModal from "../modal/tutorialModal";
 

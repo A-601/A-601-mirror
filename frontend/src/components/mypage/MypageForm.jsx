@@ -2,7 +2,7 @@
 import { useMemo, useState, useEffect } from "react";
 import { userService } from "../../api/services/user.service";
 
-import aiImg from "../../assets/ai.png";
+import aiImg from "../../assets/ai.webp";
 
 import SelectProfileModal from "../../components/modal/selectProfileModal";
 import ChangePwdModal from "../../components/modal/changePwdModal";
@@ -64,9 +64,9 @@ export default function MypageForm() {
   // 동적으로 이미지 불러오기
   const getProfileImageById = (id) => {
     try {
-      return new URL(`../../assets/${id}.png`, import.meta.url).href;
+      return new URL(`../../assets/${id}.webp`, import.meta.url).href;
     } catch {
-      return new URL(`../../assets/1.png`, import.meta.url).href; // 기본값
+      return new URL(`../../assets/1.webp`, import.meta.url).href; // 기본값
     }
   };
 
@@ -309,7 +309,7 @@ export default function MypageForm() {
 
           <div className="flex items-center gap-[25px] !ml-35">
             <img
-              src="/src/assets/2.png"
+              src="/src/assets/2.webp"
               alt="alien"
               className="w-[90px] h-[90px] object-contain"
             />
@@ -319,7 +319,7 @@ export default function MypageForm() {
 
           <div className="flex items-center gap-[25px] !ml-35">
             <img
-              src="/src/assets/3.png"
+              src="/src/assets/3.webp"
               alt="researcher"
               className="w-[90px] h-[90px] object-contain"
             />
