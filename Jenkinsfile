@@ -65,7 +65,7 @@ pipeline {
                         cat > .env.production << EOF
 VITE_API_URL=
 VITE_API_BASE_URL=
-VITE_WS_URL=/ws
+VITE_WS_URL=/ws-stomp
 VITE_LIVEKIT_URL=${LIVEKIT_URL_PUBLIC}
 VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
 EOF
