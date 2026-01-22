@@ -2,11 +2,12 @@
 import { useMemo, useState, useEffect } from "react";
 import { userService } from "../../api/services/user.service";
 
-import aiImg from "../../assets/ai.png";
+import aiImg from "../../assets/ai.webp";
 
 import SelectProfileModal from "../../components/modal/selectProfileModal";
 import ChangePwdModal from "../../components/modal/changePwdModal";
 import UserExitModal from "../../components/modal/userExitModal";
+import { useNavigate } from "react-router-dom";
 
 export default function MypageForm() {
   // 프로필 데이터 상태
@@ -17,7 +18,7 @@ export default function MypageForm() {
     wins_human: 0,
     profile_image_id: 1,
   });
-
+  const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
 
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -26,7 +27,10 @@ export default function MypageForm() {
   const [isEditingNickname, setIsEditingNickname] = useState(false);
   const [draftNickname, setDraftNickname] = useState("");
 
-  
+  const goToMain= ()=>{
+    navigate("/main")
+  }
+
   useEffect(() => {
     fetchProfile();
   }, []);
@@ -64,9 +68,9 @@ export default function MypageForm() {
   // 동적으로 이미지 불러오기
   const getProfileImageById = (id) => {
     try {
-      return new URL(`../../assets/${id}.png`, import.meta.url).href;
+      return new URL(`../../assets/${id}.webp`, import.meta.url).href;
     } catch {
-      return new URL(`../../assets/1.png`, import.meta.url).href; // 기본값
+      return new URL(`../../assets/1.webp`, import.meta.url).href; // 기본값
     }
   };
 
@@ -309,7 +313,7 @@ export default function MypageForm() {
 
           <div className="flex items-center gap-[25px] !ml-35">
             <img
-              src="/src/assets/2.png"
+              src="/src/assets/2.webp"
               alt="alien"
               className="w-[90px] h-[90px] object-contain"
             />
@@ -319,7 +323,7 @@ export default function MypageForm() {
 
           <div className="flex items-center gap-[25px] !ml-35">
             <img
-              src="/src/assets/3.png"
+              src="/src/assets/3.webp"
               alt="researcher"
               className="w-[90px] h-[90px] object-contain"
             />
@@ -335,8 +339,21 @@ export default function MypageForm() {
           비밀번호변경
         </button>
 
-        <button onClick={onWithdraw} className={buttonStyle}>
-          회원 탈퇴
+        <button onClick={goToMain} className={buttonStyle}>
+          돌아가기
+        </button>
+      </div>
+      
+      <div className="flex items-center justify-center w-full !-mt-2">
+        <button 
+          onClick={onWithdraw}
+          className="
+            text-white/40 text-[14px] font-normal
+            hover:text-white/70 hover:underline
+            transition-all duration-200
+          "
+        >
+          회원탈퇴
         </button>
       </div>
     </div>

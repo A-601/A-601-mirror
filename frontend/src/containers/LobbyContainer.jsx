@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
 import { LiveKitRoom, useRoomContext } from '@livekit/components-react';
 import '@livekit/components-styles';
+import { DeviceSettingModal } from '../components/modal/DeviceSettingModal';
 
 import LobbyHeader from '../components/Lobby/LobbyHeader';
 import LobbyVideoGrid from '../components/Lobby/VideoGrid';
@@ -48,7 +49,6 @@ const RoomContent = ({
     const decoder = new TextDecoder();
 
     const handleDataReceived = (payload, participant) => {
-      console.log('🎉🎉🎉 DATA RECEIVED!!!');
       try {
         let textData;
         if (payload instanceof Uint8Array) {
@@ -230,6 +230,7 @@ const LobbyContainer = () => {
   const [isChatOpen, setIsChatOpen] = useState(true);
   const [isReady, setIsReady] = useState(false);
   const [isEditRoomModalOpen, setIsEditRoomModalOpen] = useState(false);
+  const [isDeviceSettingModalOpen, setIsDeviceSettingModalOpen] = useState(false); 
 
   const currentUserId = sessionStorage.getItem('user_id') || 'unknown';
   const isHost = true;
@@ -267,8 +268,32 @@ const LobbyContainer = () => {
   }, []);
 
   const handleDeviceSetting = useCallback(() => {
-    console.log('기기 세팅 클릭');
+    setIsDeviceSettingModalOpen(true); 
   }, []);
+
+  const handleCloseDeviceSettingModal = useCallback(() => {
+    setIsDeviceSettingModalOpen(false);
+  }, []);
+
+  const handleCompleteDeviceSetting = useCallback(
+    async ({ videoEnabled, audioEnabled }) => {
+      const { localParticipant } = useRoomStore.getState();
+      
+      try {
+        if (localParticipant) {
+          await localParticipant.setCameraEnabled(videoEnabled);
+          await localParticipant.setMicrophoneEnabled(audioEnabled);
+          console.log('✅ 기기 설정 적용:', { videoEnabled, audioEnabled });
+        }
+        
+        setIsDeviceSettingModalOpen(false);
+      } catch (error) {
+        console.error('❌ 기기 설정 실패:', error);
+        alert('기기 설정에 실패했습니다.');
+      }
+    },
+    []
+  );
 
   const handleRoomSetting = useCallback(() => {
     setIsEditRoomModalOpen(true);
@@ -375,6 +400,12 @@ const LobbyContainer = () => {
           onSubmitEditRoom={handleSubmitEditRoom}
         />
       </LiveKitRoom>
+
+      <DeviceSettingModal
+        isOpen={isDeviceSettingModalOpen}
+        onClose={handleCloseDeviceSettingModal}
+        onComplete={handleCompleteDeviceSetting}
+      />
     </div>
   );
 };

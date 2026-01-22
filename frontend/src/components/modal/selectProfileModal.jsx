@@ -3,7 +3,7 @@ import { CheckOutlined, CloseOutlined } from '@ant-design/icons';
 
 const profileImages = Array.from({ length: 8 }, (_, i) => ({
   id: i + 1,
-  src: `/src/assets/${i + 1}.png`,
+  src: `/src/assets/${i + 1}.webp`,
   name: `Profile ${i + 1}`
 }));
 
