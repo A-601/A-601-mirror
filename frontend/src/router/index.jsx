@@ -58,9 +58,9 @@ export const router = createBrowserRouter([
   {
     path: '/mypage',
     element: (
-      <PublicRoute>
+      <PrivateRoute>
         <MyPage/>
-      </PublicRoute>
+      </PrivateRoute>
     ),
   },
     {
