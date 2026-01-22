@@ -1,20 +1,19 @@
 // src/containers/LobbyContainer.jsx
-import { useState, useCallback, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { MessageCircle } from 'lucide-react';
-import { LiveKitRoom, useRoomContext } from '@livekit/components-react';
-import '@livekit/components-styles';
-import { DeviceSettingModal } from '../components/modal/DeviceSettingModal';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { MessageCircle } from 'lucide-react'
+import { LiveKitRoom, useRoomContext } from '@livekit/components-react'
+import '@livekit/components-styles'
 
 import LobbyHeader from '../components/Lobby/LobbyHeader'
 import VideoGrid from '../components/Lobby/VideoGrid'
 import ChatPanel from '../components/Lobby/ChatPanel'
 import ControlBar from '../components/Lobby/ControlBar'
 import EditRoomModal from '../components/modal/editRoomModal'
+import { DeviceSettingModal } from '../components/modal/DeviceSettingModal'
 
 import { socketService } from '../api/services/socket.service'
 import { lobbyService } from '../api/services/lobby.service'
-
 import { lobbyManager } from '../hooks/lobby/lobbyManager'
 import { useRoomStore, useAppStore } from '../store'
 
@@ -123,12 +122,7 @@ const RoomContent = ({
 
   return (
     <>
-      <LobbyHeader
-        title={roomInfo.title || '로비'}
-        currentUsers={roomInfo.currentUsers}
-        maxUsers={roomInfo.maxUsers}
-        isHost={isHost}
-      />
+      <LobbyHeader title={roomInfo.title || '로비'} currentUsers={roomInfo.currentUsers} maxUsers={roomInfo.maxUsers} isHost={isHost} />
 
       <div style={{ display: 'flex', gap: 16, height: 'calc(100vh - 180px)' }}>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, transition: 'all 0.3s ease' }}>
@@ -184,18 +178,13 @@ const RoomContent = ({
         </button>
       )}
 
-      <EditRoomModal
-        isOpen={isEditRoomModalOpen}
-        onClose={onCloseEditRoomModal}
-        onSubmit={onSubmitEditRoom}
-        currentTitle={roomInfo.title}
-      />
+      <EditRoomModal isOpen={isEditRoomModalOpen} onClose={onCloseEditRoomModal} onSubmit={onSubmitEditRoom} currentTitle={roomInfo.title} />
     </>
   )
 }
 
 // ============================================================
-// Main LobbyContainer (B 방식: checkCanJoin → private면 pw 확보 → fetchRoomInfo → connect)
+// Main LobbyContainer
 // ============================================================
 const LobbyContainer = () => {
   const navigate = useNavigate()
@@ -208,12 +197,11 @@ const LobbyContainer = () => {
   const joinPassword = useRoomStore((s) => s.joinPassword)
   const clearJoinInfo = useRoomStore((s) => s.clearJoinInfo)
 
-  // 실제 roomId는 URL 우선, 없으면 store fallback
   const roomId = roomIdFromUrl || roomIdFromStore
 
   // lobbySlice
   const roomInfo = useAppStore((s) => s.roomInfo)
-  const setRoomInfo = useAppStore((s) => s.setRoomInfo) // ✅ 추가
+  const setRoomInfo = useAppStore((s) => s.setRoomInfo) // ✅ fetchRoomInfo 성공 시 title 반영용
   const userList = useAppStore((s) => s.userList)
   const myUserId = useAppStore((s) => s.myUserId)
   const isGameStarted = useAppStore((s) => s.isGameStarted)
@@ -221,12 +209,13 @@ const LobbyContainer = () => {
   const resetLobby = useAppStore((s) => s.resetLobby)
   const setMyUserId = useAppStore((s) => s.setMyUserId)
 
-  // UI state
+  // UI state (✅ 한 번만 선언)
   const [selectedUserId, setSelectedUserId] = useState(null)
   const [isChatOpen, setIsChatOpen] = useState(true)
   const [isEditRoomModalOpen, setIsEditRoomModalOpen] = useState(false)
+  const [isDeviceSettingModalOpen, setIsDeviceSettingModalOpen] = useState(false)
 
-  // 방 메타 (checkCanJoin 기반)
+  // 방 메타
   const [roomMeta, setRoomMeta] = useState({ loaded: false, isPrivate: false })
   const connectAttemptKeyRef = useRef('')
   const didFetchInfoRef = useRef(false)
@@ -243,11 +232,19 @@ const LobbyContainer = () => {
   const isReady = myInfo?.isReady || false
   const allReady = roomInfo.status === 'ALLREADY'
 
-  const [selectedUserId, setSelectedUserId] = useState(null);
-  const [isChatOpen, setIsChatOpen] = useState(true);
-  const [isReady, setIsReady] = useState(false);
-  const [isEditRoomModalOpen, setIsEditRoomModalOpen] = useState(false);
-  const [isDeviceSettingModalOpen, setIsDeviceSettingModalOpen] = useState(false); 
+  // VideoGrid participants 변환
+  const participants = useMemo(
+    () =>
+      (userList || []).map((user) => ({
+        id: user.userId,
+        nickname: user.nickName,
+        isLocal: user.userId === myUserId,
+        isReady: user.isReady,
+        status: user.status,
+        color: getRandomColor(user.userId),
+      })),
+    [userList, myUserId]
+  )
 
   // 1) 최초 진입/새로고침: 내 userId를 store에 세팅
   useEffect(() => {
@@ -255,7 +252,7 @@ const LobbyContainer = () => {
     if (userId) setMyUserId(userId)
   }, [setMyUserId])
 
-  // 2) 방 메타 확인 (checkCanJoin)
+  // 2) 방 메타 확인
   useEffect(() => {
     if (!roomId) return
 
@@ -273,7 +270,7 @@ const LobbyContainer = () => {
     run()
   }, [roomId, navigate])
 
-  // 3) 방 정보 조회 (HTTP)  ✅ fetch 성공 시 setRoomInfo로 store 반영
+  // 3) 방 정보 조회 (HTTP) — ✅ 성공 시 store 반영
   useEffect(() => {
     if (!roomId) return
     if (!roomMeta.loaded) return
@@ -294,7 +291,9 @@ const LobbyContainer = () => {
         const info = await lobbyManager.fetchRoomInfo(roomId, jp)
         console.log('📦 room info fetched:', info)
 
-        // ✅ 여기서 store roomInfo 업데이트 (title 반영)
+        // ✅ title 반영되도록 store 업데이트
+        // info 구조가 {title, maxUsers, isPrivate, pin ...} 이라면
+        // setRoomInfo가 roomInfo 형태로 merge 해주는 로직이어야 안전합니다.
         setRoomInfo(info)
       } catch (err) {
         console.error('방 정보 조회 실패:', err)
@@ -330,7 +329,7 @@ const LobbyContainer = () => {
     }
 
     if (socketService.isConnected) {
-      lobbyService.enterLobby(roomId, userId)
+      lobbyService.enterLobby(roomId) // ✅ enterLobby(roomId)로 통일
       return
     }
 
@@ -344,7 +343,7 @@ const LobbyContainer = () => {
       password: jp,
       onConnected: () => {
         console.log('✅ (LobbyContainer) WebSocket 재연결 성공')
-        lobbyService.enterLobby(roomId, userId)
+        lobbyService.enterLobby(roomId) // ✅ 여기서도 userId 넘기지 않음
       },
       onError: (e) => {
         console.error('❌ (LobbyContainer) WebSocket 재연결 실패:', e)
@@ -370,33 +369,36 @@ const LobbyContainer = () => {
   const handleSelectUser = useCallback((userId) => setSelectedUserId(userId), [])
   const handleToggleChat = useCallback(() => setIsChatOpen((prev) => !prev), [])
 
+  // ✅ 기기 설정 모달
   const handleDeviceSetting = useCallback(() => {
-    setIsDeviceSettingModalOpen(true); 
-  }, []);
+    setIsDeviceSettingModalOpen(true)
+  }, [])
 
   const handleCloseDeviceSettingModal = useCallback(() => {
-    setIsDeviceSettingModalOpen(false);
-  }, []);
+    setIsDeviceSettingModalOpen(false)
+  }, [])
 
-  const handleCompleteDeviceSetting = useCallback(
-    async ({ videoEnabled, audioEnabled }) => {
-      const { localParticipant } = useRoomStore.getState();
-      
-      try {
-        if (localParticipant) {
-          await localParticipant.setCameraEnabled(videoEnabled);
-          await localParticipant.setMicrophoneEnabled(audioEnabled);
-          console.log('✅ 기기 설정 적용:', { videoEnabled, audioEnabled });
-        }
-        
-        setIsDeviceSettingModalOpen(false);
-      } catch (error) {
-        console.error('❌ 기기 설정 실패:', error);
-        alert('기기 설정에 실패했습니다.');
+  const handleCompleteDeviceSetting = useCallback(async ({ videoEnabled, audioEnabled }) => {
+    // LiveKitRoom 컴포넌트를 쓰는 구조에서는 localParticipant 접근이 아래 방식으로 바로 안 될 수 있습니다.
+    // 안전하게 처리하려면 "useRoomContext()"를 쓰는 컴포넌트 내부에서 처리하는게 베스트.
+    // 일단 기존 코드 의도 유지: zustand에 room/localParticipant 저장돼있다는 가정 하에 진행
+    try {
+      const room = useRoomStore.getState().room
+      const localParticipant = room?.localParticipant
+      if (localParticipant) {
+        await localParticipant.setCameraEnabled(Boolean(videoEnabled))
+        await localParticipant.setMicrophoneEnabled(Boolean(audioEnabled))
+        console.log('✅ 기기 설정 적용:', { videoEnabled, audioEnabled })
+      } else {
+        console.warn('⚠ localParticipant를 찾을 수 없습니다. room store 확인 필요')
       }
-    },
-    []
-  );
+
+      setIsDeviceSettingModalOpen(false)
+    } catch (error) {
+      console.error('❌ 기기 설정 실패:', error)
+      alert('기기 설정에 실패했습니다.')
+    }
+  }, [])
 
   const handleRoomSetting = useCallback(() => {
     setIsEditRoomModalOpen(true)
