@@ -1,0 +1,36 @@
+// src/store/index.js
+import { create } from 'zustand'
+import { devtools, persist, createJSONStorage } from 'zustand/middleware'
+
+import { createRoomSlice } from './slices/roomSlice'
+import { createLobbySlice } from './slices/lobbySlice'
+
+export const useStore = create(
+  devtools(
+    persist(
+      (...a) => ({
+        ...createRoomSlice(...a),
+        ...createLobbySlice(...a),
+      }),
+      {
+        name: 'AppStore',
+        storage: createJSONStorage(() => sessionStorage),
+        // 새로고침 복구에 필요한 최소만 저장 
+        partialize: (state) => ({
+          roomId: state.roomId,
+          liveKitUrl: state.liveKitUrl,
+          token: state.token,
+          joinPassword: state.joinPassword,
+        }),
+      }
+    ),
+    {
+      name: 'AppStore',
+      enabled: import.meta.env.DEV,
+    }
+  )
+)
+
+export const useRoomStore = useStore
+export const useLobbyStore = useStore
+export const useAppStore = useStore

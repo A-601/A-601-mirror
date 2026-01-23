@@ -1,34 +1,58 @@
 import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+
+import { EditRoomModal } from './components/common/editRoomModal'
+import { CreateRoomModal } from './components/common/createRoomModal'
+import { RuleModal } from './components/common/ruleModal'
+import { JoinRoomModal } from './components/common/joinRoomModal'
+import { SelectProfileModal } from './components/common/selectProfileModal'
+import { DeviceSettingModal } from './components/common/deviceSettingModal'
+
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [isModalOpen, setIsModalOpen] = useState(true) // true로 변경
+
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.jsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
+    <div style={{ 
+      width: '100vw',
+      height: '100vh',
+      backgroundColor: '#fff', 
+      margin: 0,
+      padding: 0
+    }}>
+
+      {/* <JoinRoomModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+      /> */}
+
+      <CreateRoomModal
+      isOpen={isModalOpen}
+      onClose={() => setIsModalOpen(false)}
+      />
+
+      {/* <RuleModal
+      isOpen={isModalOpen}
+      onClose={()=> setIsModalOpen(false)}
+      />  */}
+
+      {/* <JoinRoomModal
+      isOpen={isModalOpen}
+      onClose={setIsModalOpen}
+      /> */}
+
+      {/* <SelectProfileModal
+      isOpen={isModalOpen}
+      onClose={setIsModalOpen}
+      /> */}
+
+      {/* <DeviceSettingModal
+      isOpen={isModalOpen}
+      onClose={setIsModalOpen}
+      /> */}
+        
+      
+    </div>
   )
 }
 
