@@ -89,7 +89,7 @@ INSERT INTO `users` (`email`, `login_id`, `password`, `nickname`, `profile_img_i
 ('test5@ssafy.com', 'test5', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player5', 1),
 ('test6@ssafy.com', 'test6', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player6', 2),
 ('test7@ssafy.com', 'test7', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player7', 1),
-('test8@ssafy.com', 'test8', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player8', 2);
+('test8@ssafy.com', 'test8', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player8', 2),
 ('test9@ssafy.com', 'test9', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player9', 1),
 ('test0@ssafy.com', 'test0', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player0', 2);
 
