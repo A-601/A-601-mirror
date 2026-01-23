@@ -178,6 +178,7 @@ public class RoomService {
         }
 
         // 4. 플레이어 정보 Redis 저장
+        boolean isHost = roomInfo.getHostId().equals(String.valueOf(user.getId()));
         RoomPlayer player = RoomPlayer.builder()
                 .userId(String.valueOf(user.getId()))
                 .nickname(user.getNickname())
@@ -187,6 +188,7 @@ public class RoomService {
                 .status("ONLINE")
                 .socketSessionId(null) // 소켓 연결 전이므로 null
                 .joinedAt(System.currentTimeMillis())
+                .isReady(isHost) // 호스트는 true, 다른 플레이어는 false
                 .build();
 
         redisRoomRepository.addPlayer(roomId, player);
@@ -200,9 +202,6 @@ public class RoomService {
 
         // 5. LiveKit 토큰 발급
         String token = liveKitService.createToken(roomId, String.valueOf(user.getId()), user.getNickname(), null);
-
-        // 6. 방장 여부 확인
-        boolean isHost = roomInfo.getHostId().equals(String.valueOf(user.getId()));
 
         return RoomJoinResponse.builder()
                 .message("참가 성공")
@@ -242,8 +241,18 @@ public class RoomService {
                 info.setHostId(newHostId);
                 log.info("👑 방장 위임 - roomId: {}, 이전 방장: {}, 새 방장: {}", roomId, userId, newHostId);
                 
+                // 새 방장은 즉시 준비 완료 처리
+                RoomPlayer newHost = redisRoomRepository.getPlayer(roomId, newHostId);
+                if (newHost != null) {
+                    newHost.setReady(true);
+                    redisRoomRepository.addPlayer(roomId, newHost);
+                    log.info("✅ 새 방장 준비 상태 설정 - roomId: {}, newHostId: {}, isReady: {}", roomId, newHostId, newHost.isReady());
+                }
+                
                 // 방장 변경 브로드캐스트
                 roomBroadcastService.notifyHostChanged(roomId, newHostId);
+                // 준비 상태 변경 반영을 위해 GAME_STATUS 브로드캐스트
+                roomBroadcastService.broadcastGameStatusOnConnect(roomId);
             }
 
             // FULL 상태였다면 다시 WAITING으로 변경

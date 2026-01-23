@@ -21,4 +21,5 @@ public class RoomPlayer {
     private String socketSessionId; // 웹소켓 세션 ID
     private Long joinedAt;        // 참가 시각 (타임스탬프)
     private String accessToken;   // 개인 토픽 라우팅용 액세스 토큰
+    private boolean isReady;      // 준비 상태 (호스트는 항상 true, 다른 플레이어는 false)
 }

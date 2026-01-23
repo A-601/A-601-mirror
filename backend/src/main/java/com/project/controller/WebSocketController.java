@@ -25,6 +25,7 @@ import com.project.repository.RedisRoomRepository;
 import com.project.service.GamePhaseService;
 import com.project.service.RoomConnectionService;
 import com.project.service.RoomService;
+import com.project.service.RoomBroadcastService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
@@ -51,6 +52,7 @@ public class WebSocketController {
     private final GamePhaseService gamePhaseService;
     private final RoomConnectionService roomConnectionService;
     private final RoomService roomService;
+    private final RoomBroadcastService roomBroadcastService;
 
     /**
      * 방 연결 요청 (roomId를 요청 본문에서 받는 버전)
@@ -212,12 +214,42 @@ public class WebSocketController {
 
             if (roomInfo == null) {
                 log.warn("❌ Room {} not found", roomId);
+                sendActionFailed(userId, roomId, "방을 찾을 수 없습니다.");
                 return;
             }
 
             // 방장 확인
             if (!roomInfo.getHostId().equals(userId)) {
                 log.warn("❌ User {} is not the room owner of {} (actual host: {})", userId, roomId, roomInfo.getHostId());
+                sendActionFailed(userId, roomId, "방장만 게임을 시작할 수 있습니다.");
+                return;
+            }
+
+            Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
+            if (players == null || players.isEmpty()) {
+                log.warn("❌ Room {} has no players to start the game", roomId);
+                sendActionFailed(userId, roomId, "게임을 시작할 플레이어가 없습니다.");
+                return;
+            }
+
+            // 모든 비호스트 플레이어가 준비 완료인지 확인
+            long readyCount = players.values().stream()
+                .peek(p -> log.info("  - 플레이어: userId={}, isReady={}, isHost={}", p.getUserId(), p.isReady(), p.getUserId().equals(roomInfo.getHostId())))
+                .filter(p -> !p.getUserId().equals(roomInfo.getHostId()))
+                .peek(p -> log.info("    (호스트 제외) userId={}, isReady={}", p.getUserId(), p.isReady()))
+                .count();
+            
+            long notReadyCount = players.values().stream()
+                .filter(p -> !p.getUserId().equals(roomInfo.getHostId()))
+                .filter(p -> !p.isReady())
+                .count();
+            
+            log.info("📊 준비 상태 확인: 호스트 제외 플레이어={}, 준비완료={}, 미준비={}", 
+                     readyCount, readyCount - notReadyCount, notReadyCount);
+            
+            if (notReadyCount > 0) {
+                log.warn("❌ 모든 플레이어가 준비되지 않음 - 미준비 인원: {} - roomId: {}", notReadyCount, roomId);
+                sendActionFailed(userId, roomId, "모든 플레이어가 준비 상태여야 게임을 시작할 수 있습니다. (" + notReadyCount + "명 미준비)");
                 return;
             }
 
@@ -226,11 +258,6 @@ public class WebSocketController {
             roomInfo.setStatus(RoomStatus.INGAME);
             redisRoomRepository.saveRoomInfo(roomId, roomInfo);
 
-            Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
-            if (players == null || players.isEmpty()) {
-                log.warn("❌ Room {} has no players to start the game", roomId);
-                return;
-            }
             log.info("✅ 플레이어 수: {}", players.size());
 
             Map<String, String> assignedRoles = assignRoles(roomId, players);
@@ -403,6 +430,48 @@ public class WebSocketController {
 
         } catch (Exception e) {
             log.error("Error stopping game", e);
+        }
+    }
+
+    /**
+     * 준비 상태 토글
+     * /app/room/ready/{roomId}
+     */
+    @MessageMapping("/room/ready/{roomId}")
+    public void toggleReady(@DestinationVariable String roomId,
+                           SimpMessageHeaderAccessor headerAccessor) {
+        try {
+            String userId = getUserIdFromSession(headerAccessor);
+            log.info("🔄 준비 상태 토글 요청 - roomId: {}, userId: {}", roomId, userId);
+
+            RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
+            if (roomInfo == null) {
+                log.warn("❌ Room {} not found", roomId);
+                return;
+            }
+
+            // 호스트는 준비 상태 변경 불가
+            if (roomInfo.getHostId().equals(userId)) {
+                log.warn("❌ 호스트는 준비 상태를 변경할 수 없음 - userId: {}", userId);
+                return;
+            }
+
+            RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
+            if (player == null) {
+                log.warn("❌ 플레이어를 찾을 수 없음 - userId: {}", userId);
+                return;
+            }
+
+            // 준비 상태 토글
+            player.setReady(!player.isReady());
+            redisRoomRepository.addPlayer(roomId, player);
+            log.info("✅ 준비 상태 변경 - userId: {}, isReady: {}", userId, player.isReady());
+
+            // GAME_STATUS 브로드캐스트
+            roomBroadcastService.broadcastGameStatusOnConnect(roomId);
+
+        } catch (Exception e) {
+            log.error("❌ 준비 상태 토글 중 오류 - roomId: {}", roomId, e);
         }
     }
 
@@ -763,6 +832,24 @@ public class WebSocketController {
         
         log.warn("Could not extract userId from session");
         return "unknown_user";
+    }
+
+    /**
+     * 액션 실패 메시지 전송 (호스트의 개인 토픽으로)
+     */
+    private void sendActionFailed(String hostId, String roomId, String message) {
+        RoomPlayer player = redisRoomRepository.getPlayer(roomId, hostId);
+        String destination = player != null && player.getAccessToken() != null && !player.getAccessToken().isEmpty()
+            ? "/topic/room/" + roomId + "/" + player.getAccessToken()
+            : "/topic/room/" + roomId + "/" + hostId;
+        
+        ActionFailedDto failureDto = ActionFailedDto.builder()
+            .type("ACTION_FAILED")
+            .message(message)
+            .build();
+        
+        messagingTemplate.convertAndSend(destination, failureDto);
+        log.warn("❌ ACTION_FAILED 전송 - destination: {}, message: {}", destination, message);
     }
 
     /**

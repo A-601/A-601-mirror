@@ -128,7 +128,7 @@ public class RoomBroadcastService {
                 GameStatusDto.UserInfo userInfo = GameStatusDto.UserInfo.builder()
                     .userId(player.getUserId())
                     .nickName(player.getNickname())
-                    .isReady(null)  // 차후 구현
+                    .isReady(player.isReady())
                     .status(null)   // 차후 구현
                     .build();
                 userList.add(userInfo);
