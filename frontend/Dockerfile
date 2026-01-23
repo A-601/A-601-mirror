@@ -1,13 +1,17 @@
-FROM nginx:alpine
+FROM node:20-slim
 
-# 1. 내부용 nginx.conf를 컨테이너 설정으로 덮어쓰기
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+WORKDIR /app
 
-# 2. 젠킨스가 빌드한 결과물(dist 폴더)을 Nginx 서빙 경로로 복사
-COPY dist /usr/share/nginx/html
+# 캐시 효율성을 위해 패키지 파일 먼저 복사
+COPY package*.json ./
 
-# 80 포트 노출 (메인 Nginx가 여기로 접속함)
-EXPOSE 80
+# 의존성 설치 
+# --legacy-peer-deps: 의존성 버전 충돌 무시 (특히 복잡한 라이브러리 사용 시 유용)
+RUN npm install --legacy-peer-deps
 
-# Nginx 실행
-CMD ["nginx", "-g", "daemon off;"]
+COPY . .
+
+EXPOSE 5173
+
+# Vite 개발 서버 실행 (--host 0.0.0.0 바인딩)
+CMD ["npm", "run", "dev", "--", "--host"]
