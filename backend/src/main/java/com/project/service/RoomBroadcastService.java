@@ -1,13 +1,22 @@
 package com.project.service;
 
 import com.project.domain.redis.RoomLog;
+import com.project.domain.redis.RoomInfo;
+import com.project.domain.redis.RoomPlayer;
+import com.project.dto.room.IsHostDto;
+import com.project.dto.room.UserJoinedDto;
+import com.project.dto.room.UserLeftDto;
+import com.project.dto.room.HostChangedDto;
+import com.project.dto.game.GameStatusDto;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -51,13 +60,20 @@ public class RoomBroadcastService {
      * @param userId 입장한 사용자 ID
      */
     public void notifyUserJoined(String roomId, String userId) {
-        Map<String, String> message = new HashMap<>();
-        message.put("event", "USER_JOINED");
-        message.put("userId", userId);
-        message.put("timestamp", String.valueOf(System.currentTimeMillis()));
+        UserJoinedDto message = UserJoinedDto.builder()
+            .type("USER_JOINED")
+            .userId(userId)
+            .timestamp(String.valueOf(System.currentTimeMillis()))
+            .build();
 
         saveRoomLog(roomId, "NOTICE", userId + "님이 참가했습니다.", userId, null);
-        broadcastToRoom(roomId, "user-joined", message);
+        messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
+
+        // 함께 현재 게임 상태(인원 포함) 브로드캐스트
+        GameStatusDto statusMsg = buildGameStatusDto(roomId);
+        messagingTemplate.convertAndSend("/topic/room/" + roomId, statusMsg);
+        log.info("✅ [notifyUserJoined] GAME_STATUS 전송 - roomId: {}, userId: {}", roomId, userId);
+
         log.info("사용자 입장 알림 - roomId: {}, userId: {}", roomId, userId);
     }
 
@@ -68,13 +84,22 @@ public class RoomBroadcastService {
      * @param userId 나간 사용자 ID
      */
     public void notifyUserLeft(String roomId, String userId) {
-        Map<String, String> message = new HashMap<>();
-        message.put("event", "USER_LEFT");
-        message.put("userId", userId);
-        message.put("timestamp", String.valueOf(System.currentTimeMillis()));
+        UserLeftDto message = UserLeftDto.builder()
+            .type("USER_LEFT")
+            .userId(userId)
+            .timestamp(String.valueOf(System.currentTimeMillis()))
+            .build();
 
         saveRoomLog(roomId, "NOTICE", userId + "님이 나갔습니다.", userId, null);
-        broadcastToRoom(roomId, "user-left", message);
+        messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
+
+        // 함께 현재 게임 상태(인원 포함) 브로드캐스트
+        GameStatusDto statusMsg = buildGameStatusDto(roomId);
+        messagingTemplate.convertAndSend("/topic/room/" + roomId, statusMsg);
+
+        // 남아있는 모든 플레이어에게 방장 여부 업데이트 (방장이 나갔을 수 있음)
+        broadcastHostStatusToAllPlayers(roomId);
+
         log.info("사용자 퇴장 알림 - roomId: {}, userId: {}", roomId, userId);
     }
 
@@ -85,12 +110,55 @@ public class RoomBroadcastService {
      * @param status 새로운 게임 상태 (WAITING, INGAME, FINISHED 등)
      */
     public void updateGameStatus(String roomId, String status) {
-        Map<String, String> message = new HashMap<>();
-        message.put("event", "GAME_STATUS_CHANGED");
-        message.put("status", status);
-        message.put("timestamp", String.valueOf(System.currentTimeMillis()));
-        broadcastToRoom(roomId, "game-status", message);
-        log.info("게임 상태 변경 - roomId: {}, status: {}", roomId, status);
+        GameStatusDto message = buildGameStatusDto(roomId);
+        messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
+        log.info("✅ [updateGameStatus] GAME_STATUS 전송 - roomId: {}, status: {}", roomId, status);
+    }
+
+    /**
+     * GAME_STATUS 메시지 구성 (DTO 형식)
+     */
+    public GameStatusDto buildGameStatusDto(String roomId) {
+        RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
+        Map<String, RoomPlayer> allPlayers = redisRoomRepository.getAllPlayers(roomId);
+
+        List<GameStatusDto.UserInfo> userList = new ArrayList<>();
+        if (allPlayers != null) {
+            for (RoomPlayer player : allPlayers.values()) {
+                GameStatusDto.UserInfo userInfo = GameStatusDto.UserInfo.builder()
+                    .userId(player.getUserId())
+                    .nickName(player.getNickname())
+                    .isReady(player.isReady())
+                    .status(null)   // 차후 구현
+                    .build();
+                userList.add(userInfo);
+            }
+        }
+
+        GameStatusDto.GameStatusData data = GameStatusDto.GameStatusData.builder()
+            .hostId(roomInfo != null ? roomInfo.getHostId() : null)
+            .title(roomInfo != null ? roomInfo.getTitle() : null)
+            .currentUsers(allPlayers != null ? allPlayers.size() : 0)
+            .maxUsers(roomInfo != null ? roomInfo.getMaxUsers() : 0)
+            .status(roomInfo != null ? roomInfo.getStatus().name() : "UNKNOWN")
+            .userList(userList)
+            .build();
+
+        return GameStatusDto.builder()
+            .type("GAME_STATUS")
+            .data(data)
+            .build();
+    }
+
+    /**
+     * 소켓 연결 시 현재 방 상태 전송 (게임 상태)
+     *
+     * @param roomId 방 ID
+     */
+    public void broadcastGameStatusOnConnect(String roomId) {
+        GameStatusDto statusMsg = buildGameStatusDto(roomId);
+        messagingTemplate.convertAndSend("/topic/room/" + roomId, statusMsg);
+        log.info("✅ [broadcastGameStatusOnConnect] GAME_STATUS 전송 - roomId: {}", roomId);
     }
 
     /**
@@ -109,6 +177,70 @@ public class RoomBroadcastService {
         saveRoomLog(roomId, "CHAT", content, userId, null);
         broadcastToRoom(roomId, "chat", message);
         log.info("채팅 메시지 브로드캐스트 - roomId: {}, userId: {}", roomId, userId);
+    }
+
+    /**
+     * 방장 변경 알림
+     *
+     * @param roomId 방 ID
+     * @param newHostId 새로운 방장 ID
+     */
+    public void notifyHostChanged(String roomId, String newHostId) {
+        HostChangedDto message = HostChangedDto.builder()
+            .event("HOST_CHANGED")
+            .newHostId(newHostId)
+            .timestamp(String.valueOf(System.currentTimeMillis()))
+            .build();
+
+        saveRoomLog(roomId, "NOTICE", newHostId + "님이 새로운 방장이 되었습니다.", newHostId, null);
+        broadcastToRoom(roomId, "host-changed", message);
+        log.info("👑 방장 변경 알림 - roomId: {}, newHostId: {}", roomId, newHostId);
+    }
+
+    /**
+     * 방의 모든 플레이어에게 방장 여부 업데이트 전송
+     * 사용자 퇴장 후 호출되어 남아있는 플레이어들의 방장 상태를 갱신
+     *
+     * @param roomId 방 ID
+     */
+    public void broadcastHostStatusToAllPlayers(String roomId) {
+        try {
+            RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
+            Map<String, RoomPlayer> allPlayers = redisRoomRepository.getAllPlayers(roomId);
+            
+            if (roomInfo == null || allPlayers == null || allPlayers.isEmpty()) {
+                return;
+            }
+            
+            // 각 플레이어별로 개인 토픽에 IS_HOST 메시지 전송
+            for (RoomPlayer player : allPlayers.values()) {
+                boolean isHost = roomInfo.getHostId().equals(player.getUserId());
+                
+                // accessToken 검증
+                String accessToken = player.getAccessToken();
+                if (accessToken == null || accessToken.isEmpty()) {
+                    log.warn("⚠️ accessToken 없음 - userId: {}, roomId: {} - IS_HOST 전송 불가", 
+                             player.getUserId(), roomId);
+                    continue;
+                }
+                
+                IsHostDto hostDto = IsHostDto.builder()
+                    .type("IS_HOST")
+                    .isHost(isHost)
+                    .build();
+                
+                // 개인 토픽으로 전송
+                messagingTemplate.convertAndSend(
+                    "/topic/room/" + roomId + "/" + accessToken, 
+                    hostDto
+                );
+                
+                log.info("✅ IS_HOST 업데이트 전송 - roomId: {}, userId: {}, isHost: {}, destination: /topic/room/{}/{}", 
+                         roomId, player.getUserId(), isHost, roomId, accessToken);
+            }
+        } catch (Exception e) {
+            log.warn("방장 상태 브로드캐스트 실패 - roomId: {}", roomId, e);
+        }
     }
 
     /**
