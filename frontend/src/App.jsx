@@ -1,53 +1,59 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import useAuthStore from './store/useAuthStore';
-import Login from './pages/Login';
-import RoomList from './pages/RoomList';
-import GameRoom from './pages/GameRoom';
-import TestLiveKit from './pages/TestLiveKit';
-import './App.css';
+import { useState } from 'react'
 
-// Protected Route Wrapper
-const ProtectedRoute = ({ children }) => {
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  return isAuthenticated ? children : <Navigate to='/login' replace />;
-};
+import { EditRoomModal } from './components/common/editRoomModal'
+import { CreateRoomModal } from './components/common/createRoomModal'
+import { RuleModal } from './components/common/ruleModal'
+import { JoinRoomModal } from './components/common/joinRoomModal'
+import { SelectProfileModal } from './components/common/selectProfileModal'
+import { DeviceSettingModal } from './components/common/deviceSettingModal'
 
-function Home() {
-  return <Navigate to='/login' replace />;
-}
 
 function App() {
+  const [isModalOpen, setIsModalOpen] = useState(true) // true로 변경
+
+
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path='/login' element={<Login />} />
+    <div style={{ 
+      width: '100vw',
+      height: '100vh',
+      backgroundColor: '#fff', 
+      margin: 0,
+      padding: 0
+    }}>
+
+      {/* <JoinRoomModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+      /> */}
+
+      <CreateRoomModal
+      isOpen={isModalOpen}
+      onClose={() => setIsModalOpen(false)}
+      />
+
+      {/* <RuleModal
+      isOpen={isModalOpen}
+      onClose={()=> setIsModalOpen(false)}
+      />  */}
+
+      {/* <JoinRoomModal
+      isOpen={isModalOpen}
+      onClose={setIsModalOpen}
+      /> */}
+
+      {/* <SelectProfileModal
+      isOpen={isModalOpen}
+      onClose={setIsModalOpen}
+      /> */}
+
+      {/* <DeviceSettingModal
+      isOpen={isModalOpen}
+      onClose={setIsModalOpen}
+      /> */}
         
-        {/* Protected Routes */}
-        <Route 
-          path='/rooms' 
-          element={
-            <ProtectedRoute>
-              <RoomList />
-            </ProtectedRoute>
-          } 
-        />
-        <Route 
-          path='/game/:roomId' 
-          element={
-            <ProtectedRoute>
-              <GameRoom />
-            </ProtectedRoute>
-          } 
-        />
-        
-        {/* Redirects */}
-        <Route path='/' element={<Home />} />
-        
-        {/* Original Test Route */}
-        <Route path='/test/livekit' element={<TestLiveKit />} />
-      </Routes>
-    </BrowserRouter>
-  );
+      
+    </div>
+  )
 }
 
-export default App;
+export default App

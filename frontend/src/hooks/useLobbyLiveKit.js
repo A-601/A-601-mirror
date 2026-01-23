@@ -171,6 +171,36 @@ export const useLiveKit = (liveKitUrl, liveKitToken) => {
                         echoCancellation: true,      // 에코 제거
                         noiseSuppression: true,      // 노이즈 억제
                     },
+                    videoCaptureDefaults: {
+                        resolution: { width: 640, height: 480 }, // ✅ 480p
+                        frameRate: 24,                            // ✅ 24fps (부하 감소)
+                    },
+
+                    // 📡 퍼블리시 인코딩 (업로드 품질 제한)
+                    publishDefaults: {
+                        simulcast: true,
+
+                        videoEncoding: {
+                        maxBitrate: 700_000,   // ✅ 700kbps (720p 대비 약 50% ↓)
+                        maxFramerate: 24,
+                        },
+
+                        // simulcast 레이어 (서버/네트워크 부하 최소화)
+                        videoSimulcastLayers: [
+                        {
+                            width: 320,
+                            height: 180,
+                            maxBitrate: 150_000,
+                            maxFramerate: 15,
+                        },
+                        {
+                            width: 640,
+                            height: 480,
+                            maxBitrate: 700_000,
+                            maxFramerate: 24,
+                        },
+                        ],
+                    },
                     rtcConfig: {
                         iceServers: [
                         { urls: 'stun:stun.l.google.com:19302' },

@@ -1,9 +1,9 @@
 // src/components/Lobby/UserCam.jsx
-import { memo, useRef, useEffect } from 'react';
+import { memo, useRef, useEffect, useMemo } from 'react';
 import { Card } from 'antd';
 import { createStyles } from 'antd-style';
-import { MicOff, Mic } from 'lucide-react';
-import { useIsSpeaking, useTrackMutedIndicator } from '@livekit/components-react';
+import { MicOff, Mic, VideoOff, Video } from 'lucide-react';
+import { useIsRecording, useIsSpeaking, useTrackMutedIndicator } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 
 const useStyles = createStyles(() => ({
@@ -33,9 +33,9 @@ const useStyles = createStyles(() => ({
 
 const getProfileImageById = (id) => {
   try {
-    return new URL(`../../assets/${id}.png`, import.meta.url).href;
+    return new URL(`../../assets/${id}.webp`, import.meta.url).href;
   } catch {
-    return new URL(`../../assets/1.png`, import.meta.url).href;
+    return new URL(`../../assets/1.webp`, import.meta.url).href;
   }
 };
 
@@ -43,15 +43,35 @@ const UserCam = memo(({ participant, isSelected, onClick }) => {
   const { styles, cx } = useStyles();
   const videoRef = useRef(null);
   const audioRef = useRef(null);
-
+  
+  //음성
   const isSpeaking = useIsSpeaking(participant);
-  const { isMuted } = useTrackMutedIndicator({
+  const { isMuted: isAudioMuted } = useTrackMutedIndicator({
     participant,
     source: Track.Source.Microphone,
   });
 
-  const profileImageId = participant?.metadata ? 
-  JSON.parse(participant.metadata)?.profile_image_id || 1 : 1;
+  ///비디오
+  const {isMuted: isVideoMuted}=useTrackMutedIndicator({
+    participant,
+    source: Track.Source.Camera,
+  })
+
+  const isAudioOn = !isAudioMuted;
+  const isVideoOn = !isVideoMuted;
+  
+  // metadata에서 profile_image_id 가져오기
+  const profileImageId = useMemo(() => {
+    if (participant?.metadata) {
+      try {
+        const metadata = JSON.parse(participant.metadata);
+        return metadata?.profile_image_id || 1;
+      } catch {
+        return 1;
+      }
+    }
+    return 1;
+  }, [participant?.metadata]);
   
   const profileImageSrc = getProfileImageById(profileImageId);
 
@@ -73,22 +93,26 @@ useEffect(() => {
     
     if (videoTrack?.track && videoElement) {
       videoTrack.track.attach(videoElement);
-      // console.log 제거
+      console.log('📹 Video attached for', nickname);
     } else {
       setTimeout(attachVideo, 500);
     }
   };
 
-  attachVideo();
+  // 비디오가 켜져있을 때만 attach 시도
+  if (!isVideoMuted) {
+    attachVideo();
+  }
 
   return () => {
     mounted = false;
     const videoTrack = participant.videoTrackPublications.values().next().value;
     if (videoTrack?.track && videoElement) {
       videoTrack.track.detach(videoElement);
+      console.log('📹 Video detached for', nickname);
     }
   };
-}, [participant, nickname]);
+}, [participant, nickname, isVideoMuted]); // isVideoMuted 추가!
 
   // ⭐ 오디오 트랙 attach (원격만)
   useEffect(() => {
@@ -140,25 +164,61 @@ useEffect(() => {
             background: 'linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)',
           }}
         >
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted={isLocal}
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              backgroundColor: '#000',
-            }}
-          />
+          {/* 비디오가 켜져 있을 때만 video 태그 표시 */}
+          {!isVideoMuted && (
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted={isLocal}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                backgroundColor: '#000',
+              }}
+            />
+          )}
+          
+          {/* 비디오가 꺼져 있을 때 프로필 이미지 표시 */}
+          {isVideoMuted && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'radial-gradient(circle, #1a1a2e 0%, #000 100%)',
+              }}
+            >
+              <img
+                src={profileImageSrc}
+                alt="profile"
+                style={{
+                  width: '110px',
+                  height: '110px',
+                  borderRadius: '50%',
+                  objectFit: 'cover',
+                  border: '3px solid rgba(255, 0, 0, 0.4)',
+                  boxShadow: '0 0 30px rgba(255, 0, 0, 0.2)',
+                }}
+              />
+            </div>
+          )}
 
           <div
             style={{
               position: 'absolute',
               top: 8,
               right: 8,
-              background: isMuted ? 'rgba(255, 0, 0, 0.8)' : 'rgba(0, 255, 0, 0.8)',
+              background: isVideoMuted ? 'rgba(255, 0, 0, 0.8)' : 'rgba(0, 255, 0, 0.8)',
               borderRadius: 4,
               padding: '4px 6px',
               display: 'flex',
@@ -166,7 +226,11 @@ useEffect(() => {
               zIndex: 10,
             }}
           >
-            {isMuted ? <MicOff size={14} color="#fff" /> : <Mic size={14} color="#fff" />}
+            {isVideoMuted ? (
+              <VideoOff size={14} color="#fff" />
+            ) : (
+              <Video size={14} color="#fff" />
+            )}
           </div>
 
           {isLocal && (
@@ -185,26 +249,6 @@ useEffect(() => {
               }}
             >
               나
-            </div>
-          )}
-
-          {isSpeaking && (
-            <div
-              style={{
-                position: 'absolute',
-                bottom: 8,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                background: 'rgba(0, 255, 0, 0.8)',
-                borderRadius: 4,
-                padding: '4px 8px',
-                fontSize: 11,
-                color: '#fff',
-                fontWeight: 'bold',
-                zIndex: 10,
-              }}
-            >
-              🎤 말하는 중
             </div>
           )}
         </div>
