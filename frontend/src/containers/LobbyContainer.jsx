@@ -6,6 +6,7 @@ import '@livekit/components-styles'
 import Roll from '../components/InGame/roll'
 import IngameContainer from './IngameContainer'
 import BeforeGameContainer from './BeforeGameContainer'
+import PirateResult from '../components/InGame/pirateResult'
 
 import { DeviceSettingModal } from '../components/modal/DeviceSettingModal'
 
@@ -227,6 +228,8 @@ export default function LobbyContainer({ screen = 'lobby', roleOverride = null }
         {/* stage에 따라 "내부 컴포넌트만" 전환 */}
         {screen === 'role' ? (
           <Roll roleType={effectiveRole} />
+        ) : screen === 'pirate' ? (
+          <PirateResult />
         ) : screen === 'morning' ? (
           <IngameContainer />
         ) : (

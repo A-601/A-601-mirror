@@ -32,7 +32,12 @@ export default function LobbyMain() {
 
   // 콘솔 stage 강제 반영
   useEffect(() => {
-    if (forcedStage === 'lobby' || forcedStage === 'role' || forcedStage === 'morning') {
+    if (
+      forcedStage === 'lobby' ||
+      forcedStage === 'role' ||
+      forcedStage === 'morning' ||
+      forcedStage === 'pirate'
+    ){
       setScreen(forcedStage)
     }
   }, [forcedStage])
