@@ -26,8 +26,8 @@ public class GamePhaseService {
     @Autowired @Lazy
     private ActionService actionService;
 
-    @Autowired @Lazy
-    private JudgeService judgeService;
+    // @Autowired @Lazy
+    // private JudgeService judgeService;
 
     // 각 방의 게임 상태 추적
     private final Map<String, GamePhaseState> phaseStates = new ConcurrentHashMap<>();
@@ -195,7 +195,7 @@ public class GamePhaseService {
         try {
             switch (state.phase) {
                 case JUDGMENT:
-                    judgeService.executeJudgment(roomId);
+                    // judgeService.executeJudgment(roomId);
                     break;
                 case NIGHT:
                     actionService.processNightResults(roomId, state.turn);
