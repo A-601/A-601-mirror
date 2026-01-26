@@ -1,5 +1,5 @@
 
-import { memo } from 'react';
+import { memo, useEffect } from 'react';
 import {
   useParticipants,
   useLocalParticipant,

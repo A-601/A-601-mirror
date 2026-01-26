@@ -13,16 +13,18 @@ import { useSessionStorageValue } from '../hooks/lobby/useSessionStorageValue'
 import { useAppStore } from '../store'
 
 import TargetCursor from '../components/common/TargetCursor'
+import PirateModal from '../components/modal/pirateModal'
 
 export default function IngameContainer() {
   const { participants, myUserId, roomInfo } = useParticipants()
-  const { messages: lkMessages, send: sendMessage } = useLiveKitChat({ currentUserId: myUserId || 'unknown' })
+  const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
+    currentUserId: myUserId || 'unknown',
+  })
 
   const myRole = useAppStore((s) => s.myRole)
 
-  // 콘솔에서 role 바꾼 값이 stage=morning에서도 반영되도록 session fallback
   const sessionRole = useSessionStorageValue('role', null)
-  const roleType = useMemo(() => myRole ?? sessionRole ?? 'HUMAN', [myRole, sessionRole])
+  const roleType = useMemo(() => (myRole ?? sessionRole ?? 'HUMAN'), [myRole, sessionRole])
 
   const [selectedUserId, setSelectedUserId] = useState(null)
   const [isChatOpen, setIsChatOpen] = useState(false)
@@ -30,7 +32,8 @@ export default function IngameContainer() {
   const [isRuleOpen, setIsRuleOpen] = useState(false)
   const [isRoleOpen, setIsRoleOpen] = useState(false)
 
-  const handleSelectUser = useCallback((userId) => setSelectedUserId(userId), [])
+  const [isPirateOpen, setIsPirateOpen] = useState(false)
+
   const toggleChat = useCallback(() => setIsChatOpen((p) => !p), [])
 
   const openRule = useCallback(() => setIsRuleOpen(true), [])
@@ -38,6 +41,25 @@ export default function IngameContainer() {
 
   const openMyRole = useCallback(() => setIsRoleOpen(true), [])
   const closeMyRole = useCallback(() => setIsRoleOpen(false), [])
+
+  const closePirate = useCallback(() => setIsPirateOpen(false), [])
+
+  const handleSelectUser = useCallback(
+    (userId) => {
+      setSelectedUserId(userId)
+
+      const clickedId = typeof userId === 'string' ? userId : userId?.identity
+      if (!clickedId) return
+
+      // 본인 클릭 방지(원하면 제거 가능)
+      if (clickedId === (myUserId || 'unknown')) return
+
+      if (roleType === 'PIRATE') {
+        setIsPirateOpen(true)
+      }
+    },
+    [roleType, myUserId]
+  )
 
   const floatingControls = !isChatOpen ? (
     <div className="fixed right-6 bottom-6 z-50 flex items-center gap-3">
@@ -79,7 +101,6 @@ export default function IngameContainer() {
 
   return (
     <div style={{ width: '100%', minHeight: '100vh', background: 'transparent' }}>
-      {/* ✅ PIRATE일 때만 커서 효과 */}
       {roleType === 'PIRATE' && (
         <TargetCursor
           targetSelector=".cursor-target"
@@ -87,6 +108,8 @@ export default function IngameContainer() {
           hideDefaultCursor
           parallaxOn
           hoverDuration={0.2}
+          forceEnable={true}
+          disableOnTouch={false}
         />
       )}
 
@@ -111,8 +134,16 @@ export default function IngameContainer() {
       />
 
       <RuleModal isOpen={isRuleOpen} onClose={closeRule} />
-
       {isRoleOpen && <RollModal roleType={roleType} onClose={closeMyRole} />}
+
+      {/* PIRATE 전용 모달 */}
+      {isPirateOpen && (
+        <PirateModal
+          isOpen={isPirateOpen}
+          onClose={closePirate}
+          targetUserId={selectedUserId} // pirateModal에서 필요하면 사용
+        />
+      )}
     </div>
   )
 }
