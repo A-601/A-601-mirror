@@ -1,6 +1,7 @@
 // src/pages/Lobby/LobbyMain.jsx
 import LobbyContainer from '../../containers/LobbyContainer';
 import LobbyBackground from '../../components/common/lobbyBackground'
+import Roll from '../../components/InGame/roll'
 
 /**
  * 로비 메인 페이지
@@ -20,8 +21,14 @@ import LobbyBackground from '../../components/common/lobbyBackground'
  */
 export default function LobbyMain() {
    return (
+    //로비 화면
+    // <LobbyBackground>
+    //   <LobbyContainer />
+    // </LobbyBackground>
+
+    //직업 화면
     <LobbyBackground>
-      <LobbyContainer />
+      <Roll/>
     </LobbyBackground>
   )
   
