@@ -10,6 +10,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.messaging.handler.annotation.MessageMapping;
+import org.springframework.messaging.handler.annotation.DestinationVariable;
+import java.security.Principal;
 
 @RestController
 @RequestMapping("/api/games")
@@ -29,5 +32,15 @@ public class GameController {
     @GetMapping("/storage")
     public ResponseEntity<GameStorageResponse> getStorage() {
         return ResponseEntity.ok(gameService.getStorage());
+    }
+
+    @MessageMapping("/rooms/start/{roomId}")
+    public void startGame(@DestinationVariable String roomId, Principal principal) {
+        gameService.startGame(roomId, principal.getName());
+    }
+    
+    @MessageMapping("/room/{roomId}/stop")
+    public void stopGame(@DestinationVariable String roomId, Principal principal) {
+        gameService.stopGame(roomId, principal.getName());
     }
 }
