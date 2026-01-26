@@ -4,9 +4,10 @@ import { LiveKitRoom, useRoomContext } from '@livekit/components-react'
 import '@livekit/components-styles'
 
 import Roll from '../components/InGame/roll'
-import IngameContainer from './IngameContainer'
+import MorningContainer from './MorningContainer'
 import BeforeGameContainer from './BeforeGameContainer'
 import PirateResult from '../components/InGame/pirateResult'
+import Ai from './AIContainer'
 
 import { DeviceSettingModal } from '../components/modal/DeviceSettingModal'
 
@@ -231,7 +232,9 @@ export default function LobbyContainer({ screen = 'lobby', roleOverride = null }
         ) : screen === 'pirate' ? (
           <PirateResult />
         ) : screen === 'morning' ? (
-          <IngameContainer />
+          <MorningContainer />
+        ) : screen === 'ai' ? (
+          <Ai />
         ) : (
           <BeforeGameContainer roomId={roomId} />
         )}
