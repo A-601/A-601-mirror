@@ -12,7 +12,7 @@ export default function AiContainer() {
   const [view, setView] = useState('main') // 'main' | 'speak' | 'write' | 'waiting' | 'result'
 
   const panelBtnClass = `
-    w-[500px] h-[700px]
+    w-[500px] h-[600px]
     border border-[#ff0000]
     shadow-[inset_0_0_25px_10px_rgba(255,0,0,0.25)]
     text-white text-[20px] font-semibold

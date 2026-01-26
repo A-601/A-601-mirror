@@ -65,7 +65,7 @@ const LobbyHeader = memo(({
           </button>
         )}
 
-        z
+        
         <div 
           style={{ 
             display: 'flex', 

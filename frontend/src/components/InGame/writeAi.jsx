@@ -22,7 +22,7 @@ export default function WriteAi({ onBack }) {
     `
 
     const panelClass = `
-        w-[700px] h-[500px]
+        w-[700px] h-[400px]
         border border-[#ff0000]
         shadow-[inset_0_0_25px_10px_rgba(255,0,0,0.25)]
         flex items-center justify-center
@@ -39,7 +39,7 @@ export default function WriteAi({ onBack }) {
             onChange={(e) => setText(e.target.value)}
             placeholder="변론 내용을 입력하세요..."
             className="
-            w-[700px] h-[180px]
+            w-[700px] h-[150px]
             border border-[#ff0000]
             shadow-[inset_0_0_18px_6px_rgba(255,0,0,0.2)]
             text-white text-[16px]
