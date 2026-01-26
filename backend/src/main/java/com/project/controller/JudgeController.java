@@ -104,20 +104,4 @@ public class JudgeController {
         return "unknown_user";
     }
 
-    /**
-     * [임시 테스트용] PUB 신호를 강제로 발생시키는 API
-     * GET /test/pub/{roomId}/{day}/{userId}
-     */
-    @GetMapping("/test/pub/{roomId}/{day}/{userId}")
-    @ResponseBody
-    public String testPubTrigger(@PathVariable String roomId,
-                                 @PathVariable Integer day,
-                                 @PathVariable String userId) {
-        log.info("🚀 [TEST] PUB 로직 강제 실행 - roomId: {}, day: {}, userId: {}", roomId, day, userId);
-
-        // 서비스의 PUB 처리 로직을 직접 호출 (5초 타이머 시작)
-        judgeService.handleDefenseSuccess(roomId, day, userId);
-
-        return "5초 타이머가 시작되었습니다! 5초 안에 POST를 보내거나 기다리세요.";
-    }
 }

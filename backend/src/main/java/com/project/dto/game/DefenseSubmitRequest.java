@@ -13,4 +13,5 @@ import lombok.Setter;
 @AllArgsConstructor
 public class DefenseSubmitRequest {
     private String message;   // STT로 변환된 변론 내용
+
 }

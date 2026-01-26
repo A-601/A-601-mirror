@@ -39,7 +39,6 @@ public class JudgeService {
     public void handleDefenseSuccess(String roomId, Integer day, String userId) {
         log.info("🎤 AI 변론 제출 완료 알림 - roomId: {}, day: {}, userId: {}", roomId, day, userId);
 
-        // 현재 시간 (ISO 8601 형식)
         String issuedAt = ZonedDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
 
         // 브로드캐스트 메시지 생성

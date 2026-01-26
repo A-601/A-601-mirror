@@ -17,4 +17,5 @@ public class DefenseSuccessDto {
     private String userId;    // 변론 제출한 사용자 ID
     private String status;    // "SUBMITTED"
     private String issuedAt;  // 발행 시간 (ISO 8601 형식)
+
 }
