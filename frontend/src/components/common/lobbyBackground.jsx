@@ -1,31 +1,43 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Galaxy from './Galaxy'
+import morningBg from '../../assets/morningBackground.webp'
 
 const DESIGN_WIDTH = 1280
 const DESIGN_HEIGHT = 750
 
-export default function MainBackground({ children }) {
-    const [scale, setScale] = useState(1)
+export default function LobbyStageBackground({ stage = 'lobby', children }) {
+  const [scale, setScale] = useState(1)
 
-    useEffect(() => {
-        const updateScale = () => {
-        const w = window.innerWidth
-        const h = window.innerHeight
-        const scaleW = w / DESIGN_WIDTH
-        const scaleH = h / DESIGN_HEIGHT
-        setScale(Math.min(scaleW, scaleH))
-        }
+  useEffect(() => {
+    const updateScale = () => {
+      const w = window.innerWidth
+      const h = window.innerHeight
+      setScale(Math.min(w / DESIGN_WIDTH, h / DESIGN_HEIGHT))
+    }
+    updateScale()
+    window.addEventListener('resize', updateScale)
+    return () => window.removeEventListener('resize', updateScale)
+  }, [])
 
-        updateScale()
-        window.addEventListener('resize', updateScale)
-        return () => window.removeEventListener('resize', updateScale)
-    }, [])
+  const isMorning = useMemo(() => stage === 'morning', [stage])
 
-    return (
-        <div className="fixed inset-0 bg-black overflow-hidden">
-        {/* Background */}
+  return (
+    <div className="fixed inset-0 bg-black overflow-hidden">
+      {isMorning ? (
+        <div
+          className="absolute inset-0 z-0"
+          style={{
+            width: '100vw',
+            height: '100vh',
+            backgroundImage: `url(${morningBg})`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            backgroundRepeat: 'no-repeat',
+          }}
+        />
+      ) : (
         <div className="absolute inset-0 z-0">
-            <Galaxy
+          <Galaxy
             mouseRepulsion
             mouseInteraction
             density={1}
@@ -38,32 +50,25 @@ export default function MainBackground({ children }) {
             autoCenterRepulsion={0}
             starSpeed={0.5}
             speed={1}
-            />
+          />
         </div>
+      )}
 
-        {/* Scaled Foreground */}
-        <div className="absolute inset-0 z-10 flex items-center justify-center">
-            <div
-            style={{
-                width: DESIGN_WIDTH,
-                height: DESIGN_HEIGHT,
-                transform: `scale(${scale})`,
-                transformOrigin: 'center center',
-            }}
-            >
-            {/* 이 안에서 좌표 고정 */}
-            <div className="relative w-full h-full">
-                {/* Header: 고정 */}
-                <div className="absolute top-0 left-0 w-full z-20">
-                </div>
-
-                {/* Content: 고정 (헤더 높이만큼 패딩/오프셋 주기) */}
-                <div className="absolute inset-0 z-10 pt-[80px]">
-                    {children}
-                </div>
-            </div>
-            </div>
+      <div className="absolute inset-0 z-10 flex items-center justify-center">
+        <div
+          style={{
+            width: DESIGN_WIDTH,
+            height: DESIGN_HEIGHT,
+            transform: `scale(${scale})`,
+            transformOrigin: 'center center',
+          }}
+        >
+          <div className="relative w-full h-full">
+            <div className="absolute top-0 left-0 w-full z-20" />
+            <div className="absolute inset-0 z-10 pt-[80px]">{children}</div>
+          </div>
         </div>
-        </div>
-    )
+      </div>
+    </div>
+  )
 }

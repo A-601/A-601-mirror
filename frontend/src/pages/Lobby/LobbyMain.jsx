@@ -1,35 +1,47 @@
-// src/pages/Lobby/LobbyMain.jsx
-import LobbyContainer from '../../containers/LobbyContainer';
-import LobbyBackground from '../../components/common/lobbyBackground'
-import Roll from '../../components/InGame/roll'
+import { useEffect, useMemo, useState } from 'react'
 
-/**
- * 로비 메인 페이지
- * 
- * @description
- * JoinBtn 클릭 시 이동하는 페이지
- * 게임 시작 전 참가자들이 모여 화상 채팅을 하는 공간
- * 
- * @features
- * - 화상 채팅 (LiveKit WebRTC)
- * - 텍스트 채팅 (WebSocket)
- * - Ready/Start 시스템
- * - 기기 세팅
- * - 방 세팅 (방장)dd
- * 
- * @route /lobby/:roomId
- */
+import LobbyContainer from '../../containers/LobbyContainer'
+import LobbyStageBackground from '../../components/common/lobbyBackground'
+import { useAppStore } from '../../store'
+import { useSessionStorageValue } from '../../hooks/lobby/useSessionStorageValue'
+
+// screen: 'lobby' | 'role' | 'morning'
 export default function LobbyMain() {
-   return (
-    //로비 화면
-    // <LobbyBackground>
-    //   <LobbyContainer />
-    // </LobbyBackground>
+  const isGameStarted = useAppStore((s) => s.isGameStarted)
+  const myRole = useAppStore((s) => s.myRole)
 
-    //직업 화면
-    <LobbyBackground>
-      <Roll/>
-    </LobbyBackground>
+  const forcedStage = useSessionStorageValue('stage', null)
+  const forcedRole = useSessionStorageValue('role', null)
+
+  const [screen, setScreen] = useState('lobby')
+
+  // 게임 시작 전엔 로비
+  useEffect(() => {
+    if (!isGameStarted) setScreen('lobby')
+  }, [isGameStarted])
+
+  // 게임 시작 시: 역할 화면 -> (개발용) 4초 후 morning 화면
+  useEffect(() => {
+    if (!isGameStarted) return
+    if (myRole == null) return
+
+    setScreen('role')
+    const t = setTimeout(() => setScreen('morning'), 4000)
+    return () => clearTimeout(t)
+  }, [isGameStarted, myRole])
+
+  // 콘솔 stage 강제 반영
+  useEffect(() => {
+    if (forcedStage === 'lobby' || forcedStage === 'role' || forcedStage === 'morning') {
+      setScreen(forcedStage)
+    }
+  }, [forcedStage])
+
+  const stageBg = useMemo(() => (screen === 'morning' ? 'morning' : 'lobby'), [screen])
+
+  return (
+    <LobbyStageBackground stage={stageBg}>
+      <LobbyContainer screen={screen} roleOverride={forcedRole} />
+    </LobbyStageBackground>
   )
-  
 }
