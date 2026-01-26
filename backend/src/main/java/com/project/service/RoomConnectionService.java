@@ -2,8 +2,7 @@ package com.project.service;
 
 import com.project.domain.redis.RoomInfo;
 import com.project.domain.redis.RoomPlayer;
-import com.project.domain.redis.SocketSessionInfo;
-import com.project.domain.type.RoomStatus;
+import com.project.domain.type.UserStatus; // Added
 import com.project.dto.RoomConnectResponse;
 import com.project.dto.room.RoomJoinRequest;
 import com.project.repository.RedisRoomRepository;
@@ -65,7 +64,7 @@ public class RoomConnectionService {
 
         // 3. 정보 업데이트
         player.setSocketSessionId(socketSessionId);
-        player.setStatus("ONLINE");
+        player.setStatus(UserStatus.ONLINE);
         redisRoomRepository.addPlayer(roomId, player); // updatePlayerInRoom대신 addPlayer 사용 (덮어쓰기)
 
         // SessionInfo 저장 (Disconnect 시 처리를 위해)

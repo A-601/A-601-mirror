@@ -3,11 +3,18 @@ package com.project.service;
 import com.project.domain.redis.RoomLog;
 import com.project.domain.redis.RoomInfo;
 import com.project.domain.redis.RoomPlayer;
-import com.project.dto.room.IsHostDto;
+import com.project.domain.type.MessageType;
+import com.project.domain.type.RoomStatus;
+import com.project.dto.game.ActionFailedDto;
 import com.project.dto.room.UserJoinedDto;
 import com.project.dto.room.UserLeftDto;
 import com.project.dto.room.HostChangedDto;
-import com.project.dto.game.GameStatusDto;
+import com.project.dto.socket.GameStatusResponse;
+import com.project.dto.socket.IsHostResponse;
+import com.project.dto.socket.GameStartResponse;
+import com.project.dto.socket.PlayerDeathResponse;
+import com.project.dto.socket.VideoViewResponse;
+import com.project.dto.socket.AlienPickResponse;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -61,7 +68,7 @@ public class RoomBroadcastService {
      */
     public void notifyUserJoined(String roomId, String userId) {
         UserJoinedDto message = UserJoinedDto.builder()
-            .type("USER_JOINED")
+            .type(MessageType.ROOM_ENTER)
             .userId(userId)
             .timestamp(String.valueOf(System.currentTimeMillis()))
             .build();
@@ -70,7 +77,7 @@ public class RoomBroadcastService {
         messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
 
         // 함께 현재 게임 상태(인원 포함) 브로드캐스트
-        GameStatusDto statusMsg = buildGameStatusDto(roomId);
+        GameStatusResponse statusMsg = buildGameStatusDto(roomId);
         messagingTemplate.convertAndSend("/topic/room/" + roomId, statusMsg);
         log.info("✅ [notifyUserJoined] GAME_STATUS 전송 - roomId: {}, userId: {}", roomId, userId);
 
@@ -85,7 +92,7 @@ public class RoomBroadcastService {
      */
     public void notifyUserLeft(String roomId, String userId) {
         UserLeftDto message = UserLeftDto.builder()
-            .type("USER_LEFT")
+            .type(MessageType.ROOM_EXIT)
             .userId(userId)
             .timestamp(String.valueOf(System.currentTimeMillis()))
             .build();
@@ -94,7 +101,7 @@ public class RoomBroadcastService {
         messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
 
         // 함께 현재 게임 상태(인원 포함) 브로드캐스트
-        GameStatusDto statusMsg = buildGameStatusDto(roomId);
+        GameStatusResponse statusMsg = buildGameStatusDto(roomId);
         messagingTemplate.convertAndSend("/topic/room/" + roomId, statusMsg);
 
         // 남아있는 모든 플레이어에게 방장 여부 업데이트 (방장이 나갔을 수 있음)
@@ -110,7 +117,7 @@ public class RoomBroadcastService {
      * @param status 새로운 게임 상태 (WAITING, INGAME, FINISHED 등)
      */
     public void updateGameStatus(String roomId, String status) {
-        GameStatusDto message = buildGameStatusDto(roomId);
+        GameStatusResponse message = buildGameStatusDto(roomId);
         messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
         log.info("✅ [updateGameStatus] GAME_STATUS 전송 - roomId: {}, status: {}", roomId, status);
     }
@@ -118,34 +125,34 @@ public class RoomBroadcastService {
     /**
      * GAME_STATUS 메시지 구성 (DTO 형식)
      */
-    public GameStatusDto buildGameStatusDto(String roomId) {
+    public GameStatusResponse buildGameStatusDto(String roomId) {
         RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
         Map<String, RoomPlayer> allPlayers = redisRoomRepository.getAllPlayers(roomId);
 
-        List<GameStatusDto.UserInfo> userList = new ArrayList<>();
+        List<GameStatusResponse.RoomUserDto> userList = new ArrayList<>();
         if (allPlayers != null) {
             for (RoomPlayer player : allPlayers.values()) {
-                GameStatusDto.UserInfo userInfo = GameStatusDto.UserInfo.builder()
+                GameStatusResponse.RoomUserDto userInfo = GameStatusResponse.RoomUserDto.builder()
                     .userId(player.getUserId())
                     .nickName(player.getNickname())
                     .isReady(player.isReady())
-                    .status(null)   // 차후 구현
+                    .status(player.getStatus())
                     .build();
                 userList.add(userInfo);
             }
         }
 
-        GameStatusDto.GameStatusData data = GameStatusDto.GameStatusData.builder()
+        GameStatusResponse.GameStatusData data = GameStatusResponse.GameStatusData.builder()
             .hostId(roomInfo != null ? roomInfo.getHostId() : null)
             .title(roomInfo != null ? roomInfo.getTitle() : null)
             .currentUsers(allPlayers != null ? allPlayers.size() : 0)
             .maxUsers(roomInfo != null ? roomInfo.getMaxUsers() : 0)
-            .status(roomInfo != null ? roomInfo.getStatus().name() : "UNKNOWN")
+            .status(roomInfo != null ? roomInfo.getStatus() : RoomStatus.WAITING)
             .userList(userList)
             .build();
 
-        return GameStatusDto.builder()
-            .type("GAME_STATUS")
+        return GameStatusResponse.builder()
+            .type(MessageType.GAME_STATUS)
             .data(data)
             .build();
     }
@@ -156,7 +163,7 @@ public class RoomBroadcastService {
      * @param roomId 방 ID
      */
     public void broadcastGameStatusOnConnect(String roomId) {
-        GameStatusDto statusMsg = buildGameStatusDto(roomId);
+        GameStatusResponse statusMsg = buildGameStatusDto(roomId);
         messagingTemplate.convertAndSend("/topic/room/" + roomId, statusMsg);
         log.info("✅ [broadcastGameStatusOnConnect] GAME_STATUS 전송 - roomId: {}", roomId);
     }
@@ -224,8 +231,8 @@ public class RoomBroadcastService {
                     continue;
                 }
                 
-                IsHostDto hostDto = IsHostDto.builder()
-                    .type("IS_HOST")
+                IsHostResponse hostDto = IsHostResponse.builder()
+                    .type(MessageType.IS_HOST)
                     .isHost(isHost)
                     .build();
                 
@@ -263,5 +270,41 @@ public class RoomBroadcastService {
 
         redisRoomRepository.addLog(roomId, roomLog);
         log.info("📝 RoomLog 저장 - roomId: {}, type: {}, msg: {}, userId: {}", roomId, type, msg, userId);
+    }
+
+    public void broadcastGameStatus(String roomId, GameStatusResponse response) {
+        messagingTemplate.convertAndSend("/topic/room/" + roomId, response);
+    }
+
+    public void broadcastPlayerDeath(String roomId, PlayerDeathResponse response) {
+        messagingTemplate.convertAndSend("/topic/room/" + roomId, response);
+    }
+
+    public void sendIsHost(String roomId, String accessToken, IsHostResponse response) {
+        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, response);
+    }
+    
+    public void sendVideoView(String roomId, String accessToken, VideoViewResponse response) {
+        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, response);
+    }
+    
+    public void sendAlienPick(String roomId, String accessToken, AlienPickResponse response) {
+        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, response);
+    }
+    
+    public void sendGameStart(String roomId, String accessToken, GameStartResponse response) {
+        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, response);
+    }
+
+    public void sendActionFailed(String roomId, String accessToken, String message) {
+        ActionFailedDto failedDto = ActionFailedDto.builder()
+                .type("ACTION_FAILED")
+                .message(message)
+                .build();
+        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, failedDto);
+    }
+    
+    public void sendPrivateMessage(String destination, Object payload) {
+        messagingTemplate.convertAndSend(destination, payload);
     }
 }
