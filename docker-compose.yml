@@ -63,3 +63,18 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
       DOZZLE_LEVEL: info
+
+  # 7. AI (FastAPI)
+  ai:
+    build:
+      context: ./ai
+      dockerfile: Dockerfile
+    container_name: ai
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./ai:/app
+    environment:
+      - GMS_KEY=${GMS_KEY}           # 컨테이너 내부로 전달
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL}
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
