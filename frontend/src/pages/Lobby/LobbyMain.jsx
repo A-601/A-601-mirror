@@ -36,7 +36,9 @@ export default function LobbyMain() {
       forcedStage === 'lobby' ||
       forcedStage === 'role' ||
       forcedStage === 'morning' ||
-      forcedStage === 'pirate'
+      forcedStage === 'pirate' ||
+      forcedStage === 'ai' ||
+      forcedStage === 'night'
     ){
       setScreen(forcedStage)
     }

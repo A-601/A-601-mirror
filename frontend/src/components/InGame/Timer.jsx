@@ -1,16 +1,22 @@
 // src/components/InGame/Timer.jsx
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export default function Timer({ initialSeconds = 60, onExpire }) {
   const [sec, setSec] = useState(initialSeconds)
+  const expiredRef = useRef(false)
 
   useEffect(() => {
     setSec(initialSeconds)
+    expiredRef.current = false // ✅ 초기화 시 만료 플래그 리셋
   }, [initialSeconds])
 
   useEffect(() => {
     if (sec <= 0) {
-      onExpire?.()
+      // ✅ 만료 콜백 1회 보장
+      if (!expiredRef.current) {
+        expiredRef.current = true
+        onExpire?.()
+      }
       return
     }
     const t = setTimeout(() => setSec((p) => p - 1), 1000)
@@ -22,7 +28,9 @@ export default function Timer({ initialSeconds = 60, onExpire }) {
 
   return (
     <div className="px-6 py-2 rounded-full border border-[#ff0000]/60 bg-[#0c0713]/60 backdrop-blur-sm text-white shadow-[0_0_18px_rgba(255,0,0,0.25)]">
-      <span className="text-[22px] font-semibold tracking-wider">{mm}:{ss}</span>
+      <span className="text-[22px] font-semibold tracking-wider">
+        {mm}:{ss}
+      </span>
     </div>
   )
 }
