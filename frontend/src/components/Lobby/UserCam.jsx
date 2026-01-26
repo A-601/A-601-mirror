@@ -56,7 +56,6 @@ const UserCam = memo(({ participant, isSelected, onClick }) => {
     source: Track.Source.Camera,
   })
 
-  // metadata에서 profile_image_id 가져오기
   const profileImageId = useMemo(() => {
     if (participant?.metadata) {
       try {
@@ -74,27 +73,38 @@ const UserCam = memo(({ participant, isSelected, onClick }) => {
   const isLocal = participant?.isLocal ?? false
   const nickname = participant?.identity || '알 수 없음'
 
-  // 클릭 시 participant까지 넘기도록 래핑 (기존 onClick도 호환)
+  // ✅ 렌더/타겟 인식 로그
+  useEffect(() => {
+    if (!participant) return
+    console.log('[UserCam] render', {
+      identity: participant.identity,
+      isLocal,
+      classTarget: 'cursor-target',
+      isVideoMuted,
+      isAudioMuted,
+    })
+  }, [participant, isLocal, isVideoMuted, isAudioMuted])
+
   const handleClick = useCallback(() => {
+    console.log('[UserCam] click', { identity: participant?.identity })
     if (!onClick) return
 
-    // onClick이 (participant) 형태를 기대하는 경우
+    // onClick(participant) 우선
     try {
       onClick(participant)
       return
     } catch {
-      // 무시하고 아래로
+      // ignore
     }
-
-    // onClick이 identity만 기대하는 형태인 경우
+    // onClick(identity) fallback
     try {
       onClick(participant?.identity)
     } catch {
-      // 최종 fallback: 그냥 실행
       onClick()
     }
   }, [onClick, participant])
 
+  // video attach
   useEffect(() => {
     if (!participant || !videoRef.current) return
 
@@ -108,27 +118,25 @@ const UserCam = memo(({ participant, isSelected, onClick }) => {
       const videoTrack = participant.videoTrackPublications.values().next().value
       if (videoTrack?.track && videoElement) {
         videoTrack.track.attach(videoElement)
-        console.log('📹 Video attached for', nickname)
+        console.log('[UserCam] 📹 video attached', nickname)
       } else {
         setTimeout(attachVideo, 500)
       }
     }
 
-    if (!isVideoMuted) {
-      attachVideo()
-    }
+    if (!isVideoMuted) attachVideo()
 
     return () => {
       mounted = false
       const videoTrack = participant.videoTrackPublications.values().next().value
       if (videoTrack?.track && videoElement) {
         videoTrack.track.detach(videoElement)
-        console.log('📹 Video detached for', nickname)
+        console.log('[UserCam] 📹 video detached', nickname)
       }
     }
   }, [participant, nickname, isVideoMuted])
 
-  // 오디오 트랙 attach (원격만)
+  // audio attach (remote only)
   useEffect(() => {
     if (!participant || isLocal || !audioRef.current) return
 
@@ -137,13 +145,11 @@ const UserCam = memo(({ participant, isSelected, onClick }) => {
 
     if (audioTrack?.track) {
       audioTrack.track.attach(audioElement)
-      console.log('🎤 Audio attached for', nickname)
+      console.log('[UserCam] 🎤 audio attached', nickname)
     }
 
     return () => {
-      if (audioTrack?.track) {
-        audioTrack.track.detach(audioElement)
-      }
+      if (audioTrack?.track) audioTrack.track.detach(audioElement)
     }
   }, [participant, isLocal, nickname])
 
@@ -154,13 +160,7 @@ const UserCam = memo(({ participant, isSelected, onClick }) => {
       {!isLocal && <audio ref={audioRef} autoPlay playsInline />}
 
       <Card
-        // TargetCursor가 인식할 타겟
-        className={cx(
-          'cursor-target',
-          styles.root,
-          isSelected && styles.selected,
-          isSpeaking && styles.speaking
-        )}
+        className={cx('cursor-target', styles.root, isSelected && styles.selected, isSpeaking && styles.speaking)}
         styles={{
           body: {
             padding: 0,
