@@ -121,15 +121,7 @@ public class StompHandler implements ChannelInterceptor {
             if (parts.length == 1) { // 정확히 /topic/room/{roomId} 인 경우
                 String roomId = parts[0];
                 
-                String userId = null;
-                if (accessor.getUser() != null) {
-                    userId = accessor.getUser().getName();
-                } else {
-                     Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
-                     if (sessionAttributes != null) {
-                        userId = (String) sessionAttributes.get("userId");
-                     }
-                }
+                String userId = getUserIdFromAccessor(accessor);
 
                 if (userId != null && roomId != null) {
                     try {
@@ -139,8 +131,34 @@ public class StompHandler implements ChannelInterceptor {
                         log.error("Error handling subscribe event", e);
                     }
                 }
+            } else if (parts.length == 2) {
+                String roomId = parts[0];
+                String targetUserId = parts[1]; // Path Param
+                
+                String sessionUserId = getUserIdFromAccessor(accessor);
+                
+                if (sessionUserId != null) {
+                    if (sessionUserId.equals(targetUserId)) {
+                         log.info("✅ Personal Subscription Verified - User: {}, Room: {}", sessionUserId, roomId);
+                         // Note: We don't need to update accessToken anymore as we use userId for topics
+                    } else {
+                         log.warn("⚠️ Personal Subscription Mismatch - SessionUser: {}, TargetUser: {}", sessionUserId, targetUserId);
+                         // Optional: throw exception to deny subscription?
+                    }
+                }
             }
         }
+    }
+
+    private String getUserIdFromAccessor(StompHeaderAccessor accessor) {
+        if (accessor.getUser() != null) {
+            return accessor.getUser().getName();
+        }
+        Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
+        if (sessionAttributes != null) {
+            return (String) sessionAttributes.get("userId");
+        }
+        return null;
     }
 
     // 3. 연결 종료(Disconnect) 이벤트 리스너 -> 실제 브라우저 종료/네트워크 단절 감지

@@ -91,8 +91,8 @@ public class GameService {
         if (players.size() < roomInfo.getMaxUsers()) {
              log.warn("Room not full: {}/{} users in room {}", players.size(), roomInfo.getMaxUsers(), roomId);
              RoomPlayer host = players.get(userId);
-             if (host != null && host.getAccessToken() != null) {
-                 roomBroadcastService.sendActionFailed(roomId, host.getAccessToken(), "인원이 부족하여 게임을 시작할 수 없습니다. (" + players.size() + "/" + roomInfo.getMaxUsers() + ")");
+             if (host != null) {
+                 roomBroadcastService.sendActionFailed(roomId, host.getUserId(), "인원이 부족하여 게임을 시작할 수 없습니다. (" + players.size() + "/" + roomInfo.getMaxUsers() + ")");
              }
              return;
         }
@@ -119,8 +119,8 @@ public class GameService {
                     .build();
 
             RoomPlayer p = players.get(uid);
-            if (p != null && p.getAccessToken() != null) {
-                 roomBroadcastService.sendGameStart(roomId, p.getAccessToken(), response);
+            if (p != null) {
+                 roomBroadcastService.sendGameStart(roomId, p.getUserId(), response);
             }
         }
         
