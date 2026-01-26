@@ -23,6 +23,7 @@ public class JudgeService {
 
     private final RedisRoomRepository redisRoomRepository;
     private final SimpMessageSendingOperations messagingTemplate;
+    private final AiJudgeService aiJudgeService; // AiJudgeService 주입
 
     // 타임아웃 처리를 위한 스케줄러
     private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(10);
@@ -76,7 +77,7 @@ public class JudgeService {
             // 무응답 처리 (빈 문자열로 저장)
             RoomDefense emptyDefense = RoomDefense.builder()
                     .userId(userId)
-                    .sttText("")  // 빈 문자열 또는 "무응답"
+                    .sttText("") // 빈 문자열 또는 "무응답"
                     .build();
 
             redisRoomRepository.saveDefense(roomId, day, emptyDefense);
@@ -116,7 +117,8 @@ public class JudgeService {
      * - 같은 게임 + 같은 day 기준 최초 1회만 유효
      * - 타임아웃 취소
      */
-    public DefenseSubmitResponse submitDefense(String roomId, Integer day, String userId, DefenseSubmitRequest request) {
+    public DefenseSubmitResponse submitDefense(String roomId, Integer day, String userId,
+            DefenseSubmitRequest request) {
         log.info("📝 AI 변론 제출 요청 - roomId: {}, day: {}, userId: {}, message: {}",
                 roomId, day, userId, request.getMessage());
 
@@ -143,6 +145,13 @@ public class JudgeService {
 
         redisRoomRepository.saveDefense(roomId, day, defense);
         log.info("✅ AI 변론 저장 완료 - roomId: {}, day: {}, userId: {}", roomId, day, userId);
+
+        // 4. AI 판결 서비스로 데이터 전달 및 트리거 체크 (추가된 부분)
+        try {
+            aiJudgeService.submitPlea(Integer.parseInt(roomId), day, Integer.parseInt(userId), request.getMessage());
+        } catch (NumberFormatException e) {
+            log.error("❌ RoomId or UserId parsing failed", e);
+        }
 
         return DefenseSubmitResponse.builder()
                 .roomId(roomId)

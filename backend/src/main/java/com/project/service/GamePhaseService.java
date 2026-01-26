@@ -22,8 +22,11 @@ public class GamePhaseService {
 
     private final RedisRoomRepository redisRoomRepository;
     private final SimpMessageSendingOperations messagingTemplate;
+    private final org.springframework.scheduling.TaskScheduler taskScheduler; // TaskScheduler 추가
+    private final AiJudgeService aiJudgeService; // AiJudgeService 추가
 
-    @Autowired @Lazy
+    @Autowired
+    @Lazy
     private ActionService actionService;
 
     // @Autowired @Lazy
@@ -34,11 +37,11 @@ public class GamePhaseService {
 
     // 게임 페이즈 상태 클래스
     public static class GamePhaseState {
-        public RoomPhases phase;           // DAY, NIGHT, DEFENSE
+        public RoomPhases phase; // DAY, NIGHT, DEFENSE
         public int turn;
         public long phaseStartTime;
-        public long phaseDuration;     // 밀리초 단위
-        
+        public long phaseDuration; // 밀리초 단위
+
         public GamePhaseState(RoomPhases phase, int turn, long duration) {
             this.phase = phase;
             this.turn = turn;
@@ -60,13 +63,13 @@ public class GamePhaseService {
      * 게임 시작 시 초기 페이즈 설정 (DAY - 5분)
      */
     public void initializeGamePhase(String roomId) {
-        // DAY 페이즈: 300초 (5분)
-        GamePhaseState state = new GamePhaseState(RoomPhases.DAY, 1, 300000);
+        // 5초 주기로 페이즈 변경 (테스트용)
+        GamePhaseState state = new GamePhaseState(RoomPhases.DAY, 1, 5000);
         phaseStates.put(roomId, state);
-        
+
         // Redis RoomInfo 업데이트
         updateRoomInfoPhase(roomId, state);
-        
+
         broadcastPhaseUpdate(roomId, state);
         log.info("Game phase initialized for room {}: {}", roomId, state.phase);
     }
@@ -97,27 +100,49 @@ public class GamePhaseService {
             duration = 60000; // 60초 (1분)
         } else { // NIGHT -> DAY
             nextPhase = RoomPhases.DAY;
-            duration = 300000; // 300초 (5분)
-            state.turn++;  // DAY로 돌아올 때 턴 증가
+            state.turn++; // DAY로 돌아올 때 턴 증가
         }
 
         state.phase = nextPhase;
         state.phaseStartTime = System.currentTimeMillis();
-        state.phaseDuration = duration;
+        // 실제 게임에서는 페이즈별 시간이 다를 수 있음 (여기서는 테스트용 50초로 연장)
+        state.phaseDuration = RoomPhases.DEFENSE.equals(nextPhase) ? 50000 : 5000;
 
         // Redis RoomInfo 업데이트
         updateRoomInfoPhase(roomId, state);
-        
+
         broadcastPhaseUpdate(roomId, state);
         log.info("Phase changed in room {}: {} (Turn {})", roomId, nextPhase, state.turn);
+
+        // [AI Judge] 변론 페이즈 시작 시 데드라인 트리거 예약
+        if (RoomPhases.DEFENSE.equals(nextPhase)) {
+            scheduleJudgement(roomId, state.turn, state.phaseDuration);
+        }
     }
-    
+
+    /**
+     * AI 판결 데드라인 예약
+     */
+    private void scheduleJudgement(String roomId, int day, long delayMs) {
+        log.info("📅 [AiJudge] 판결 데드라인 예약 - roomId: {}, day: {}, after: {}ms", roomId, day, delayMs);
+
+        taskScheduler.schedule(() -> {
+            try {
+                log.info("⏰ [AiJudge] 데드라인 도달! 판결 트리거 시도 - roomId: {}, day: {}", roomId, day);
+                aiJudgeService.tryTriggerJudgement(Integer.parseInt(roomId), day);
+            } catch (Exception e) {
+                log.error("💥 [AiJudge] 데드라인 트리거 실패", e);
+            }
+        }, new java.util.Date(System.currentTimeMillis() + delayMs));
+    }
+
     /**
      * 특수 이벤트(밀항자 발포 등)로 인해 즉시 NIGHT로 전환
      */
     public void skipToNight(String roomId) {
         GamePhaseState state = phaseStates.get(roomId);
-        if (state == null) return;
+        if (state == null)
+            return;
 
         state.phase = RoomPhases.NIGHT;
         state.phaseStartTime = System.currentTimeMillis();
@@ -139,7 +164,7 @@ public class GamePhaseService {
             roomInfo.setTimerEndTime(state.phaseStartTime + state.phaseDuration);
             redisRoomRepository.updateRoomInfo(roomId, roomInfo);
             log.debug("Updated room phase - roomId: {}, phase: {}, turn: {}, timerEndTime: {}",
-                     roomId, state.phase, state.turn, roomInfo.getTimerEndTime());
+                    roomId, state.phase, state.turn, roomInfo.getTimerEndTime());
         }
     }
 
@@ -148,7 +173,7 @@ public class GamePhaseService {
      */
     private void broadcastPhaseUpdate(String roomId, GamePhaseState state) {
         int playerCount = redisRoomRepository.getAllPlayers(roomId).size();
-        
+
         GamePhaseMessageDto.GamePhaseData data = GamePhaseMessageDto.GamePhaseData.builder()
                 .phase(state.phase)
                 .currentTurn(state.turn)
@@ -161,7 +186,7 @@ public class GamePhaseService {
                 .type("GAME_PHASE")
                 .data(data)
                 .build();
-                
+
         messagingTemplate.convertAndSend("/topic/room/" + roomId, phaseMsg);
     }
 
@@ -176,7 +201,7 @@ public class GamePhaseService {
     /**
      * 주기적으로 페이즈 체크 및 전환 (1초마다)
      */
-    @Scheduled(fixedRate = 1000)    
+    @Scheduled(fixedRate = 1000)
     public void checkAndUpdatePhases() {
         phaseStates.forEach((roomId, state) -> {
             if (state.isPhaseEnded()) {
@@ -184,7 +209,7 @@ public class GamePhaseService {
                 changePhase(roomId);
             } else {
                 // 주기적으로 타이머 업데이트 (선택 사항, 클라이언트 싱크 맞춤용)
-                 // broadcastPhaseUpdate(roomId, state);
+                // broadcastPhaseUpdate(roomId, state);
             }
         });
     }
