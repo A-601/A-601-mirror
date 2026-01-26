@@ -1,10 +1,10 @@
 // src/components/Lobby/UserCam.jsx
-import { memo, useRef, useEffect, useMemo } from 'react';
-import { Card } from 'antd';
-import { createStyles } from 'antd-style';
-import { MicOff, Mic, VideoOff, Video } from 'lucide-react';
-import { useIsRecording, useIsSpeaking, useTrackMutedIndicator } from '@livekit/components-react';
-import { Track } from 'livekit-client';
+import { memo, useRef, useEffect, useMemo, useCallback } from 'react'
+import { Card } from 'antd'
+import { createStyles } from 'antd-style'
+import { VideoOff, Video } from 'lucide-react'
+import { useIsSpeaking, useTrackMutedIndicator } from '@livekit/components-react'
+import { Track } from 'livekit-client'
 
 const useStyles = createStyles(() => ({
   root: {
@@ -29,118 +29,134 @@ const useStyles = createStyles(() => ({
     borderColor: '#00FF00',
     boxShadow: '0 4px 20px rgba(0, 255, 0, 0.7)',
   },
-}));
+}))
 
 const getProfileImageById = (id) => {
   try {
-    return new URL(`../../assets/${id}.webp`, import.meta.url).href;
+    return new URL(`../../assets/${id}.webp`, import.meta.url).href
   } catch {
-    return new URL(`../../assets/1.webp`, import.meta.url).href;
+    return new URL(`../../assets/1.webp`, import.meta.url).href
   }
-};
+}
 
 const UserCam = memo(({ participant, isSelected, onClick }) => {
-  const { styles, cx } = useStyles();
-  const videoRef = useRef(null);
-  const audioRef = useRef(null);
-  
-  //음성
-  const isSpeaking = useIsSpeaking(participant);
+  const { styles, cx } = useStyles()
+  const videoRef = useRef(null)
+  const audioRef = useRef(null)
+
+  const isSpeaking = useIsSpeaking(participant)
+
   const { isMuted: isAudioMuted } = useTrackMutedIndicator({
     participant,
     source: Track.Source.Microphone,
-  });
+  })
 
-  ///비디오
-  const {isMuted: isVideoMuted}=useTrackMutedIndicator({
+  const { isMuted: isVideoMuted } = useTrackMutedIndicator({
     participant,
     source: Track.Source.Camera,
   })
 
-  const isAudioOn = !isAudioMuted;
-  const isVideoOn = !isVideoMuted;
-  
   // metadata에서 profile_image_id 가져오기
   const profileImageId = useMemo(() => {
     if (participant?.metadata) {
       try {
-        const metadata = JSON.parse(participant.metadata);
-        return metadata?.profile_image_id || 1;
+        const metadata = JSON.parse(participant.metadata)
+        return metadata?.profile_image_id || 1
       } catch {
-        return 1;
+        return 1
       }
     }
-    return 1;
-  }, [participant?.metadata]);
-  
-  const profileImageSrc = getProfileImageById(profileImageId);
+    return 1
+  }, [participant?.metadata])
 
-  const isLocal = participant?.isLocal ?? false;
-  const nickname = participant?.identity || '알 수 없음';
+  const profileImageSrc = getProfileImageById(profileImageId)
 
-useEffect(() => {
-  if (!participant || !videoRef.current) return;
+  const isLocal = participant?.isLocal ?? false
+  const nickname = participant?.identity || '알 수 없음'
 
-  let mounted = true;
-  const videoElement = videoRef.current;
+  // 클릭 시 participant까지 넘기도록 래핑 (기존 onClick도 호환)
+  const handleClick = useCallback(() => {
+    if (!onClick) return
 
-  const attachVideo = async () => {
-    await new Promise(resolve => setTimeout(resolve, 100));
-    
-    if (!mounted) return;
-
-    const videoTrack = participant.videoTrackPublications.values().next().value;
-    
-    if (videoTrack?.track && videoElement) {
-      videoTrack.track.attach(videoElement);
-      console.log('📹 Video attached for', nickname);
-    } else {
-      setTimeout(attachVideo, 500);
+    // onClick이 (participant) 형태를 기대하는 경우
+    try {
+      onClick(participant)
+      return
+    } catch {
+      // 무시하고 아래로
     }
-  };
 
-  // 비디오가 켜져있을 때만 attach 시도
-  if (!isVideoMuted) {
-    attachVideo();
-  }
-
-  return () => {
-    mounted = false;
-    const videoTrack = participant.videoTrackPublications.values().next().value;
-    if (videoTrack?.track && videoElement) {
-      videoTrack.track.detach(videoElement);
-      console.log('📹 Video detached for', nickname);
+    // onClick이 identity만 기대하는 형태인 경우
+    try {
+      onClick(participant?.identity)
+    } catch {
+      // 최종 fallback: 그냥 실행
+      onClick()
     }
-  };
-}, [participant, nickname, isVideoMuted]); // isVideoMuted 추가!
+  }, [onClick, participant])
 
-  // ⭐ 오디오 트랙 attach (원격만)
   useEffect(() => {
-    if (!participant || isLocal || !audioRef.current) return;
+    if (!participant || !videoRef.current) return
 
-    const audioElement = audioRef.current;
-    const audioTrack = participant.audioTrackPublications.values().next().value;
+    let mounted = true
+    const videoElement = videoRef.current
+
+    const attachVideo = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      if (!mounted) return
+
+      const videoTrack = participant.videoTrackPublications.values().next().value
+      if (videoTrack?.track && videoElement) {
+        videoTrack.track.attach(videoElement)
+        console.log('📹 Video attached for', nickname)
+      } else {
+        setTimeout(attachVideo, 500)
+      }
+    }
+
+    if (!isVideoMuted) {
+      attachVideo()
+    }
+
+    return () => {
+      mounted = false
+      const videoTrack = participant.videoTrackPublications.values().next().value
+      if (videoTrack?.track && videoElement) {
+        videoTrack.track.detach(videoElement)
+        console.log('📹 Video detached for', nickname)
+      }
+    }
+  }, [participant, nickname, isVideoMuted])
+
+  // 오디오 트랙 attach (원격만)
+  useEffect(() => {
+    if (!participant || isLocal || !audioRef.current) return
+
+    const audioElement = audioRef.current
+    const audioTrack = participant.audioTrackPublications.values().next().value
 
     if (audioTrack?.track) {
-      audioTrack.track.attach(audioElement);
-      console.log('🎤 Audio attached for', nickname);
+      audioTrack.track.attach(audioElement)
+      console.log('🎤 Audio attached for', nickname)
     }
 
     return () => {
       if (audioTrack?.track) {
-        audioTrack.track.detach(audioElement);
+        audioTrack.track.detach(audioElement)
       }
-    };
-  }, [participant, isLocal, nickname]);
+    }
+  }, [participant, isLocal, nickname])
 
-  if (!participant) return null;
+  if (!participant) return null
 
   return (
     <>
       {!isLocal && <audio ref={audioRef} autoPlay playsInline />}
 
       <Card
+        // TargetCursor가 인식할 타겟
         className={cx(
+          'cursor-target',
           styles.root,
           isSelected && styles.selected,
           isSpeaking && styles.speaking
@@ -153,7 +169,7 @@ useEffect(() => {
             flexDirection: 'column',
           },
         }}
-        onClick={onClick}
+        onClick={handleClick}
         hoverable
       >
         <div
@@ -164,7 +180,6 @@ useEffect(() => {
             background: 'linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)',
           }}
         >
-          {/* 비디오가 켜져 있을 때만 video 태그 표시 */}
           {!isVideoMuted && (
             <video
               ref={videoRef}
@@ -182,8 +197,7 @@ useEffect(() => {
               }}
             />
           )}
-          
-          {/* 비디오가 꺼져 있을 때 프로필 이미지 표시 */}
+
           {isVideoMuted && (
             <div
               style={{
@@ -226,11 +240,7 @@ useEffect(() => {
               zIndex: 10,
             }}
           >
-            {isVideoMuted ? (
-              <VideoOff size={14} color="#fff" />
-            ) : (
-              <Video size={14} color="#fff" />
-            )}
+            {isVideoMuted ? <VideoOff size={14} color="#fff" /> : <Video size={14} color="#fff" />}
           </div>
 
           {isLocal && (
@@ -264,9 +274,8 @@ useEffect(() => {
         </div>
       </Card>
     </>
-  );
-});
+  )
+})
 
-UserCam.displayName = 'UserCam';
-
-export default UserCam;
+UserCam.displayName = 'UserCam'
+export default UserCam
