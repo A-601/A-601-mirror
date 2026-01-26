@@ -59,7 +59,7 @@ export default function MainBackground({ children }) {
 
                 {/* Content: 고정 (헤더 높이만큼 패딩/오프셋 주기) */}
                 <div className="absolute inset-0 z-10 pt-[80px]">
-                {children}
+                    {children}
                 </div>
             </div>
             </div>
