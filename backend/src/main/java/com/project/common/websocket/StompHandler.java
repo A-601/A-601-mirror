@@ -12,8 +12,11 @@ import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
+import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
+import org.springframework.web.socket.messaging.SessionSubscribeEvent;
 import org.springframework.context.annotation.Lazy;
 
 import java.util.Map;
@@ -35,7 +38,10 @@ public class StompHandler implements ChannelInterceptor {
     // 1. 메시지 발송 전(CONNECT, SUBSCRIBE 등) 인터셉트
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
-        StompHeaderAccessor accessor = StompHeaderAccessor.wrap(message);
+        StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+        if (accessor == null) {
+            accessor = StompHeaderAccessor.wrap(message);
+        }
 
         // 1-1. 연결(CONNECT) 시 JWT 인증
         if (StompCommand.CONNECT.equals(accessor.getCommand())) {
@@ -80,10 +86,10 @@ public class StompHandler implements ChannelInterceptor {
                 // Principal 또는 SessionAttribute에서 userId 획득
                 String userId = (accessor.getUser() != null) ? accessor.getUser().getName() : null;
                 if (userId == null) {
-                    Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
-                    if (sessionAttributes != null) {
+                     Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
+                     if (sessionAttributes != null) {
                         userId = (String) sessionAttributes.get("userId");
-                    }
+                     }
                 }
 
                 // 세션 속성에 roomId 저장 (Disconnect 시 사용)
@@ -92,24 +98,52 @@ public class StompHandler implements ChannelInterceptor {
                     sessionAttributes.put("roomId", roomId);
                 }
 
-                // Redis에 Socket Session ID 업데이트
-                if (userId != null) {
-                    try {
-                        log.info("Processing SUBSCRIBE for User: {}, Room: {}, Session: {}", userId, roomId, sessionId);
-                         roomService.syncPlayerSession(roomId, userId, sessionId);
-                    } catch (Exception e) {
-                        log.error("Failed to sync player session for user {} in room {}", userId, roomId, e);
-                    }
+                // preSend에서는 Redis/Service 로직을 수행하지 않음 (Event Listener로 이관)
+                // 이유: 아직 구독이 완료되지 않은 시점이므로 브로드캐스트 메시지를 자신이 못 받을 수 있음
+            }
+        }
+        
+        // 중요: 헤더(User 등)가 수정되었으므로 새로운 메시지 반환
+        return MessageBuilder.createMessage(message.getPayload(), accessor.getMessageHeaders());
+    }
+
+    // 2. 구독 완료(Subscribe) 이벤트 리스너 -> 구독 성공 시점
+    @EventListener
+    public void handleWebSocketSubscribeListener(SessionSubscribeEvent event) {
+        StompHeaderAccessor accessor = StompHeaderAccessor.wrap(event.getMessage());
+        String destination = accessor.getDestination(); // e.g., /topic/room/{roomId}
+        String sessionId = accessor.getSessionId();
+        
+        if (destination != null && destination.startsWith("/topic/room/")) {
+            String remaining = destination.substring("/topic/room/".length());
+            
+            String[] parts = remaining.split("/");
+            if (parts.length == 1) { // 정확히 /topic/room/{roomId} 인 경우
+                String roomId = parts[0];
+                
+                String userId = null;
+                if (accessor.getUser() != null) {
+                    userId = accessor.getUser().getName();
                 } else {
-                    log.warn("SUBSCRIBE failed to identify User or Room. UserId: {}, RoomId: {}", userId, roomId);
+                     Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
+                     if (sessionAttributes != null) {
+                        userId = (String) sessionAttributes.get("userId");
+                     }
+                }
+
+                if (userId != null && roomId != null) {
+                    try {
+                        log.info("Event: Subscribe Success - User: {}, Room: {}, Session: {}", userId, roomId, sessionId);
+                        roomService.handleUserEnter(roomId, userId, sessionId);
+                    } catch (Exception e) {
+                        log.error("Error handling subscribe event", e);
+                    }
                 }
             }
         }
-
-        return message;
     }
 
-    // 2. 연결 종료(Disconnect) 이벤트 리스너 -> 실제 브라우저 종료/네트워크 단절 감지
+    // 3. 연결 종료(Disconnect) 이벤트 리스너 -> 실제 브라우저 종료/네트워크 단절 감지
     @EventListener
     public void handleWebSocketDisconnectListener(SessionDisconnectEvent event) {
         String sessionId = event.getSessionId();
