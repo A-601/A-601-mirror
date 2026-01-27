@@ -64,7 +64,7 @@ public class GamePhaseService {
      */
     public void initializeGamePhase(String roomId) {
         // 5초 주기로 페이즈 변경 (테스트용)
-        GamePhaseState state = new GamePhaseState(RoomPhases.DAY, 1, 5000);
+        GamePhaseState state = new GamePhaseState(RoomPhases.DAY, 1, 300000);
         phaseStates.put(roomId, state);
 
         // Redis RoomInfo 업데이트
@@ -151,6 +151,20 @@ public class GamePhaseService {
         updateRoomInfoPhase(roomId, state);
         broadcastPhaseUpdate(roomId, state);
         log.info("Phase force-skipped to NIGHT in room {}", roomId);
+    }
+
+    /**
+     * 특수 이벤트로 인해 NIGHT로 전환을 예약(딜레이)
+     */
+    public void scheduleSkipToNight(String roomId, long delayMs) {
+        log.info("Scheduling skip to NIGHT for room {} after {}ms", roomId, delayMs);
+        taskScheduler.schedule(() -> {
+            try {
+                skipToNight(roomId);
+            } catch (Exception e) {
+                log.error("Failed to execute scheduled skipToNight for room {}", e);
+            }
+        }, new java.util.Date(System.currentTimeMillis() + delayMs));
     }
 
     /**

@@ -18,6 +18,8 @@ import MainBackground from '../../components/common/mainBackground'
 import { mainManagers } from '../../hooks/main/mainManager'
 import { useRoomStore } from '../../store'
 
+import { switchToMainBgm } from '../../utils/bgm'
+
 export default function GameMain() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -35,7 +37,11 @@ export default function GameMain() {
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false)
   const [joinTarget, setJoinTarget] = useState({ roomId: '', title: '' })
 
-  // ✅ /main으로 "돌아왔을 때" 방 목록 리프레시 트리거
+  // 메인 진입 시 BGM을 mainBgm으로 전환 (라우트 이동해도 계속 재생)
+  useEffect(() => {
+    switchToMainBgm()
+  }, [])
+
   useEffect(() => {
     if (location.pathname === '/main') {
       setRefreshKey((v) => v + 1)
@@ -101,9 +107,12 @@ export default function GameMain() {
     [navigate, setJoinInfo]
   )
 
-  const handleJoinPublic = useCallback(async (roomId) => {
-    await doJoinFlow(roomId, '')
-  }, [doJoinFlow])
+  const handleJoinPublic = useCallback(
+    async (roomId) => {
+      await doJoinFlow(roomId, '')
+    },
+    [doJoinFlow]
+  )
 
   const handleOpenPrivateJoin = useCallback(({ roomId, title }) => {
     if (!roomId) return message.error('roomId가 없습니다.')
@@ -111,22 +120,25 @@ export default function GameMain() {
     setIsJoinModalOpen(true)
   }, [])
 
-  const handleSubmitPrivateJoin = useCallback(async ({ pin }) => {
-    const rid = joinTarget?.roomId
-    const password = String(pin ?? '').trim()
+  const handleSubmitPrivateJoin = useCallback(
+    async ({ pin }) => {
+      const rid = joinTarget?.roomId
+      const password = String(pin ?? '').trim()
 
-    if (!rid) {
-      message.error('roomId가 없습니다.')
-      return
-    }
-    if (!password) {
-      message.warning('PIN을 입력해주세요.')
-      return
-    }
+      if (!rid) {
+        message.error('roomId가 없습니다.')
+        return
+      }
+      if (!password) {
+        message.warning('PIN을 입력해주세요.')
+        return
+      }
 
-    setIsJoinModalOpen(false)
-    await doJoinFlow(rid, password)
-  }, [joinTarget, doJoinFlow])
+      setIsJoinModalOpen(false)
+      await doJoinFlow(rid, password)
+    },
+    [joinTarget, doJoinFlow]
+  )
 
   const handleQuickStart = useCallback(async () => {
     if (!joinableRooms.length) {
