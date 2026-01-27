@@ -144,6 +144,10 @@ public class RoomService {
              else targetRoom.setPassword(null);
          }
          redisRoomRepository.saveRoomInfo(roomId, targetRoom);
+         
+         // 방 설정 변경사항 브로드캐스트 (제목, 인원수 등 업데이트 된 정보 전송)
+         roomBroadcastService.updateGameStatus(roomId, "ROOM_UPDATE");
+         
          return RoomCreateResponse.builder().roomId(roomId).title(targetRoom.getTitle()).build();
     }
 

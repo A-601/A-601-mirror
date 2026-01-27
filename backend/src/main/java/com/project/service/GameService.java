@@ -237,12 +237,21 @@ public class GameService {
                  redisRoomRepository.saveRoomInfo(roomId, roomInfo);
              }
 
-             // 1. Broadcast Game Over (게임 종료 메시지 전송)
+             // 1. Convert RoomPlayer -> GameOverData.GameOverUserDto
+             List<GameOverResponse.GameOverUserDto> resultUserList = players.values().stream()
+                 .map(p -> GameOverResponse.GameOverUserDto.builder()
+                     .userId(p.getUserId())
+                     .nickName(p.getNickname())
+                     .role(p.getRole()) // 실제 배정되었던 역할(Alien, Human...)
+                     .build())
+                 .collect(Collectors.toList());
+
+             // 2. Broadcast Game Over (게임 종료 메시지 전송)
              GameOverResponse response = GameOverResponse.builder()
                      .type(MessageType.GAME_OVER)
                      .data(GameOverResponse.GameOverData.builder()
                              .winnerTeam(winner)
-                             .userList(null) 
+                             .userList(resultUserList) // Populate with actual user list
                              .build())
                      .build();
              
