@@ -154,6 +154,20 @@ public class GamePhaseService {
     }
 
     /**
+     * 특수 이벤트로 인해 NIGHT로 전환을 예약(딜레이)
+     */
+    public void scheduleSkipToNight(String roomId, long delayMs) {
+        log.info("Scheduling skip to NIGHT for room {} after {}ms", roomId, delayMs);
+        taskScheduler.schedule(() -> {
+            try {
+                skipToNight(roomId);
+            } catch (Exception e) {
+                log.error("Failed to execute scheduled skipToNight for room {}", e);
+            }
+        }, new java.util.Date(System.currentTimeMillis() + delayMs));
+    }
+
+    /**
      * Redis RoomInfo의 phase, currentTurn, timerEndTime 업데이트
      */
     private void updateRoomInfoPhase(String roomId, GamePhaseState state) {

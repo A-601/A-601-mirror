@@ -112,8 +112,8 @@ public class ActionService {
             return;
         }
         
-        // 2. Skip to Night (Day -> Night, skipping Defense/Judgment)
-        gamePhaseService.skipToNight(roomId);
+        // 2. Schedule Skip to Night with small delay to allow death notification to propagate
+        gamePhaseService.scheduleSkipToNight(roomId, 10000);
     }
 
     // 시스템 엔지니어
