@@ -1,3 +1,4 @@
+// src/api/services/lobby.service.js
 import { useAppStore } from '../../store'
 import { gameService } from './game.service'
 import { socketService } from './socket.service'
@@ -46,8 +47,8 @@ class LobbyService {
     const store = useAppStore.getState()
     console.log('전체:', message)
 
-    // ✅ 게임 메시지 위임 확장
-    if (type === 'GAME_PHASE' || type === 'PLAYER_DEATH') {
+    // ✅ 게임 관련 브로드캐스트는 gameService로 위임 (GAME_OVER 포함)
+    if (type === 'GAME_PHASE' || type === 'PLAYER_DEATH' || type === 'GAME_OVER') {
       gameService.handleRoomMessage(message)
       return
     }
@@ -79,7 +80,8 @@ class LobbyService {
     const { type } = message || {}
     console.log('개인:', message)
 
-    if (type === 'GAME_START') {
+    // ✅ 게임 개인 메시지는 gameService에서 처리 (VIDEO_VIEW 추가)
+    if (type === 'GAME_START' || type === 'ALIEN_PICK' || type === 'VIDEO_VIEW') {
       gameService.handlePersonalMessage(message)
       return
     }
