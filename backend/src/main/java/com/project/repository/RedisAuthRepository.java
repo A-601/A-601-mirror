@@ -58,7 +58,7 @@ public class RedisAuthRepository {
     // 2. 쿨타임 확인
     public boolean hasCooldown(String email, String purpose) {
         String cooldownKey = "auth:email:cooldown:" + purpose + ":" + email;
-        return Boolean.TRUE.equals(redisTemplate.hasKey(cooldownKey));
+        return redisTemplate.hasKey(cooldownKey);
     }
 
     // 3. 인증 코드 검증
@@ -79,7 +79,7 @@ public class RedisAuthRepository {
     // 4. 인증 여부 확인
     public boolean isVerified(String email, String purpose) {
         String verifiedKey = "auth:email:verified:" + purpose + ":" + email;
-        return Boolean.TRUE.equals(redisTemplate.hasKey(verifiedKey));
+        return redisTemplate.hasKey(verifiedKey);
     }
 
     // 5. 인증 상태 삭제 (가입 완료 시)
@@ -133,7 +133,7 @@ public class RedisAuthRepository {
 
     public boolean isPasswordResetCooldownActive(String loginId, String email) {
         String cooldownKey = "doubt:pwreset:cooldown:" + loginId + ":" + email;
-        return Boolean.TRUE.equals(stringRedisTemplate.hasKey(cooldownKey));
+        return stringRedisTemplate.hasKey(cooldownKey);
     }
 
     // 4. Reset Token (재설정 토큰)

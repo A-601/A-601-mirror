@@ -13,7 +13,12 @@ import MorningContainer from './MorningContainer'
 import NightContainer from './NightContainer'
 import NightResultContainer from './NightResultContainer'
 
-import { DeviceSettingModal } from '../components/modal/DeviceSettingModal'
+import LobbyHeader from '../components/Lobby/LobbyHeader'
+import VideoGrid from '../components/Lobby/VideoGrid'
+import ChatPanel from '../components/Lobby/ChatPanel'
+import ControlBar from '../components/Lobby/ControlBar'
+import EditRoomModal from '../components/modal/editRoomModal'
+import { DeviceSettingModal } from '../components/modal/deviceSettingModal'
 
 import { lobbyService } from '../api/services/lobby.service'
 import { socketService } from '../api/services/socket.service'
