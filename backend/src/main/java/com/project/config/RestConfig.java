@@ -12,9 +12,7 @@ public class RestConfig {
 
     @Bean
     public RestTemplate restTemplate(RestTemplateBuilder builder) {
-        return builder
-                .setConnectTimeout(Duration.ofSeconds(2))
-                .setReadTimeout(Duration.ofSeconds(15))
+        return builder.connectTimeout(Duration.ofSeconds(2)).readTimeout(Duration.ofSeconds(15))
                 .build();
     }
 }
