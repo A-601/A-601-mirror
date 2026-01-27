@@ -23,10 +23,10 @@ public class RedisJudgeRepository {
     private final ObjectMapper objectMapper;
 
     // Keys
-    private static final String KEY_PLEA = "judge:plea:%d:%d:%d"; // roomId:day:userId
-    private static final String KEY_PLEA_USERS = "judge:pleaUsers:%d:%d"; // roomId:day (Set for UserId List)
-    private static final String KEY_LOCK = "judge:lock:%d:%d"; // roomId:day
-    private static final String KEY_RESULT = "judge:result:%d:%d"; // roomId:day
+    private static final String KEY_PLEA = "judge:plea:%s:%d:%d"; // roomId:day:userId
+    private static final String KEY_PLEA_USERS = "judge:pleaUsers:%s:%d"; // roomId:day (Set for UserId List)
+    private static final String KEY_LOCK = "judge:lock:%s:%d"; // roomId:day
+    private static final String KEY_RESULT = "judge:result:%s:%d"; // roomId:day
 
     // TTL (All 2 hours except lock)
     private static final Duration TTL_PLEA = Duration.ofHours(2);
@@ -39,7 +39,7 @@ public class RedisJudgeRepository {
      * 
      * @return true if new plea saved (first time), false if already exists
      */
-    public boolean savePlea(Integer roomId, Integer day, Integer userId, String message) {
+    public boolean savePlea(String roomId, Integer day, Integer userId, String message) {
         String pleaKey = String.format(KEY_PLEA, roomId, day, userId);
         String userSetKey = String.format(KEY_PLEA_USERS, roomId, day);
 
@@ -58,7 +58,7 @@ public class RedisJudgeRepository {
     /**
      * 해당 라운드의 모든 변론 조회
      */
-    public List<JudgePleaDto> getPleas(Integer roomId, Integer day) {
+    public List<JudgePleaDto> getPleas(String roomId, Integer day) {
         String userSetKey = String.format(KEY_PLEA_USERS, roomId, day);
 
         // 1. 유저 ID 목록 조회
@@ -101,7 +101,7 @@ public class RedisJudgeRepository {
      * 
      * @return true if secured, false if already locked
      */
-    public Boolean tryLock(Integer roomId, Integer day) {
+    public Boolean tryLock(String roomId, Integer day) {
         String lockKey = String.format(KEY_LOCK, roomId, day);
         // SET NX PX
         return redisTemplate.opsForValue().setIfAbsent(lockKey, "LOCKED", TTL_LOCK);
@@ -110,7 +110,7 @@ public class RedisJudgeRepository {
     /**
      * 판결 결과 저장
      */
-    public void saveResult(Integer roomId, Integer day, JudgeResponseDto result) {
+    public void saveResult(String roomId, Integer day, JudgeResponseDto result) {
         String resultKey = String.format(KEY_RESULT, roomId, day);
         redisTemplate.opsForValue().set(resultKey, result, TTL_RESULT);
     }
@@ -118,7 +118,7 @@ public class RedisJudgeRepository {
     /**
      * 판결 결과 조회 (캐시 확인용)
      */
-    public JudgeResponseDto getResult(Integer roomId, Integer day) {
+    public JudgeResponseDto getResult(String roomId, Integer day) {
         String resultKey = String.format(KEY_RESULT, roomId, day);
         Object obj = redisTemplate.opsForValue().get(resultKey);
 
@@ -133,7 +133,7 @@ public class RedisJudgeRepository {
     /**
      * 현재 변론 제출자 수 반환
      */
-    public Long getPleaCount(Integer roomId, Integer day) {
+    public Long getPleaCount(String roomId, Integer day) {
         String userSetKey = String.format(KEY_PLEA_USERS, roomId, day);
         return redisTemplate.opsForSet().size(userSetKey);
     }
