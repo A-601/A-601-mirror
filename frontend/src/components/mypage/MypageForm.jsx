@@ -9,14 +9,9 @@ import ChangePwdModal from "../../components/modal/changePwdModal";
 import UserExitModal from "../../components/modal/userExitModal";
 import { useNavigate } from "react-router-dom";
 
-/**
- * 이미지들을 preload + decode 완료 후 ready=true
- * - enabled=false면 아무것도 안함
- * - decode() 지원 브라우저는 디코딩까지 대기
- */
 function usePreloadImages(urls, enabled = true) {
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState([]); // 실패한 url 목록
+  const [failed, setFailed] = useState([]); 
 
   useEffect(() => {
     if (!enabled) {
@@ -75,7 +70,7 @@ function usePreloadImages(urls, enabled = true) {
       }
 
       setFailed(failedUrls);
-      // 실패가 있더라도 UI를 막지 않으려면 ready는 true로 둠(대체 UI는 onError에서 처리)
+
       setReady(true);
     })();
 
@@ -111,7 +106,7 @@ export default function MypageForm() {
 
   useEffect(() => {
     fetchProfile();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
 
   // 프로필 조회
@@ -168,12 +163,7 @@ export default function MypageForm() {
     []
   );
 
-  /**
-   * ✅ 이 페이지에서 실제로 렌더링하는 이미지들을 모두 모아 preload
-   * - 프로필 이미지
-   * - aiImg (import로 이미 번들 경로로 바뀜)
-   * - 통계 이미지 2,3도 getProfileImageById로 통일 (현재는 /src/assets/... 로 되어 있어 배포에서 불안정)
-   */
+
   const statAlienSrc = useMemo(() => getProfileImageById(2), []);
   const statHumanSrc = useMemo(() => getProfileImageById(3), []);
 
@@ -225,10 +215,8 @@ export default function MypageForm() {
       setSelectedId(pickedId);
       setProfileData((prev) => ({ ...prev, profile_image_id: pickedId }));
       closeProfileModal();
-      console.log("프로필 이미지가 변경되었습니다.");
     } catch (error) {
       console.error("프로필 이미지 변경 실패:", error);
-      console.log("프로필 이미지 변경에 실패했습니다.");
     }
   };
 
@@ -283,7 +271,7 @@ export default function MypageForm() {
     setIsUserExitModalOpen(false);
   };
 
-  // ✅ 로딩(프로필 API) 또는 이미지 준비 전에는 "로딩 화면" 유지
+  // 로딩(프로필 API) 또는 이미지 준비 전에는 "로딩 화면" 유지
   if (isLoading || !imagesReady) {
     return (
       <div className="w-full flex items-center justify-center py-20">
@@ -418,7 +406,7 @@ export default function MypageForm() {
           </div>
 
           <div className="flex items-center gap-[25px] !ml-35">
-            {/* ✅ /src/assets/... 대신 번들 경로(getProfileImageById) 사용 */}
+            {/* /src/assets/... 대신 번들 경로(getProfileImageById) 사용 */}
             <img
               src={statAlienSrc}
               alt="alien"
