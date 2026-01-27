@@ -73,33 +73,42 @@ export default function BeforeGameContainer({ roomId }) {
 
   const isReady = Boolean(myInfo?.isReady)
 
-  // ✅ 서버 status 의존 X: userList 기반으로 전원 준비 직접 계산
+  /**
+   * ✅✅ FIX: "정원(maxUsers) 충족 + (host 제외) 전원 ready" 일 때만 allReady=true
+   *
+   * - 기존 문제: nonHostUsers가 1명뿐이어도 그 1명이 ready면 true가 됐음
+   * - 개선: 현재 인원(currentUsers 또는 userList.length)이 maxUsers에 도달했는지 먼저 체크
+   */
   const allReady = useMemo(() => {
     const hid = toStr(roomInfo?.hostId)
     const list = Array.isArray(userList) ? userList : []
+
+    // maxUsers / currentUsers 정규화
+    const max = Number(roomInfo?.maxUsers ?? 0)
+    const currentFromRoomInfo = Number(roomInfo?.currentUsers ?? 0)
+
+    // 서버가 currentUsers를 신뢰할 수 있으면 그걸 우선, 아니면 userList 길이 사용
+    const current = Number.isFinite(currentFromRoomInfo) && currentFromRoomInfo > 0 ? currentFromRoomInfo : list.length
+
+    // ✅ 정원 미달이면 시작 불가
+    if (!Number.isFinite(max) || max <= 0) return false
+    if (current < max) return false
+
+    // host 제외 유저들
     const nonHostUsers = list.filter((u) => toStr(u?.userId) !== hid)
 
+    // ✅ 비정상 방지: 정원 도달했는데 nonHost가 0명이면 시작 불가
     if (nonHostUsers.length === 0) return false
+
+    // ✅ host 제외 전원 준비 완료여야 시작 가능
     return nonHostUsers.every((u) => Boolean(u?.isReady))
-  }, [roomInfo?.hostId, userList])
+  }, [roomInfo?.hostId, roomInfo?.maxUsers, roomInfo?.currentUsers, userList])
 
   const handleSelectUser = useCallback((userId) => setSelectedUserId(userId), [])
   const handleToggleChat = useCallback(() => setIsChatOpen((p) => !p), [])
 
   const handleRoomSetting = useCallback(() => setIsEditRoomModalOpen(true), [])
   const handleCloseEditRoomModal = useCallback(() => setIsEditRoomModalOpen(false), [])
-
-  useEffect(() => {
-    console.log('=== 준비 상태 디버깅(정규화 적용) ===')
-    console.log('hostId:', hostId)
-    console.log('myIdentity(LK):', myIdentity)
-    console.log('myUserId(store):', myUserIdFromStore)
-    console.log('myUserId(resolved):', myUserId)
-    console.log('isHost:', isHost)
-    console.log('userList:', userList)
-    console.log('myInfo:', myInfo)
-    console.log('allReady:', allReady)
-  }, [hostId, myIdentity, myUserIdFromStore, myUserId, isHost, userList, myInfo, allReady])
 
   const handleSubmitEditRoom = useCallback(
     async ({ maxUsers, isPrivate, pin }) => {

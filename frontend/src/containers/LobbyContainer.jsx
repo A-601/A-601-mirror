@@ -223,7 +223,7 @@ export default function LobbyContainer() {
 
   return (
     <div style={{ width: '100%', minHeight: '100vh', background: 'transparent', padding: 16 }}>
-      <LiveKitRoom video audio token={token} serverUrl={serverUrl} connect data-lk-theme="default" style={{ height: '100%' }}>
+      <LiveKitRoom video audio token={token} serverUrl={serverUrl} connect data-lk-theme="default" style={{ height: '100%', background: 'transparent' }}>
         {/* stage는 오직 store(currentStage) 기반 */}
         {currentStage === 'role' ? (
           <Roll roleType={effectiveRole} />
