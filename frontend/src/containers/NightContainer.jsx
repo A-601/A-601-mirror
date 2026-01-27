@@ -9,16 +9,27 @@ import Timer from '../components/InGame/Timer'
 import VideoChatLayout from '../components/common/VideoChatLayout'
 import { useParticipants } from '../hooks/lobby/useParticipants'
 import { useLiveKitChat } from '../hooks/lobby/useLiveKitChat'
-import { useAppStore } from '../store'
+import { useAppStore, useRoomStore } from '../store'
 
 import TargetCursor from '../components/common/TargetCursor'
 import ControlBtn from '../components/InGame/controlBtn'
+
+import { gameService } from '../api/services/game.service'
 
 export default function NightContainer() {
   const { participants, myUserId, roomInfo } = useParticipants()
   const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
     currentUserId: myUserId || 'unknown',
   })
+
+  // ✅ roomId 확보 (store 우선, 없으면 roomInfo fallback)
+  const roomIdFromStore = useRoomStore((s) => s.roomId)
+  const roomId = useMemo(() => {
+    const a = String(roomIdFromStore ?? '').trim()
+    if (a) return a
+    const b = String(roomInfo?.roomId ?? '').trim()
+    return b || ''
+  }, [roomIdFromStore, roomInfo?.roomId])
 
   // ✅ role은 store만
   const myRole = useAppStore((s) => s.myRole)
@@ -81,8 +92,18 @@ export default function NightContainer() {
       const clickedId = typeof userId === 'string' ? userId : userId?.identity
       if (!clickedId) return
       if (clickedId === (myUserId || 'unknown')) return
+
+      // ✅ night + ALIEN: 타겟 클릭 시 즉시 publish
+      if (roleType === 'ALIEN') {
+        const rid = String(roomId ?? '').trim()
+        if (!rid) {
+          console.warn('[NightContainer] alienKill: missing roomId')
+          return
+        }
+        gameService.alienKill(rid, clickedId)
+      }
     },
-    [myUserId]
+    [myUserId, roleType, roomId]
   )
 
   const floatingControls = !isChatOpen ? (
