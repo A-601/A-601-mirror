@@ -29,9 +29,7 @@ import java.security.Principal;
 
 import com.project.service.RoomConnectionService; // Import added
 import com.project.dto.RoomConnectResponse; // Import added
-import com.project.dto.ChatMessageDto; // Import added
 import org.springframework.messaging.simp.SimpMessagingTemplate; // Import added
-import java.time.LocalDateTime; // Import added
 
 @Slf4j
 @RestController
@@ -123,12 +121,12 @@ public class RoomController {
     }
 
     @MessageMapping("/room/leave/{roomId}")
-    public void leaveRoomWS(@DestinationVariable String roomId, @Payload RoomIdRequest request, Principal principal) {
+    public void leaveRoomWS(@DestinationVariable String roomId, Principal principal) {
         roomService.handleLeaveRoomWS(roomId, principal.getName());
     }
 
     @MessageMapping("/room/ready/{roomId}")
-    public void readyRoom(@DestinationVariable String roomId, @Payload RoomIdRequest request, Principal principal) {
+    public void readyRoom(@DestinationVariable String roomId, Principal principal) {
         roomService.handleReady(roomId, principal.getName());
     }
 
