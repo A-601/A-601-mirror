@@ -11,7 +11,7 @@ class Plea(BaseModel):
     message: str
 
 class JudgeRequest(BaseModel):
-    roomId: int
+    roomId: str
     day: int
     pleas: List[Plea]
 
