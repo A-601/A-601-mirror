@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Repository
@@ -71,7 +70,7 @@ public class RedisJudgeRepository {
         List<Integer> userIds = userIdsObj.stream()
                 .map(obj -> Integer.parseInt(obj.toString()))
                 .sorted()
-                .collect(Collectors.toList());
+                .toList();
 
         // 2. MGET을 위한 Key 리스트 생성
         List<String> keys = new ArrayList<>();
