@@ -5,6 +5,8 @@ import { useAppStore } from '../../store'
 class GameService {
   introTimer = null
   pirateTimer = null
+  nightResultTimer = null
+  endingTimer = null
 
   clearIntroTimer() {
     if (this.introTimer) {
@@ -20,15 +22,31 @@ class GameService {
     }
   }
 
+  clearNightResultTimer() {
+    if (this.nightResultTimer) {
+      clearTimeout(this.nightResultTimer)
+      this.nightResultTimer = null
+    }
+  }
+
+  clearEndingTimer() {
+    if (this.endingTimer) {
+      clearTimeout(this.endingTimer)
+      this.endingTimer = null
+    }
+  }
+
+  // ✅ GAME_OVER / reset 등에서 한번에 정리용
+  clearAllTimers() {
+    this.clearIntroTimer()
+    this.clearPirateTimer()
+    this.clearNightResultTimer()
+    this.clearEndingTimer()
+  }
+
   // =========================
   // Outgoing Actions (publish)
   // =========================
-
-  /**
-   * ✅ ALIEN 처형 요청
-   * destination: /app/game/action/alien/{roomId}
-   * body: { targetUserId }
-   */
   alienKill(roomId, targetId) {
     const rid = String(roomId ?? '').trim()
     const tid = String(targetId ?? '').trim()
@@ -43,18 +61,28 @@ class GameService {
       return false
     }
 
-    socketService.publish(`/app/game/action/alien/${rid}`, {
-      targetUserId: tid,
-    })
-
+    socketService.publish(`/app/game/action/alien/${rid}`, { targetUserId: tid })
     return true
   }
 
-  /**
-   * ✅ PIRATE 처형 요청
-   * destination: /app/game/action/pirate/{roomId}
-   * body: { targetUserId }
-   */
+  securityPick(roomId, targetId) {
+    const rid = String(roomId ?? '').trim()
+    const tid = String(targetId ?? '').trim()
+
+    if (!rid || !tid) {
+      console.warn('[gameService] securityPick: missing ids', { roomId: rid, targetId: tid })
+      return false
+    }
+
+    if (!socketService.isConnected) {
+      console.warn('[gameService] securityPick: socket not connected')
+      return false
+    }
+
+    socketService.publish(`/app/game/action/security/${rid}`, { targetUserId: tid })
+    return true
+  }
+
   pirateKill(roomId, targetId) {
     const rid = String(roomId ?? '').trim()
     const tid = String(targetId ?? '').trim()
@@ -69,102 +97,142 @@ class GameService {
       return false
     }
 
-    socketService.publish(`/app/game/action/pirate/${rid}`, {
-      targetUserId: tid,
-    })
+    socketService.publish(`/app/game/action/pirate/${rid}`, { targetUserId: tid })
+    return true
+  }
 
+  // ✅ VIDEO_ENGINEER: CCTV 선택
+  // destination: /app/game/action/cctv/{roomId}
+  // body: { targetUserId: "1" }
+  cctvPick(roomId, targetId) {
+    const rid = String(roomId ?? '').trim()
+    const tid = String(targetId ?? '').trim()
+
+    if (!rid || !tid) {
+      console.warn('[gameService] cctvPick: missing ids', { roomId: rid, targetId: tid })
+      return false
+    }
+
+    if (!socketService.isConnected) {
+      console.warn('[gameService] cctvPick: socket not connected')
+      return false
+    }
+
+    socketService.publish(`/app/game/action/cctv/${rid}`, { targetUserId: tid })
     return true
   }
 
   // =========================
   // Incoming Messages
   // =========================
-
-  /**
-   * room topic에서 오는 게임 메시지 처리 (브로드캐스트)
-   */
   handleRoomMessage(message) {
     const { type, data } = message || {}
     const store = useAppStore.getState()
 
     switch (type) {
-      case 'PLAYER_DEATH': {
-        const reason = String(data?.reason ?? '').trim()
-        if (reason !== 'PIRATEKILL') return
+      case 'GAME_OVER': {
+        this.clearAllTimers()
 
-        // 서버는 userId(숫자 문자열)를 줌
-        const targetUserId = String(data?.userId ?? '').trim()
-        if (!targetUserId) return
+        const winnerTeam = String(data?.winnerTeam ?? '').trim()
+        const userList = Array.isArray(data?.userList) ? data.userList : []
 
-        // userId -> nickName 매핑 (lobbySlice.userList 기반)
-        const userList = store.userList || []
-        const found = userList.find((u) => String(u?.userId) === targetUserId)
-        const targetName = found?.nickName ?? `Player${targetUserId}`
+        store.startEnding?.({ winnerTeam, userList })
 
-        // ✅ 결과 정보 저장 + pirate stage 진입
-        store.startPirateResult?.({
-          targetUserId,
-          targetName,
-        })
-
-        // ✅ pirate 화면 10초 유지 후 pendingStage(대개 night)로 이동
-        this.clearPirateTimer()
-        this.pirateTimer = setTimeout(() => {
+        this.clearEndingTimer()
+        this.endingTimer = setTimeout(() => {
           const s = useAppStore.getState()
-          s.completePirateResult?.()
+          s.completeEnding?.()
+        }, 7000)
+
+        return
+      }
+
+      case 'PLAYER_DEATH': {
+        const reason = data?.reason ?? null
+        const scenario = data?.Scenario ?? data?.scenario ?? ''
+
+        // 1) PIRATEKILL
+        if (String(reason ?? '').trim() === 'PIRATEKILL') {
+          const targetUserId = String(data?.userId ?? '').trim()
+          if (!targetUserId) return
+
+          const list = store.userList || []
+          const found = list.find((u) => String(u?.userId) === targetUserId)
+          const targetName = found?.nickName ?? `Player${targetUserId}`
+
+          store.startPirateResult?.({ targetUserId, targetName })
+
+          this.clearPirateTimer()
+          this.pirateTimer = setTimeout(() => {
+            const s = useAppStore.getState()
+            s.completePirateResult?.()
+          }, 10000)
+
+          return
+        }
+
+        // 2) NIGHT 결과 (night일 때만)
+        if (store.currentStage !== 'night') return
+
+        const userId = data?.userId != null ? String(data.userId).trim() : null
+        let userName = null
+
+        if (String(reason ?? '').trim() === 'ALIENKILL' && userId) {
+          const list = store.userList || []
+          const found = list.find((u) => String(u?.userId) === userId)
+          userName = found?.nickName ?? `Player${userId}`
+        }
+
+        store.setPendingStage?.('morning')
+        store.startNightResult?.({ scenario, reason, userId, userName })
+
+        this.clearNightResultTimer()
+        this.nightResultTimer = setTimeout(() => {
+          const s = useAppStore.getState()
+          s.completeNightResult?.()
         }, 10000)
 
         return
       }
 
       case 'GAME_PHASE': {
-        const phase = data?.phase
+        // ✅✅ ending만 차단. lobby에 있어도 phase로 복구 가능해야 함.
+        if (store.currentStage === 'ending') return
 
-        // server timing
+        const phase = data?.phase
         const durationMs = Number(data?.duration ?? 0)
         const timerEnd = Number(data?.timerEnd ?? 0)
 
-        // ✅ timerEnd 우선 저장 (없으면 fallback: now + duration)
         if (Number.isFinite(timerEnd) && timerEnd > 0) {
           store.setTimerEndMs?.(timerEnd)
         } else if (Number.isFinite(durationMs) && durationMs > 0) {
           store.setTimerEndMs?.(Date.now() + durationMs)
         }
 
-        // ✅ duration(ms) -> seconds
         if (Number.isFinite(durationMs) && durationMs > 0) {
           const seconds = Math.max(1, Math.ceil(durationMs / 1000))
           store.setPhaseSeconds?.(seconds)
         }
 
-        // phase -> stage 매핑
-        const phaseToStage = {
-          DAY: 'morning',
-          NIGHT: 'night',
-          DEFENSE: 'ai',
-        }
-
+        const phaseToStage = { DAY: 'morning', NIGHT: 'night', DEFENSE: 'ai' }
         const nextStage = phaseToStage[phase]
         if (!nextStage) return
 
-        // ✅ (핵심) pirate 결과 화면 중이면 즉시 전환 금지 → pendingStage에만 저장
-        if (store.currentStage === 'pirate') {
+        // ✅✅ GAME_START(개인)이 아직 안 와서 isGameStarted=false여도,
+        // 다음 스테이지를 pending으로 저장해두면 GAME_START가 와서 intro 끝날 때 정상 진입 가능
+        if (!store.isGameStarted) {
           store.setPendingStage?.(nextStage)
-          console.log('🎬 GAME_PHASE (pirate hold):', phase, '→ pending:', nextStage)
           return
         }
 
-        // ✅ 인트로(roll 5초) 중이면 stage 전환은 보류하고 pendingStage만 갱신
-        if (store.isIntroRoleShowing) {
+        // ✅ 특수 화면(해적/결과/롤인트로) 중이면 바로 전환하지 말고 pending에 보관
+        if (store.currentStage === 'pirate' || store.currentStage === 'result' || store.isIntroRoleShowing) {
           store.setPendingStage?.(nextStage)
-          console.log('🎬 GAME_PHASE (intro hold):', phase, '→ pending:', nextStage)
           return
         }
 
-        // ✅ 인트로/게이트가 끝났으면 즉시 전환
         if (store.currentStage !== nextStage) {
           store.setStage(nextStage)
-          console.log('🎬 GAME_PHASE:', phase, '→', nextStage)
         }
         return
       }
@@ -174,27 +242,56 @@ class GameService {
     }
   }
 
-  /**
-   * 개인 topic에서 오는 게임 메시지 처리 (DM)
-   */
   handlePersonalMessage(message) {
     const { type, data } = message || {}
     const store = useAppStore.getState()
 
     switch (type) {
       case 'GAME_START': {
-        // ✅ role은 반드시 data로
+        this.clearAllTimers()
+
         store.setGameStarted(data)
 
-        // 5초 동안 roll 유지 후 pendingStage(있으면)로 이동, 없으면 morning
         this.clearIntroTimer()
         this.introTimer = setTimeout(() => {
           const s = useAppStore.getState()
+
+          if (!s.isGameStarted) return
+          if (s.currentStage === 'ending' || s.currentStage === 'lobby') return
+
           const next = s.pendingStage || 'morning'
           s.setStage(next)
           s.finishIntroRole?.()
         }, 5000)
 
+        return
+      }
+
+      // ✅✅ ALIEN_PICK (개인 메시지) → UI로 브로드캐스트 (NightContainer가 듣는 이벤트)
+      case 'ALIEN_PICK': {
+        const targetUserId = String(data?.targetUserId ?? '').trim()
+        const confirmed = Boolean(data?.confirmed ?? false)
+        const byUserId = String(data?.userId ?? '').trim()
+
+        if (targetUserId) store.setAlienPickTarget?.(targetUserId)
+
+        window.dispatchEvent(
+          new CustomEvent('ALIEN_PICK', {
+            detail: { targetUserId, confirmed, userId: byUserId },
+          })
+        )
+        return
+      }
+
+      // ✅ VIDEO_VIEW (개인 메시지) → UI로 브로드캐스트
+      case 'VIDEO_VIEW': {
+        const alien = Boolean(message?.alien ?? data?.alien ?? false)
+
+        window.dispatchEvent(
+          new CustomEvent('VIDEO_VIEW', {
+            detail: { alien },
+          })
+        )
         return
       }
 
