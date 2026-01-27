@@ -35,13 +35,16 @@ backend/help/                # 가끔 생성되는 도움말 문서
 .picketbox/                  # 보안 관련 캐시
 
 # [AI - Python]
-**/__pycache__/
+__pycache__/
 **/venv/
 **/.venv/                     # .venv 형태도 많이 쓰임
 ai/.pytest_cache/
 ai/.ipynb_checkpoints/        # Jupyter Notebook 캐시 파일 (중요!)
 ai/.python-version            # pyenv 설정 파일
 ai/htmlcov/                   # 테스트 커버리지 리포트s
+*.pyc
+*.pyo
+*.pyd
 
 # [AI/Data - 대용량 파일]
 *.pth

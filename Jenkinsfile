@@ -40,6 +40,11 @@ pipeline {
         // Google Auth
         GOOGLE_CLIENT_ID = credentials('GOOGLE_CLIENT_ID')
         GOOGLE_CLIENT_SECRET = credentials('GOOGLE_CLIENT_SECRET')
+
+        // AI Service
+        AI_SERVER_URL=credentials('AI_SERVER_URL')
+        GMS_KEY = credentials('GMS_KEY')
+        OPENAI_BASE_URL = credentials('OPENAI_BASE_URL')
     }
     
     stages {
@@ -129,15 +134,18 @@ SPRING_MAIL_USERNAME=${SPRING_MAIL_USERNAME}
 SPRING_MAIL_PASSWORD=${SPRING_MAIL_PASSWORD}
 GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
 GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+GMS_KEY=${GMS_KEY}
+OPENAI_BASE_URL=${OPENAI_BASE_URL}
+AI_SERVER_URL=${AI_SERVER_URL}
 EOF
                     
                     echo "🐳 Docker Compose 배포..."
 
                     echo "🛑 기존 컨테이너 정리..."
-                    docker ps -a --format "{{.Names}}" | grep -E "backend|frontend" | xargs -r docker rm -f
+                    docker ps -a --format "{{.Names}}" | grep -E "backend|frontend|ai" | xargs -r docker rm -f
                     
                     # 기존 컨테이너 중 배포 대상만 재시작
-                    docker-compose -f docker-compose.prod.yml --env-file .env up -d --build backend frontend
+                    docker-compose -f docker-compose.prod.yml --env-file .env up -d --build backend frontend ai
                     
                     echo "🧹 이미지 정리..."
                     docker image prune -f
