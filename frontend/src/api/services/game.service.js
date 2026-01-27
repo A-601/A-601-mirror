@@ -184,7 +184,6 @@ class GameService {
         }
 
         store.setPendingStage?.('morning')
-
         store.startNightResult?.({ scenario, reason, userId, userName })
 
         this.clearNightResultTimer()
@@ -197,8 +196,8 @@ class GameService {
       }
 
       case 'GAME_PHASE': {
-        if (!store.isGameStarted) return
-        if (store.currentStage === 'lobby' || store.currentStage === 'ending') return
+        // ✅✅ ending만 차단. lobby에 있어도 phase로 복구 가능해야 함.
+        if (store.currentStage === 'ending') return
 
         const phase = data?.phase
         const durationMs = Number(data?.duration ?? 0)
@@ -219,15 +218,15 @@ class GameService {
         const nextStage = phaseToStage[phase]
         if (!nextStage) return
 
-        if (store.currentStage === 'pirate') {
+        // ✅✅ GAME_START(개인)이 아직 안 와서 isGameStarted=false여도,
+        // 다음 스테이지를 pending으로 저장해두면 GAME_START가 와서 intro 끝날 때 정상 진입 가능
+        if (!store.isGameStarted) {
           store.setPendingStage?.(nextStage)
           return
         }
-        if (store.currentStage === 'result') {
-          store.setPendingStage?.(nextStage)
-          return
-        }
-        if (store.isIntroRoleShowing) {
+
+        // ✅ 특수 화면(해적/결과/롤인트로) 중이면 바로 전환하지 말고 pending에 보관
+        if (store.currentStage === 'pirate' || store.currentStage === 'result' || store.isIntroRoleShowing) {
           store.setPendingStage?.(nextStage)
           return
         }
