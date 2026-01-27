@@ -20,4 +20,13 @@ export default defineConfig({
     // 라이브러리 호환용
     global: 'window',
   },
+
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
+    },
+  },
 })

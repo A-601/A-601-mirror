@@ -22,9 +22,11 @@ export const createLobbySlice = (set, get) => ({
 
   isGameStarted: false,
   currentStage: 'lobby',
+  currentTurn: 1, // ⭐ 현재 턴 수 (day)
 
   // ✅ GAME_PHASE duration(ms) → Timer seconds
   phaseSeconds: 60,
+  timerEndMs: null, // ✅ 서버 타이머 종료 시간 (timestamp)
 
   // ✅ Roll 인트로(5초) 게이트용
   isIntroRoleShowing: false,
@@ -118,6 +120,20 @@ export const createLobbySlice = (set, get) => ({
     const n = Number(sec)
     if (!Number.isFinite(n)) return
     set({ phaseSeconds: Math.max(1, Math.floor(n)) })
+  },
+
+  setTimerEndMs: (ms) => {
+    const n = Number(ms)
+    if (!Number.isFinite(n)) return
+    set({ timerEndMs: n })
+  },
+
+  // ⭐ 턴 수 설정
+  setCurrentTurn: (turn) => {
+    const n = Number(turn)
+    if (!Number.isFinite(n) || n < 1) return
+    set({ currentTurn: Math.floor(n) })
+    sessionStorage.setItem('currentTurn', String(Math.floor(n)))
   },
 
   setPendingStage: (stage) => {
@@ -250,11 +266,13 @@ export const createLobbySlice = (set, get) => ({
     const userId = sessionStorage.getItem('userId')
     const role = sessionStorage.getItem('role') || null
     const stage = sessionStorage.getItem('stage') || 'lobby'
+    const turn = sessionStorage.getItem('currentTurn')
 
     set({
       myUserId: userId || null,
       myRole: role,
       currentStage: STAGES.includes(stage) ? stage : 'lobby',
+      currentTurn: turn ? parseInt(turn, 10) : 1,
       isGameStarted: Boolean(role),
 
       isIntroRoleShowing: false,
@@ -278,6 +296,7 @@ export const createLobbySlice = (set, get) => ({
   resetLobby: () => {
     sessionStorage.removeItem('role')
     sessionStorage.removeItem('stage')
+    sessionStorage.removeItem('currentTurn')
     sessionStorage.setItem('stage', 'lobby')
 
     set({
@@ -287,8 +306,10 @@ export const createLobbySlice = (set, get) => ({
       anotherAlien: null,
       isGameStarted: false,
       currentStage: 'lobby',
+      currentTurn: 1,
 
       phaseSeconds: 60,
+      timerEndMs: null,
       isIntroRoleShowing: false,
       pendingStage: null,
 
