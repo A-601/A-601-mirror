@@ -38,20 +38,11 @@ export default function RuleModal({ isOpen, onClose }) {
         {/* Modal Box */}
         <div 
           className="relative bg-[#0c0713e6] rounded-[28px] border border-solid border-[#ff0000] shadow-[0px_4px_34.5px_29px_#53070e8f]"
-          style={{ width: '1237px', height: '784px' }}
+          style={{ width: '937px', height: '584px' }}
         >
-          {/* 닫기 버튼 (X) */}
-          <button
-            type="button"
-            onClick={handleClose}
-            className="absolute top-[30px] right-[30px] w-[40px] h-[40px] text-white text-[30px] hover:text-[#ff0000] transition-colors z-10"
-            aria-label="Close modal"
-          >
-            ×
-          </button>
 
           {/* 콘텐츠 영역 */}
-          <div className="absolute top-[34px] left-[34px] w-[1173px] h-[626px] bg-[#6b6b6b57] rounded-[19px]">
+          <div className="absolute top-[34px] left-[34px] w-[865px] h-[426px] bg-[#6b6b6b57] rounded-[19px]">
             {/* 여기에 룰 설명 콘텐츠가 들어갑니다 */}
             <div className="w-full h-full flex items-center justify-center text-white text-[24px]">
               룰 설명 페이지 {currentIndex + 1}

@@ -1,37 +1,48 @@
-export const createLobbySlice = (set, get) => ({
-  // ========== 상태 ==========
+// src/store/slices/lobbySlice.js
 
-  // 방 정보
+const STAGES = ['lobby', 'role', 'morning', 'night', 'ai', 'pirate', 'result', 'ending']
+
+export const createLobbySlice = (set, get) => ({
+  // ==========================
+  // State
+  // ==========================
   roomInfo: {
     hostId: null,
     title: '',
     currentUsers: 0,
     maxUsers: 8,
-    status: 'WAITING', // WAITING | FULL | ALLREADY
+    status: 'WAITING',
   },
 
-  // 유저 목록
   userList: [],
 
-  // 내 정보
   myUserId: null,
   myRole: null,
   anotherAlien: null,
 
-  // 게임 상태
   isGameStarted: false,
+  currentStage: 'lobby',
 
-  // 연결 상태
+  // ✅ GAME_PHASE duration(ms) → Timer seconds
+  phaseSeconds: 60,
+
+  // ✅ Roll 인트로(5초) 게이트용
+  isIntroRoleShowing: false,
+  pendingStage: null,
+
+  // ✅ PirateResult 표시용
+  pirateTargetUserId: null,
+  pirateTargetName: null,
+
   isConnected: false,
   isConnecting: false,
   error: null,
 
-  // 채팅 메시지
   messages: [],
 
-  // ========== 액션 ==========
-
-
+  // ==========================
+  // Actions
+  // ==========================
   setRoomInfo: (partial) => {
     set((state) => ({
       roomInfo: {
@@ -41,9 +52,7 @@ export const createLobbySlice = (set, get) => ({
     }))
   },
 
-  // GAME_STATUS 메시지 처리
   updateRoomStatus: (data) => {
-    console.log('🔄 updateRoomStatus:', data)
     set({
       roomInfo: {
         hostId: data.hostId,
@@ -56,43 +65,134 @@ export const createLobbySlice = (set, get) => ({
     })
   },
 
-  // GAME_START 메시지 처리
+  // ✅ GAME_START(개인) → role 저장 + stage=role
   setGameStarted: (data) => {
-    console.log('🎮 setGameStarted:', data)
+    const role = data?.role ?? null
+    const another = data?.another || null
+
+    sessionStorage.setItem('role', role ?? '')
+    sessionStorage.setItem('stage', 'role')
+
     set({
       isGameStarted: true,
-      myRole: data.role,
-      anotherAlien: data.another || null,
+      myRole: role,
+      anotherAlien: another,
+      currentStage: 'role',
+
+      isIntroRoleShowing: true,
+      pendingStage: null,
     })
   },
 
-  // 채팅 메시지 추가
+  setStage: (stage) => {
+    const next = String(stage ?? '').trim()
+    if (!STAGES.includes(next)) return
+    sessionStorage.setItem('stage', next)
+    set({ currentStage: next })
+  },
+
+  setPhaseSeconds: (sec) => {
+    const n = Number(sec)
+    if (!Number.isFinite(n)) return
+    set({ phaseSeconds: Math.max(1, Math.floor(n)) })
+  },
+
+  setPendingStage: (stage) => {
+    const next = String(stage ?? '').trim()
+    if (!STAGES.includes(next)) return
+    set({ pendingStage: next })
+  },
+
+  finishIntroRole: () =>
+    set({
+      isIntroRoleShowing: false,
+      pendingStage: null,
+    }),
+
+  // ✅ PLAYER_DEATH(PIRATEKILL) 수신 시 호출
+  startPirateResult: ({ targetUserId, targetName }) => {
+    const tid = String(targetUserId ?? '').trim()
+    const tname = String(targetName ?? '').trim() || '누군가'
+
+    set({
+      pirateTargetUserId: tid || null,
+      pirateTargetName: tname,
+      currentStage: 'pirate',
+    })
+  },
+
+  // ✅ 10초 후 game.service.js에서 호출됨
+  completePirateResult: () => {
+    const s = get()
+    const next = s.pendingStage || 'night'
+
+    set({
+      currentStage: next,
+      pendingStage: null,
+      pirateTargetUserId: null,
+      pirateTargetName: null,
+    })
+  },
+
   addChatMessage: (message) => {
     set((state) => ({
       messages: [...state.messages.slice(-99), message],
     }))
   },
 
-  // 내 userId 설정
-  setMyUserId: (userId) => set({ myUserId: userId }),
+  setMyUserId: (userId) => {
+    if (userId) sessionStorage.setItem('userId', userId)
+    set({ myUserId: userId })
+  },
 
-  // 연결 상태
   setConnecting: () => set({ isConnecting: true, error: null }),
   setConnected: () => set({ isConnected: true, isConnecting: false }),
   setDisconnected: () => set({ isConnected: false, isConnecting: false }),
   setError: (error) => set({ error, isConnecting: false }),
 
-  // 초기화 (방 나갈 때)
-  resetLobby: () =>
+  restoreFromSession: () => {
+    const userId = sessionStorage.getItem('userId')
+    const role = sessionStorage.getItem('role') || null
+    const stage = sessionStorage.getItem('stage') || 'lobby'
+
+    set({
+      myUserId: userId || null,
+      myRole: role,
+      currentStage: STAGES.includes(stage) ? stage : 'lobby',
+      isGameStarted: Boolean(role),
+
+      isIntroRoleShowing: false,
+      pendingStage: null,
+
+      pirateTargetUserId: null,
+      pirateTargetName: null,
+    })
+  },
+
+  resetLobby: () => {
+    sessionStorage.removeItem('role')
+    sessionStorage.removeItem('stage')
+    sessionStorage.setItem('stage', 'lobby')
+
     set({
       roomInfo: { hostId: null, title: '', currentUsers: 0, maxUsers: 8, status: 'WAITING' },
       userList: [],
       myRole: null,
       anotherAlien: null,
       isGameStarted: false,
+      currentStage: 'lobby',
+
+      phaseSeconds: 60,
+      isIntroRoleShowing: false,
+      pendingStage: null,
+
+      pirateTargetUserId: null,
+      pirateTargetName: null,
+
       isConnected: false,
       isConnecting: false,
       messages: [],
       error: null,
-    }),
+    })
+  },
 })
