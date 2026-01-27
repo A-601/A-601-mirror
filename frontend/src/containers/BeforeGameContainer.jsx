@@ -1,18 +1,18 @@
 // BeforeGameContainer.jsx
-import { useCallback, useState } from 'react'; // ✅ useMemo 추가
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'; // ✅ useMemo 추가
+import { useNavigate } from 'react-router-dom';
 
-import ControlBar from '../components/Lobby/ControlBar'
-import LobbyHeader from '../components/Lobby/LobbyHeader'
-import EditRoomModal from '../components/modal/editRoomModal'
+import ControlBar from '../components/Lobby/ControlBar';
+import LobbyHeader from '../components/Lobby/LobbyHeader';
+import EditRoomModal from '../components/modal/editRoomModal';
 
-import VideoChatLayout from '../components/common/VideoChatLayout'
-import { useLiveKitChat } from '../hooks/lobby/useLiveKitChat'
-import { useParticipants } from '../hooks/lobby/useParticipants'
+import VideoChatLayout from '../components/common/VideoChatLayout';
+import { useLiveKitChat } from '../hooks/lobby/useLiveKitChat';
+import { useParticipants } from '../hooks/lobby/useParticipants';
 
-import { lobbyService } from '../api/services/lobby.service'
-import { lobbyManager } from '../hooks/lobby/lobbyManager'
-import { useAppStore, useRoomStore } from '../store'
+import { lobbyService } from '../api/services/lobby.service';
+import { lobbyManager } from '../hooks/lobby/lobbyManager';
+import { useAppStore, useRoomStore } from '../store';
 
 export default function BeforeGameContainer({ roomId }) {
   const navigate = useNavigate()
