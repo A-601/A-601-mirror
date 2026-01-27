@@ -1,16 +1,25 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckOutlined, CloseOutlined } from "@ant-design/icons";
 
-const profileImages = Array.from({ length: 8 }, (_, i) => ({
-  id: i + 1,
-  src: `/src/assets/${i + 1}.webp`,
-  name: `Profile ${i + 1}`,
-}));
+const assetUrls = import.meta.glob("/src/assets/*.webp", {
+  eager: true,
+  as: "url",
+});
+
+const profileImages = Array.from({ length: 8 }, (_, i) => {
+  const id = i + 1;
+  const key = `/src/assets/${id}.webp`;
+  return {
+    id,
+    src: assetUrls[key], // 배포에서도 동작하는 실제 URL
+    name: `Profile ${id}`,
+  };
+});
 
 export default function SelectProfileModal({ isOpen, onSelect, onClose }) {
   const [selectedId, setSelectedId] = useState(null);
 
-  // ✅ (1) 모달 오픈 시, 이미지 preload + decode 완료된 것만 표시
+  // 모달 오픈 시, 이미지 preload + decode 완료된 것만 표시
   const [readyMap, setReadyMap] = useState(() => ({})); // { [id]: true }
   const [errorMap, setErrorMap] = useState(() => ({})); // { [id]: true }
 
@@ -27,12 +36,11 @@ export default function SelectProfileModal({ isOpen, onSelect, onClose }) {
       try {
         await new Promise((resolve, reject) => {
           const im = new Image();
-          im.onload = resolve;
-          im.onerror = reject;
+          im.onload = () => resolve();
+          im.onerror = () => reject(new Error(`Image load failed: ${img.src}`));
           im.src = img.src;
         });
 
-        // decode() 지원 브라우저에서는 디코딩까지 확정
         const im2 = new Image();
         im2.src = img.src;
         if (im2.decode) {
@@ -86,17 +94,19 @@ export default function SelectProfileModal({ isOpen, onSelect, onClose }) {
                 className={`
                   relative cursor-pointer transition-all duration-300 ease-out
                   w-[100px] h-[100px] rounded-full border-2 flex items-center justify-center overflow-hidden
-                  ${selectedId === img.id
-                    ? "border-[#ff0000] scale-115 shadow-[0_0_20px_rgba(255,0,0,0.9)]"
-                    : "border-[#ff0000]/20 hover:border-[#ff0000]/60 scale-100"}
+                  ${
+                    selectedId === img.id
+                      ? "border-[#ff0000] scale-115 shadow-[0_0_20px_rgba(255,0,0,0.9)]"
+                      : "border-[#ff0000]/20 hover:border-[#ff0000]/60 scale-100"
+                  }
                 `}
               >
-                {/* ✅ 로딩 전: 스켈레톤 */}
+                {/* 로딩 전: 스켈레톤 */}
                 {!ready && !errored && (
                   <div className="absolute inset-0 rounded-full bg-white/5 animate-pulse" />
                 )}
 
-                {/* ✅ 에러: 대체 UI */}
+                {/* 에러: 대체 UI */}
                 {errored && (
                   <div className="w-[90%] h-[90%] rounded-full bg-[#1a0b0b] border border-[#ff0000]/40 flex items-center justify-center text-white/60 text-[12px]">
                     이미지 오류
