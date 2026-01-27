@@ -1,4 +1,4 @@
-// src/containers/IngameContainer.jsx
+// src/containers/NightContainer.jsx
 import { useCallback, useMemo, useState, useEffect } from 'react'
 import { MessageCircle } from 'lucide-react'
 
@@ -9,7 +9,6 @@ import Timer from '../components/InGame/Timer'
 import VideoChatLayout from '../components/common/VideoChatLayout'
 import { useParticipants } from '../hooks/lobby/useParticipants'
 import { useLiveKitChat } from '../hooks/lobby/useLiveKitChat'
-import { useSessionStorageValue } from '../hooks/lobby/useSessionStorageValue'
 import { useAppStore } from '../store'
 
 import TargetCursor from '../components/common/TargetCursor'
@@ -21,9 +20,9 @@ export default function NightContainer() {
     currentUserId: myUserId || 'unknown',
   })
 
+  // ✅ role은 store만
   const myRole = useAppStore((s) => s.myRole)
-  const sessionRole = useSessionStorageValue('role', null)
-  const roleType = useMemo(() => (myRole ?? sessionRole ?? 'HUMAN'), [myRole, sessionRole])
+  const roleType = useMemo(() => myRole ?? 'HUMAN', [myRole])
 
   const [selectedUserId, setSelectedUserId] = useState(null)
   const [isChatOpen, setIsChatOpen] = useState(false)
@@ -31,7 +30,6 @@ export default function NightContainer() {
   const [isRuleOpen, setIsRuleOpen] = useState(false)
   const [isRoleOpen, setIsRoleOpen] = useState(false)
 
-  // ✅ 오버레이 표시 상태
   const [isOverlayVisible, setIsOverlayVisible] = useState(true)
 
   const toggleChat = useCallback(() => setIsChatOpen((p) => !p), [])
@@ -40,7 +38,8 @@ export default function NightContainer() {
   const openMyRole = useCallback(() => setIsRoleOpen(true), [])
   const closeMyRole = useCallback(() => setIsRoleOpen(false), [])
 
-  // 역할별 오버레이 설정
+  const phaseSeconds = useAppStore((s) => s.phaseSeconds)
+
   const roleOverlayConfig = useMemo(
     () => ({
       ALIEN: {
@@ -64,7 +63,6 @@ export default function NightContainer() {
 
   const overlay = roleOverlayConfig[roleType] ?? null
 
-  // ✅ roleType(또는 overlay)가 바뀌면: 오버레이를 다시 보여주고 5초 후 숨김
   useEffect(() => {
     if (!overlay) {
       setIsOverlayVisible(false)
@@ -73,7 +71,6 @@ export default function NightContainer() {
 
     setIsOverlayVisible(true)
     const t = setTimeout(() => setIsOverlayVisible(false), 5000)
-
     return () => clearTimeout(t)
   }, [overlay, roleType])
 
@@ -127,12 +124,10 @@ export default function NightContainer() {
       )}
 
       <div className="w-full flex items-center justify-center pt-4">
-        <Timer initialSeconds={60} />
+        <Timer initialSeconds={phaseSeconds} />
       </div>
 
-      {/* VideoChatLayout을 덮는 중앙 오버레이 + 레이아웃 */}
       <div className="relative w-full">
-        {/* ✅ 5초 후 자동으로 사라지는 오버레이 */}
         {overlay && isOverlayVisible && (
           <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center -translate-y-10 -translate-x-2">
             <div

@@ -76,13 +76,6 @@ const UserCam = memo(({ participant, isSelected, onClick }) => {
   // ✅ 렌더/타겟 인식 로그
   useEffect(() => {
     if (!participant) return
-    console.log('[UserCam] render', {
-      identity: participant.identity,
-      isLocal,
-      classTarget: 'cursor-target',
-      isVideoMuted,
-      isAudioMuted,
-    })
   }, [participant, isLocal, isVideoMuted, isAudioMuted])
 
   const handleClick = useCallback(() => {
@@ -145,7 +138,7 @@ const UserCam = memo(({ participant, isSelected, onClick }) => {
 
     if (audioTrack?.track) {
       audioTrack.track.attach(audioElement)
-      console.log('[UserCam] 🎤 audio attached', nickname)
+
     }
 
     return () => {

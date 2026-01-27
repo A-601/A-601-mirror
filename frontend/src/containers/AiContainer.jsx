@@ -1,6 +1,7 @@
 // src/components/InGame/AiContainer.jsx
 import { useState, useCallback } from 'react'
 import SpeechRecognition from 'react-speech-recognition'
+import { useAppStore } from '../store'
 
 import SpeakAi from '../components/InGame/speakAi'
 import WriteAi from '../components/InGame/writeAi'
@@ -22,6 +23,8 @@ export default function AiContainer() {
     hover:scale-105
     active:scale-95
   `
+
+  const phaseSeconds = useAppStore((s) => s.phaseSeconds)
 
   const handleExpire = useCallback(() => {
     // ✅ 이미 waiting/result면 아무것도 하지 않음 (중복 전환 방지)
@@ -45,7 +48,7 @@ export default function AiContainer() {
   return (
     <div className="fixed inset-0 z-[9999] flex flex-col items-center">
       <div className="mt-[40px] mb-[30px]">
-        <Timer initialSeconds={60} onExpire={handleExpire} />
+        <Timer initialSeconds={phaseSeconds} onExpire={handleExpire} />
       </div>
 
       <div className="relative flex items-center justify-center w-full flex-1">

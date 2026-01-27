@@ -1,4 +1,4 @@
-// src/containers/IngameContainer.jsx
+// src/containers/MorningContainer.jsx (파일명은 너 프로젝트에 맞춰 유지)
 import { useCallback, useMemo, useState } from 'react'
 import { MessageCircle } from 'lucide-react'
 
@@ -9,12 +9,10 @@ import Timer from '../components/InGame/Timer'
 import VideoChatLayout from '../components/common/VideoChatLayout'
 import { useParticipants } from '../hooks/lobby/useParticipants'
 import { useLiveKitChat } from '../hooks/lobby/useLiveKitChat'
-import { useSessionStorageValue } from '../hooks/lobby/useSessionStorageValue'
 import { useAppStore } from '../store'
 
 import TargetCursor from '../components/common/TargetCursor'
 import PirateModal from '../components/modal/pirateModal'
-
 import ControlBtn from '../components/InGame/controlBtn'
 
 export default function MorningContainer() {
@@ -23,9 +21,9 @@ export default function MorningContainer() {
     currentUserId: myUserId || 'unknown',
   })
 
+  // ✅ role은 store만
   const myRole = useAppStore((s) => s.myRole)
-  const sessionRole = useSessionStorageValue('role', null)
-  const roleType = useMemo(() => (myRole ?? sessionRole ?? 'HUMAN'), [myRole, sessionRole])
+  const roleType = useMemo(() => myRole ?? 'HUMAN', [myRole])
 
   const [selectedUserId, setSelectedUserId] = useState(null)
   const [isChatOpen, setIsChatOpen] = useState(false)
@@ -41,6 +39,8 @@ export default function MorningContainer() {
   const closeMyRole = useCallback(() => setIsRoleOpen(false), [])
   const closePirate = useCallback(() => setIsPirateOpen(false), [])
 
+  const phaseSeconds = useAppStore((s) => s.phaseSeconds)
+
   const handleSelectUser = useCallback(
     (userId) => {
       setSelectedUserId(userId)
@@ -54,7 +54,6 @@ export default function MorningContainer() {
     [roleType, myUserId]
   )
 
-  // ✅ 채팅 버튼만 floating (중복 렌더 제거)
   const floatingControls = !isChatOpen ? (
     <div className="fixed right-6 bottom-6 z-50">
       <button
@@ -94,7 +93,7 @@ export default function MorningContainer() {
       )}
 
       <div className="w-full flex items-center justify-center pt-4">
-        <Timer initialSeconds={60} />
+        <Timer initialSeconds={phaseSeconds} />
       </div>
 
       <VideoChatLayout
@@ -110,7 +109,6 @@ export default function MorningContainer() {
         height="calc(100vh - 120px)"
         padding={16}
         floatingControls={floatingControls}
-        // ✅ BeforeGameContainer처럼 “자리 차지”하는 하단 영역으로 삽입
         childrenBottom={
           <div className="w-full flex justify-center pt-4 pb-6">
             <ControlBtn onOpenRule={openRule} onOpenRole={openMyRole} />
