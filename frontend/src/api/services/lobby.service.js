@@ -26,19 +26,17 @@ class LobbyService {
     const userId = getSessionUserId()
     console.log('🚪 로비 입장:', { roomId, userId })
 
-    // 로비 진입 시 stage를 lobby로
     useAppStore.getState().setStage('lobby')
 
-    // 1) 방 전체 메시지
     socketService.subscribe(`/topic/room/${roomId}`, (message) => {
       this.handleRoomMessage(message)
     })
 
-    // 2) 개인 메시지
     if (userId) {
       socketService.subscribe(`/topic/room/${roomId}/${userId}`, (message) => {
         this.handlePersonalMessage(message)
       })
+      console.log('개인 성공')
     } else {
       console.warn('⚠️ userId가 없어 개인 메시지 구독을 건너뜁니다.')
     }
@@ -47,9 +45,10 @@ class LobbyService {
   handleRoomMessage(message) {
     const { type, data } = message || {}
     const store = useAppStore.getState()
-    console.log("전체:", message)
-    // ✅ 게임 시작 이후의 “게임 관련”은 전부 gameService로 위임
-    if (type === 'GAME_PHASE') {
+    console.log('전체:', message)
+
+    // ✅ 게임 메시지 위임 확장
+    if (type === 'GAME_PHASE' || type === 'PLAYER_DEATH') {
       gameService.handleRoomMessage(message)
       return
     }
@@ -73,16 +72,14 @@ class LobbyService {
         break
 
       default:
-        // 로비에서 필요 없는 타입이면 무시(또는 로그만)
-        // console.log('📩 (Lobby) ignore:', message)
         break
     }
   }
 
   handlePersonalMessage(message) {
     const { type } = message || {}
-    console.log("개인:", message)
-    // ✅ 게임 시작 이후 개인 게임 메시지도 gameService가 처리
+    console.log('개인:', message)
+
     if (type === 'GAME_START') {
       gameService.handlePersonalMessage(message)
       return
@@ -101,7 +98,7 @@ class LobbyService {
         break
 
       default:
-        // console.log('📬 (Lobby) ignore personal:', message)
+        console.log('📬 (Lobby) ignore personal:', message)
         break
     }
   }
