@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class GameStartResponse {
-    private MessageType type; // MessageType.GAME_START
+    private MessageType type;
     private GameStartData data;
 
     @Getter
