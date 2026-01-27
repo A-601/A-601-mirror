@@ -21,7 +21,7 @@ export default function VideoChatLayout({
 }) {
   return (
     <>
-      <div style={{ display: 'flex', gap: 16, height, padding }}>
+      <div style={{ display: 'flex', gap: 16, height, padding, background: 'none', }}>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, transition: 'all 0.3s ease' }}>
           <VideoGrid
             participants={participants}

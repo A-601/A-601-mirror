@@ -12,7 +12,7 @@ const useStyles = createStyles(() => ({
     height: '100%',
     background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)',
     borderRadius: 8,
-    boxShadow: '0px 0px 26px #7a0606',
+    boxShadow: '0px 0px 50px #7a0606',
     border: '1px solid #FF0000',
     transition: 'all 0.3s',
     overflow: 'hidden',

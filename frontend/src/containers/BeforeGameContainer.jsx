@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { useNavigate } from 'react-router-dom' 
 
 import LobbyHeader from '../components/Lobby/LobbyHeader'
 import ControlBar from '../components/Lobby/ControlBar'
@@ -13,6 +14,7 @@ import { lobbyManager } from '../hooks/lobby/lobbyManager'
 import { useAppStore, useRoomStore } from '../store'
 
 export default function BeforeGameContainer({ roomId }) {
+  const navigate = useNavigate()  
   const { participants, myUserId, roomInfo } = useParticipants()
   const { messages: lkMessages, send: sendMessage } = useLiveKitChat({ currentUserId: myUserId || 'unknown' })
 
@@ -64,10 +66,17 @@ export default function BeforeGameContainer({ roomId }) {
     lobbyService.startGame(roomId)
   }, [roomId, allReady])
 
-  const handleLeave = useCallback(() => {
+  const handleLeave = useCallback(async () => {
     if (!roomId) return
-    lobbyService.leaveRoom(roomId)
-  }, [roomId])
+
+    try {
+      lobbyService.leaveRoom(roomId) 
+    } catch (e) {
+      console.error('leaveRoom 실패:', e)
+    } finally {
+      navigate('/main', { replace: true }) 
+    }
+  }, [roomId, navigate])
 
   return (
     <>

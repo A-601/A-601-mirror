@@ -257,6 +257,9 @@ import MorningContainer from './MorningContainer'
 import BeforeGameContainer from './BeforeGameContainer'
 import PirateResult from '../components/InGame/pirateResult'
 import Ai from './AIContainer'
+import NightContainer from './NightContainer'
+import NightResultContainer from './NightResultContainer'
+import Ending from '../components/InGame/ending'
 
 import { DeviceSettingModal } from '../components/modal/DeviceSettingModal'
 
@@ -481,8 +484,8 @@ export default function LobbyContainer({ screen = 'lobby', roleOverride = null }
   return (
     <div style={{ width: '100%', minHeight: '100vh', background: 'transparent', padding: 16 }}>
       <LiveKitRoom video audio token={token} serverUrl={serverUrl} connect data-lk-theme="default" style={{ height: '100%' }}>
-        {/* ⭐ effectiveScreen으로 변경 */}
-        {effectiveScreen === 'role' ? (
+        {/* stage에 따라 "내부 컴포넌트만" 전환 */}
+        {screen === 'role' ? (
           <Roll roleType={effectiveRole} />
         ) : effectiveScreen === 'pirate' ? (
           <PirateResult />
@@ -490,7 +493,14 @@ export default function LobbyContainer({ screen = 'lobby', roleOverride = null }
           <MorningContainer />
         ) : effectiveScreen === 'ai' ? (
           <Ai />
-        ) : (
+        ) : screen === 'night' ? (
+          <NightContainer />
+        ) : screen === 'result' ? (
+          <NightResultContainer />
+        ) : screen === 'ending' ? (
+          <Ending />
+        )
+        : (
           <BeforeGameContainer roomId={roomId} />
         )}
 
