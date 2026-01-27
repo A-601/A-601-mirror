@@ -11,16 +11,8 @@ class SocketService {
   }
 
   connect({ accessToken, roomId, password, onConnected, onError }) {
-    console.log('[ws] connect() called:', {
-      socketUrl: SOCKET_URL,
-      hasAccessToken: Boolean(accessToken),
-      roomId,
-      hasPassword: Boolean(password),
-    })
-
     this.client = new Client({
       webSocketFactory: () => {
-        console.log('[ws] webSocketFactory()')
         return new SockJS(SOCKET_URL)
       },
       connectHeaders: {
@@ -33,10 +25,6 @@ class SocketService {
     })
 
     this.client.onConnect = (frame) => {
-      console.log('[ws] onConnect ✅', {
-        connected: this.client?.connected,
-        headers: frame?.headers,
-      })
       onConnected?.()
     }
 
@@ -96,13 +84,8 @@ class SocketService {
     const subscription = this.client.subscribe(topic, (message) => {
       const raw = message?.body
 
-      // 수신 로그 (raw)
-      console.log('[ws] recv 📩', { topic, raw })
-
       try {
         const parsed = JSON.parse(raw)
-        // 수신 로그 (parsed)
-        console.log('[ws] recv parsed ✅', { topic, parsed })
 
         handler(parsed)
       } catch (e) {
@@ -140,11 +123,9 @@ class SocketService {
   }
 
   disconnect() {
-    console.log('[ws] disconnect()')
 
     this.subscriptions.forEach((sub, topic) => {
       try {
-        console.log('[ws] unsubscribe:', topic)
         sub.unsubscribe()
       } catch (e) {
         console.warn('[ws] unsubscribe failed (ignored):', topic, e)

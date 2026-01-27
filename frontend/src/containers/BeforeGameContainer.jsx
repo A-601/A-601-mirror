@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react'
-import { useNavigate } from 'react-router-dom' 
+// BeforeGameContainer.jsx
+import { useCallback, useMemo, useState } from 'react'   // ✅ useMemo 추가
+import { useNavigate } from 'react-router-dom'
 
 import LobbyHeader from '../components/Lobby/LobbyHeader'
 import ControlBar from '../components/Lobby/ControlBar'
@@ -14,7 +15,7 @@ import { lobbyManager } from '../hooks/lobby/lobbyManager'
 import { useAppStore, useRoomStore } from '../store'
 
 export default function BeforeGameContainer({ roomId }) {
-  const navigate = useNavigate()  
+  const navigate = useNavigate()
   const { participants, myUserId, roomInfo } = useParticipants()
   const { messages: lkMessages, send: sendMessage } = useLiveKitChat({ currentUserId: myUserId || 'unknown' })
 
@@ -26,10 +27,24 @@ export default function BeforeGameContainer({ roomId }) {
 
   const [isEditRoomModalOpen, setIsEditRoomModalOpen] = useState(false)
 
-  const isHost = roomInfo.hostId === myUserId
-  const myInfo = userList.find((u) => u.userId === myUserId)
-  const isReady = myInfo?.isReady || false
-  const allReady = roomInfo.status === 'ALLREADY'
+  const isHost = String(roomInfo.hostId) === String(myUserId) // ✅ 타입 섞임 대비
+  const myInfo = userList.find((u) => String(u.userId) === String(myUserId))
+  const isReady = Boolean(myInfo?.isReady)
+
+  // ✅ 여기부터가 핵심: 전원 준비 완료 계산
+  const maxUsers = Number(roomInfo.maxUsers ?? 0)
+  const currentUsers = Number(roomInfo.currentUsers ?? userList.length ?? 0)
+
+  const readyCount = useMemo(() => {
+    return (userList ?? []).filter((u) => u?.isReady === true).length
+  }, [userList])
+
+  const allReady = useMemo(() => {
+    // "모두 준비" = (현재 인원 꽉 참) && (readyCount == maxUsers) && (maxUsers 유효)
+    if (!Number.isFinite(maxUsers) || maxUsers <= 0) return false
+    if (currentUsers !== maxUsers) return false
+    return readyCount === maxUsers
+  }, [readyCount, currentUsers, maxUsers])
 
   const handleSelectUser = useCallback((userId) => setSelectedUserId(userId), [])
   const handleToggleChat = useCallback(() => setIsChatOpen((p) => !p), [])
@@ -63,24 +78,28 @@ export default function BeforeGameContainer({ roomId }) {
   const handleStartGame = useCallback(() => {
     if (!roomId) return
     if (!allReady) return
-    lobbyService.startGame(roomId)
+    lobbyService.startGame(roomId) // ✅ 여기서 publish(/app/rooms/start/{roomId}) 나감
   }, [roomId, allReady])
 
   const handleLeave = useCallback(async () => {
     if (!roomId) return
-
     try {
-      lobbyService.leaveRoom(roomId) 
+      lobbyService.leaveRoom(roomId)
     } catch (e) {
       console.error('leaveRoom 실패:', e)
     } finally {
-      navigate('/main', { replace: true }) 
+      navigate('/main', { replace: true })
     }
   }, [roomId, navigate])
 
   return (
     <>
-      <LobbyHeader title={roomInfo.title || '로비'} currentUsers={roomInfo.currentUsers} maxUsers={roomInfo.maxUsers} isHost={isHost} />
+      <LobbyHeader
+        title={roomInfo.title || '로비'}
+        currentUsers={roomInfo.currentUsers}
+        maxUsers={roomInfo.maxUsers}
+        isHost={isHost}
+      />
 
       <VideoChatLayout
         participants={participants}
@@ -98,15 +117,11 @@ export default function BeforeGameContainer({ roomId }) {
           <ControlBar
             isHost={isHost}
             isReady={isReady}
-            allReady={allReady}
-            onDeviceSetting={() => {
-              // DeviceSettingModal은 LobbyContainer(Shell) 내부에 있으므로 여기서는 이벤트만 쏘는 방식 추천.
-              // 당장 빠르게 하려면 window 이벤트로 처리:
-              window.dispatchEvent(new Event('open-device-setting'))
-            }}
+            allReady={allReady} // ✅ 전원 준비 완료 계산값 전달
+            onDeviceSetting={() => window.dispatchEvent(new Event('open-device-setting'))}
             onRoomSetting={handleRoomSetting}
             onReadyToggle={handleReadyToggle}
-            onStartGame={handleStartGame}
+            onStartGame={handleStartGame} // ✅ 방장 버튼 클릭 시 startGame 호출
             onLeave={handleLeave}
           />
         }

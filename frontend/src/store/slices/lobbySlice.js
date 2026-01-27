@@ -1,137 +1,44 @@
-// export const createLobbySlice = (set, get) => ({
+// src/store/slices/lobbySlice.js
 
-//   // 방 정보
-//   roomInfo: {
-//     hostId: null,
-//     title: '',
-//     currentUsers: 0,
-//     maxUsers: 8,
-//     status: 'WAITING', // WAITING | FULL | ALLREADY
-//   },
-
-//   // 유저 목록
-//   userList: [],
-
-//   // 내 정보
-//   myUserId: null,
-//   myRole: null,
-//   anotherAlien: null,
-
-//   // 게임 상태
-//   isGameStarted: false,
-
-//   // 연결 상태
-//   isConnected: false,
-//   isConnecting: false,
-//   error: null,
-
-//   // 채팅 메시지
-//   messages: [],
-
-
-//   // ========== 액션 ==========
-
-//   setRoomInfo: (partial) => {
-//     set((state) => ({
-//       roomInfo: {
-//         ...state.roomInfo,
-//         ...(partial ?? {}),
-//       },
-//     }))
-//   },
-
-//   // GAME_STATUS 메시지 처리
-//   updateRoomStatus: (data) => {
-//     console.log('🔄 updateRoomStatus:', data)
-//     set({
-//       roomInfo: {
-//         hostId: data.hostId,
-//         title: data.title,
-//         currentUsers: data.currentUsers,
-//         maxUsers: data.maxUsers,
-//         status: data.status,
-//       },
-//       userList: data.userList || [],
-//     })
-//   },
-
-//   // GAME_START 메시지 처리
-//   setGameStarted: (data) => {
-//     console.log('🎮 setGameStarted:', data)
-//     set({
-//       isGameStarted: true,
-//       myRole: data.role,
-//       anotherAlien: data.another || null,
-//     })
-//   },
-
-//   // 채팅 메시지 추가
-//   addChatMessage: (message) => {
-//     set((state) => ({
-//       messages: [...state.messages.slice(-99), message],
-//     }))
-//   },
-
-//   // 내 userId 설정
-//   setMyUserId: (userId) => set({ myUserId: userId }),
-
-//   // 연결 상태
-//   setConnecting: () => set({ isConnecting: true, error: null }),
-//   setConnected: () => set({ isConnected: true, isConnecting: false }),
-//   setDisconnected: () => set({ isConnected: false, isConnecting: false }),
-//   setError: (error) => set({ error, isConnecting: false }),
-
-//   // 초기화 (방 나갈 때)
-//   resetLobby: () =>
-//     set({
-//       roomInfo: { hostId: null, title: '', currentUsers: 0, maxUsers: 8, status: 'WAITING' },
-//       userList: [],
-//       myRole: null,
-//       anotherAlien: null,
-//       isGameStarted: false,
-//       isConnected: false,
-//       isConnecting: false,
-//       messages: [],
-//       error: null,
-//     }),
-// })
-
-// src/stores/slices/lobbySlice.js
+const STAGES = ['lobby', 'role', 'morning', 'night', 'ai', 'pirate', 'result', 'ending']
 
 export const createLobbySlice = (set, get) => ({
-  // ========== 상태 ==========
-
-  // 방 정보
+  // ==========================
+  // State
+  // ==========================
   roomInfo: {
     hostId: null,
     title: '',
     currentUsers: 0,
     maxUsers: 8,
-    status: 'WAITING', // WAITING | FULL | ALLREADY
+    status: 'WAITING',
   },
 
-  // 유저 목록
   userList: [],
 
-  // 내 정보
   myUserId: null,
   myRole: null,
   anotherAlien: null,
 
-  // 게임 상태
   isGameStarted: false,
-  currentStage: 'lobby', // ⭐ 추가: 'lobby' | 'role' | 'morning'
+  currentStage: 'lobby',
 
-  // 연결 상태
+  // ✅ GAME_PHASE duration(ms) → Timer seconds
+  phaseSeconds: 60,
+
+  // ✅ Roll 인트로(5초) 게이트용
+  isIntroRoleShowing: false,
+  pendingStage: null, // intro 중 들어온 다음 stage 저장
+
   isConnected: false,
   isConnecting: false,
   error: null,
 
-  // 채팅 메시지
   messages: [],
 
-  // ========== 액션 ==========
-
+  // ==========================
+  // Actions
+  // ==========================
   setRoomInfo: (partial) => {
     set((state) => ({
       roomInfo: {
@@ -141,9 +48,7 @@ export const createLobbySlice = (set, get) => ({
     }))
   },
 
-  // GAME_STATUS 메시지 처리
   updateRoomStatus: (data) => {
-    console.log('🔄 updateRoomStatus:', data)
     set({
       roomInfo: {
         hostId: data.hostId,
@@ -156,72 +61,94 @@ export const createLobbySlice = (set, get) => ({
     })
   },
 
-  // GAME_START 메시지 처리 (⭐ sessionStorage 동기화 추가)
+  // ✅ GAME_START(개인) → role 저장 + stage=role
   setGameStarted: (data) => {
-    console.log('🎮 setGameStarted:', data)
-    
-    const role = data.role
-    const another = data.another || null
+    const role = data?.role ?? null
+    const another = data?.another || null
 
-    // ⭐ sessionStorage 동기화
-    sessionStorage.setItem('role', role)
-    sessionStorage.setItem('stage', 'role') // 역할 공개 단계로 전환
-    
+    // (선택) 새로고침 복원 원하면 남김
+    sessionStorage.setItem('role', role ?? '')
+    sessionStorage.setItem('stage', 'role')
+
     set({
       isGameStarted: true,
       myRole: role,
       anotherAlien: another,
       currentStage: 'role',
+
+      // ✅ 게임 시작 시 인트로 게이트 ON
+      isIntroRoleShowing: true,
+      pendingStage: null,
     })
   },
 
-  // ⭐ 단계(stage) 변경
+  // ✅ stage 변경: lobbySlice의 currentStage만 바꿈
   setStage: (stage) => {
-    console.log('🎬 단계 변경:', stage)
-    sessionStorage.setItem('stage', stage)
-    set({ currentStage: stage })
+    const next = String(stage ?? '').trim()
+    if (!STAGES.includes(next)) return
+
+    // (선택) 새로고침 복원 원하면 남김
+    sessionStorage.setItem('stage', next)
+
+    set({ currentStage: next })
   },
 
-  // 채팅 메시지 추가
+  // ✅ duration(ms) → Timer seconds
+  setPhaseSeconds: (sec) => {
+    const n = Number(sec)
+    if (!Number.isFinite(n)) return
+    set({ phaseSeconds: Math.max(1, Math.floor(n)) })
+  },
+
+  // ✅ 인트로 중 들어온 다음 stage 저장
+  setPendingStage: (stage) => {
+    const next = String(stage ?? '').trim()
+    if (!STAGES.includes(next)) return
+    set({ pendingStage: next })
+  },
+
+  // ✅ 인트로 종료 처리 (5초 후 game.service에서 호출)
+  finishIntroRole: () =>
+    set({
+      isIntroRoleShowing: false,
+      pendingStage: null,
+    }),
+
   addChatMessage: (message) => {
     set((state) => ({
       messages: [...state.messages.slice(-99), message],
     }))
   },
 
-  // 내 userId 설정 (⭐ sessionStorage 동기화)
   setMyUserId: (userId) => {
-    if (userId) {
-      sessionStorage.setItem('userId', userId)
-    }
+    if (userId) sessionStorage.setItem('userId', userId)
     set({ myUserId: userId })
   },
 
-  // 연결 상태
   setConnecting: () => set({ isConnecting: true, error: null }),
   setConnected: () => set({ isConnected: true, isConnecting: false }),
   setDisconnected: () => set({ isConnected: false, isConnecting: false }),
   setError: (error) => set({ error, isConnecting: false }),
 
-  // ⭐ 초기화 시 sessionStorage에서 복원
+  // (선택) 새로고침 복원
   restoreFromSession: () => {
     const userId = sessionStorage.getItem('userId')
-    const role = sessionStorage.getItem('role')
-    const stage = sessionStorage.getItem('stage')
-
-    console.log('🔄 sessionStorage 복원:', { userId, role, stage })
+    const role = sessionStorage.getItem('role') || null
+    const stage = sessionStorage.getItem('stage') || 'lobby'
 
     set({
       myUserId: userId || null,
-      myRole: role || null,
-      currentStage: stage || 'lobby',
-      isGameStarted: Boolean(role), // 역할이 있으면 게임 시작된 것
+      myRole: role,
+      currentStage: STAGES.includes(stage) ? stage : 'lobby',
+      isGameStarted: Boolean(role),
+
+      // ✅ 새로고침 시 인트로는 기본 OFF (원하면 stage==='role'일 때 ON으로 바꿀 수도 있음)
+      isIntroRoleShowing: false,
+      pendingStage: null,
     })
   },
 
-  // 초기화 (방 나갈 때)
   resetLobby: () => {
-    // ⭐ sessionStorage도 같이 초기화
     sessionStorage.removeItem('role')
     sessionStorage.removeItem('stage')
     sessionStorage.setItem('stage', 'lobby')
@@ -233,6 +160,12 @@ export const createLobbySlice = (set, get) => ({
       anotherAlien: null,
       isGameStarted: false,
       currentStage: 'lobby',
+
+      // ✅ 추가 상태 초기화
+      phaseSeconds: 60,
+      isIntroRoleShowing: false,
+      pendingStage: null,
+
       isConnected: false,
       isConnecting: false,
       messages: [],
