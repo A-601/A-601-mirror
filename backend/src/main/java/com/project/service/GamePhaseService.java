@@ -88,25 +88,25 @@ public class GamePhaseService {
         RoomPhases nextPhase;
         long duration;
 
-        if (RoomPhases.DAY.equals(state.phase)) {
+        if (RoomPhases.DAY.equals(state.phase)) { // 변론 시간 
             nextPhase = RoomPhases.DEFENSE;
-            duration = 20000; // 20초
-        } else if (RoomPhases.DEFENSE.equals(state.phase)) {
+            duration = 20000; 
+        } else if (RoomPhases.DEFENSE.equals(state.phase)) { // 판결 시간
             nextPhase = RoomPhases.JUDGMENT;
-            duration = 10000; // 10초
-            // TODO: 판결 로직 트리거?
-        } else if (RoomPhases.JUDGMENT.equals(state.phase)) {
+            duration = 10000;
+        } else if (RoomPhases.JUDGMENT.equals(state.phase)) {  // 밤 시간 설정
             nextPhase = RoomPhases.NIGHT;
-            duration = 60000; // 60초 (1분)
-        } else { // NIGHT -> DAY
+            duration = 60000; 
+        } else { // 낮 시간 설정
             nextPhase = RoomPhases.DAY;
             state.turn++; // DAY로 돌아올 때 턴 증가
+            duration = 300000; // 5분
         }
 
         state.phase = nextPhase;
         state.phaseStartTime = System.currentTimeMillis();
-        // 실제 게임에서는 페이즈별 시간이 다를 수 있음 (여기서는 테스트용 50초로 연장)
-        state.phaseDuration = RoomPhases.DEFENSE.equals(nextPhase) ? 50000 : 50000;
+        // 수정: 위 조건문에서 설정한 duration을 그대로 사용하도록 변경
+        state.phaseDuration = duration;
 
         // Redis RoomInfo 업데이트
         updateRoomInfoPhase(roomId, state);
