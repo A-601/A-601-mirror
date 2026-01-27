@@ -28,6 +28,7 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - JWT_ACCESS_EXPIRATION=${JWT_ACCESS_EXPIRATION}
       - JWT_REFRESH_EXPIRATION=${JWT_REFRESH_EXPIRATION}
+      - AI_SERVER_URL=${AI_SERVER_URL}
     expose:
       - "8080"
     networks:
@@ -40,6 +41,21 @@ services:
     build: ./frontend
     expose:
       - "80"
+    networks:
+      - shared-network
+
+ # 3. AI (FastAPI)
+  ai:
+    container_name: ai
+    build: 
+      context: ./ai
+      dockerfile: Dockerfile
+    environment:
+      - GMS_KEY=${GMS_KEY}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL}
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    expose:
+      - "8000"
     networks:
       - shared-network
 
