@@ -64,7 +64,7 @@ public class GamePhaseService {
      */
     public void initializeGamePhase(String roomId) {
         // 5초 주기로 페이즈 변경 (테스트용)
-        GamePhaseState state = new GamePhaseState(RoomPhases.DAY, 1, 5000);
+        GamePhaseState state = new GamePhaseState(RoomPhases.DAY, 1, 300000);
         phaseStates.put(roomId, state);
 
         // Redis RoomInfo 업데이트
