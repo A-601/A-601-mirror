@@ -94,7 +94,7 @@ public class AiJudgeService {
             List<JudgePleaDto> pleas = redisJudgeRepository.getPleas(roomId, day);
             if (pleas.isEmpty()) {
                 log.error("❌ [AiJudge] 변론 데이터 없음! 판결 불가.");
-                sendBroadcast(topic, "FAILED", null);
+                sendBroadcast(topic, "FAILED", "변론 데이터가 없습니다.", roomId, day, "NO_PLEA_DATA");
                 return;
             }
 
@@ -110,7 +110,7 @@ public class AiJudgeService {
 
             if (response == null) {
                 log.error("❌ [AiJudge] AI 서버 응답 실패 (Null)");
-                sendBroadcast(topic, "FAILED", null);
+                sendBroadcast(topic, "FAILED", "AI 서버 응답이 없습니다.", roomId, day, "AI_TIMEOUT");
                 return;
             }
 
@@ -127,7 +127,7 @@ public class AiJudgeService {
             if (targetPlayer == null || !targetPlayer.isAlive()) {
                 log.error("❌ [AiJudge] 유효하지 않은 대상 지목 - ID: {} (Alive: {})",
                         eliminatedUserIdStr, (targetPlayer != null));
-                sendBroadcast(topic, "FAILED", null); // 혹은 "INVALID_RESULT" 등 별도 상태
+                sendBroadcast(topic, "FAILED", "유효하지 않은 대상이 지목되었습니다.", roomId, day, "INVALID_TARGET");
                 return;
             }
 
@@ -137,11 +137,23 @@ public class AiJudgeService {
             // 6. 결과 브로드캐스트 (DONE)
             Map<String, Object> payload = new HashMap<>();
             payload.put("status", "DONE");
-            payload.put("eliminatedUserId", response.getEliminatedUserId());
-            payload.put("eliminatedNickname", targetPlayer.getNickname());
+            payload.put("roomId", roomId);
+            payload.put("day", day);
+
+            // eliminatedUser 객체 생성
+            Map<String, Object> eliminatedUser = new HashMap<>();
+            eliminatedUser.put("userId", response.getEliminatedUserId());
+            eliminatedUser.put("nickname", targetPlayer.getNickname());
+            payload.put("eliminatedUser", eliminatedUser);
+
             payload.put("confidence", response.getConfidence());
             payload.put("summary", response.getSummary());
-            payload.put("issuedAt", System.currentTimeMillis()); // 타임스탬프 추가
+
+            // nextPhase와 nextPhaseDeadline은 GamePhaseService에서 관리하므로 생략 가능
+            // 필요 시 여기서 추가
+
+            payload.put("issuedAt", java.time.ZonedDateTime.now()
+                    .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
 
             messagingTemplate.convertAndSend(topic, payload);
             log.info("✅ [AiJudge] 판결 완료 및 전송 - Target: {}({})", targetPlayer.getNickname(),
@@ -149,7 +161,7 @@ public class AiJudgeService {
 
         } catch (Exception e) {
             log.error("💥 [AiJudge] 판결 생성 중 치명적 오류", e);
-            sendBroadcast(topic, "FAILED", null);
+            sendBroadcast(topic, "FAILED", "판결 생성 중 오류가 발생했습니다.", roomId, day, "SYSTEM_ERROR");
         }
     }
 
@@ -180,12 +192,17 @@ public class AiJudgeService {
         return null;
     }
 
-    private void sendBroadcast(String topic, String status, String message) {
+    private void sendBroadcast(String topic, String status, String message, Integer roomId, Integer day, String errorCode) {
         Map<String, Object> payload = new HashMap<>();
         payload.put("status", status);
+        payload.put("roomId", roomId);
+        payload.put("day", day);
+        if (errorCode != null)
+            payload.put("errorCode", errorCode);
         if (message != null)
             payload.put("message", message);
-        payload.put("issuedAt", System.currentTimeMillis());
+        payload.put("issuedAt", java.time.ZonedDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
         messagingTemplate.convertAndSend(topic, payload);
     }
 
