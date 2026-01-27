@@ -29,6 +29,7 @@ public class ActionService {
     private final RoomBroadcastService roomBroadcastService;
     private final GamePhaseService gamePhaseService;
     private final GameService gameService; // Add dependency
+    private final LiveKitService liveKitService; // Add dependency
 
     // 밀항자 (Pirate)
     public void handlePirate(String roomId, String userId, String targetUserId) {
@@ -86,6 +87,9 @@ public class ActionService {
         // Update Shooter Status
         player.setHasUsedSkill(true);
         redisRoomRepository.addPlayer(roomId, player);
+
+        // Mute victim in LiveKit
+        liveKitService.muteUser(roomId, targetUserId);
 
         // Send Success to Actor
         PirateShootDto pirateShootDto = PirateShootDto.builder()
@@ -271,9 +275,26 @@ public class ActionService {
         
         String alienTargetId = null;
         if (!alienVotes.isEmpty()) {
-            alienTargetId = alienVotes.entrySet().stream()
+            Map.Entry<String, Long> topEntry = alienVotes.entrySet().stream()
                     .max(Map.Entry.comparingByValue())
-                    .get().getKey();
+                    .get();
+            String topTarget = topEntry.getKey();
+            long topVotes = topEntry.getValue();
+
+            // Count alive aliens
+            long aliveAlienCount = redisRoomRepository.getAllPlayers(roomId).values().stream()
+                    .filter(p -> p.isAlive() && RoleStatus.ALIEN.name().equals(p.getRole()))
+                    .count();
+
+            if (aliveAlienCount >= 2) {
+                if (topVotes == aliveAlienCount) {
+                    alienTargetId = topTarget;
+                } else {
+                    alienTargetId = null;
+                }
+            } else {
+                alienTargetId = topTarget;
+            }
         }
 
         // 2. 시스템 엔지니어 방어 타겟 확인
@@ -303,6 +324,9 @@ public class ActionService {
             if (victim != null && victim.isAlive()) {
                 victim.setAlive(false);
                 redisRoomRepository.addPlayer(roomId, victim); // 상태 저장
+                
+                // Mute victim in LiveKit
+                liveKitService.muteUser(roomId, victimId);
 
                 PlayerDeathResponse.PlayerDeathData deathData = 
                     PlayerDeathResponse.PlayerDeathData.builder()

@@ -25,6 +25,7 @@ public class GameService {
     private final RedisRoomRepository redisRoomRepository;
     private final RoomBroadcastService roomBroadcastService;
     private final GamePhaseService gamePhaseService;
+    private final LiveKitService liveKitService; // Add dependency
     
     /**
      * 게임 규칙 및 설명 목록을 반환합니다.
@@ -261,13 +262,16 @@ public class GameService {
              // 2. 타이머 종료
              gamePhaseService.endGamePhase(roomId); 
 
-             // 3. 모든 유저 Ready 상태 해제
+             // 3. 모든 유저 Ready 상태 해제 및 LiveKit 권한 복구(Unmute)
              for (RoomPlayer p : players.values()) {
                  p.setReady(false);
                  p.setAlive(true); // 다음 게임을 위해 생존 상태 초기화
                  p.setRole(null); // 역할 초기화
                  p.setHasUsedSkill(false); // 스킬 사용 초기화
                  redisRoomRepository.addPlayer(roomId, p);
+                 
+                 // Unmute everyone for discussion in lobby/waiting
+                 liveKitService.unmuteUser(roomId, p.getUserId());
              }
 
              // 4. Update Game Status (방 준비 상태 갱신 전송)

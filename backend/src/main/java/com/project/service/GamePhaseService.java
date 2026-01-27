@@ -6,14 +6,15 @@ import com.project.dto.game.GamePhaseMessageDto;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.time.Instant;
 
 @Slf4j
 @Service
@@ -29,11 +30,10 @@ public class GamePhaseService {
     @Lazy
     private ActionService actionService;
 
-    // @Autowired @Lazy
-    // private JudgeService judgeService;
 
     // 각 방의 게임 상태 추적
     private final Map<String, GamePhaseState> phaseStates = new ConcurrentHashMap<>();
+    private final LiveKitService liveKitService;
 
     // 게임 페이즈 상태 클래스
     public static class GamePhaseState {
@@ -114,6 +114,11 @@ public class GamePhaseService {
         broadcastPhaseUpdate(roomId, state);
         log.info("Phase changed in room {}: {} (Turn {})", roomId, nextPhase, state.turn);
 
+        try {
+            liveKitService.applyPhaseMediaPolicy(roomId, nextPhase);
+        } catch (Exception e) {
+            log.error("Failed to apply LiveKit media policy for room {}", roomId, e);
+        }
         // [AI Judge] 변론 페이즈 시작 시 데드라인 트리거 예약
         if (RoomPhases.DEFENSE.equals(nextPhase)) {
             scheduleJudgement(roomId, state.turn, state.phaseDuration);
@@ -129,11 +134,11 @@ public class GamePhaseService {
         taskScheduler.schedule(() -> {
             try {
                 log.info("⏰ [AiJudge] 데드라인 도달! 판결 트리거 시도 - roomId: {}, day: {}", roomId, day);
-                aiJudgeService.tryTriggerJudgement(Integer.parseInt(roomId), day);
+                aiJudgeService.tryTriggerJudgement(roomId, day);
             } catch (Exception e) {
                 log.error("💥 [AiJudge] 데드라인 트리거 실패", e);
             }
-        }, new java.util.Date(System.currentTimeMillis() + delayMs));
+        }, Instant.ofEpochMilli(System.currentTimeMillis() + delayMs));
     }
 
     /**
@@ -151,6 +156,11 @@ public class GamePhaseService {
         updateRoomInfoPhase(roomId, state);
         broadcastPhaseUpdate(roomId, state);
         log.info("Phase force-skipped to NIGHT in room {}", roomId);
+        try {
+            liveKitService.applyPhaseMediaPolicy(roomId, RoomPhases.NIGHT);
+        } catch (Exception e) {
+            log.error("Failed to apply LiveKit media policy after skipToNight for room {}", roomId, e);
+        }
     }
 
     /**
@@ -164,7 +174,7 @@ public class GamePhaseService {
             } catch (Exception e) {
                 log.error("Failed to execute scheduled skipToNight for room {}", e);
             }
-        }, new java.util.Date(System.currentTimeMillis() + delayMs));
+        }, Instant.ofEpochMilli(System.currentTimeMillis() + delayMs));
     }
 
     /**

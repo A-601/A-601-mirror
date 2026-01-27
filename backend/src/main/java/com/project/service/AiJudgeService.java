@@ -134,28 +134,33 @@ public class AiJudgeService {
             // 5. 결과 저장 (Broadcast 전에 저장 필수)
             redisJudgeRepository.saveResult(roomId, day, response);
 
-            // 6. 결과 브로드캐스트 (DONE)
-            Map<String, Object> payload = new HashMap<>();
-            payload.put("status", "DONE");
-            payload.put("roomId", roomId);
-            payload.put("day", day);
+            // 결과 브로드캐스트 (DONE)
+            Map<String, Object> data = new HashMap<>();
+            data.put("status", "DONE");
+            data.put("roomId", roomId);
+            data.put("day", day);
 
             // eliminatedUser 객체 생성
             Map<String, Object> eliminatedUser = new HashMap<>();
             eliminatedUser.put("userId", response.getEliminatedUserId());
             eliminatedUser.put("nickname", targetPlayer.getNickname());
-            payload.put("eliminatedUser", eliminatedUser);
+            data.put("eliminatedUser", eliminatedUser);
 
-            payload.put("confidence", response.getConfidence());
-            payload.put("summary", response.getSummary());
+            data.put("confidence", response.getConfidence());
+            data.put("summary", response.getSummary());
 
-            // nextPhase와 nextPhaseDeadline은 GamePhaseService에서 관리하므로 생략 가능
-            // 필요 시 여기서 추가
-
-            payload.put("issuedAt", java.time.ZonedDateTime.now()
+            data.put("issuedAt", java.time.ZonedDateTime.now()
                     .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
 
-            messagingTemplate.convertAndSend(topic, payload);
+            // 공통 포맷으로 포장 { type: "JUDGMENT", data: { ... } }
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("type", "JUDGMENT");
+            payload.put("data", data);
+
+            // 수정된 토픽: /topic/room/{roomId}
+            String roomTopic = "/topic/room/" + roomId;
+            messagingTemplate.convertAndSend(roomTopic, payload);
+
             log.info("✅ [AiJudge] 판결 완료 및 전송 - Target: {}({})", targetPlayer.getNickname(),
                     response.getEliminatedUserId());
 
@@ -192,18 +197,26 @@ public class AiJudgeService {
         return null;
     }
 
-    private void sendBroadcast(String topic, String status, String message, String roomId, Integer day, String errorCode) {
-        Map<String, Object> payload = new HashMap<>();
-        payload.put("status", status);
-        payload.put("roomId", roomId);
-        payload.put("day", day);
+    private void sendBroadcast(String topic, String status, String message, String roomId, Integer day,
+            String errorCode) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("status", status);
+        data.put("roomId", roomId);
+        data.put("day", day);
         if (errorCode != null)
-            payload.put("errorCode", errorCode);
+            data.put("errorCode", errorCode);
         if (message != null)
-            payload.put("message", message);
-        payload.put("issuedAt", java.time.ZonedDateTime.now()
+            data.put("message", message);
+        data.put("issuedAt", java.time.ZonedDateTime.now()
                 .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
-        messagingTemplate.convertAndSend(topic, payload);
+
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("type", "JUDGMENT");
+        payload.put("data", data);
+
+        // 수정된 토픽: /topic/room/{roomId}
+        String roomTopic = "/topic/room/" + roomId;
+        messagingTemplate.convertAndSend(roomTopic, payload);
     }
 
     private long countAlivePlayers(String roomId) {
