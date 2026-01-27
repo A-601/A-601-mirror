@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom' 
 
 import LobbyHeader from '../components/Lobby/LobbyHeader'
@@ -29,7 +29,16 @@ export default function BeforeGameContainer({ roomId }) {
   const isHost = roomInfo.hostId === myUserId
   const myInfo = userList.find((u) => u.userId === myUserId)
   const isReady = myInfo?.isReady || false
-  const allReady = roomInfo.status === 'ALLREADY'
+  // const allReady = roomInfo.status === 'ALLREADY'
+  const allReady = useMemo(() => {
+  if (!userList || userList.length < 2) return false
+  
+  // 방장 제외한 유저들
+  const nonHostUsers = userList.filter((u) => u.userId !== roomInfo.hostId)
+  
+  // 방장 제외 전원이 준비했는지
+  return nonHostUsers.length > 0 && nonHostUsers.every((u) => u.isReady === true)
+}, [userList, roomInfo.hostId])
 
   const handleSelectUser = useCallback((userId) => setSelectedUserId(userId), [])
   const handleToggleChat = useCallback(() => setIsChatOpen((p) => !p), [])
@@ -37,6 +46,19 @@ export default function BeforeGameContainer({ roomId }) {
   const handleRoomSetting = useCallback(() => setIsEditRoomModalOpen(true), [])
   const handleCloseEditRoomModal = useCallback(() => setIsEditRoomModalOpen(false), [])
 
+  useEffect(() => {
+  console.log('=== 준비 상태 디버깅 ===')
+  console.log('hostId:', roomInfo.hostId)
+  console.log('myUserId:', myUserId)
+  console.log('isHost:', roomInfo.hostId === myUserId)
+  console.log('roomInfo.status:', roomInfo.status)
+  console.log('userList:', userList)
+  
+  const nonHostUsers = userList.filter((u) => u.userId !== roomInfo.hostId)
+  console.log('방장 제외 유저:', nonHostUsers)
+  console.log('전원 준비 여부:', nonHostUsers.every((u) => u.isReady))
+}, [roomInfo, userList, myUserId])
+  
   const handleSubmitEditRoom = useCallback(
     async ({ maxUsers, isPrivate, pin }) => {
       const payload = {
