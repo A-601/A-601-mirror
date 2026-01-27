@@ -88,7 +88,6 @@ public class LiveKitService {
                 updateParticipantPermission(roomId, player.getUserId(), permission);
 
                 // 3. (안전장치) 트랙 강제 Mute/Unmute 처리
-                // 권한을 뺏더라도 기존 트랙이 남아있을 수 있으므로 명시적으로 제어
                 setMuteStatus(roomId, player.getUserId(), !canPublish);
 
             } catch (Exception e) {
@@ -164,12 +163,16 @@ public class LiveKitService {
      * 페이즈 및 역할에 따른 Subscribe(듣기/보기) 권한 여부 판단
      */
     private boolean canSubscribeInPhase(RoomPlayer p, RoomPhases phase) {
+        // 죽은 사람은 낮/밤 상관없이 '수신 전용'으로 허용
+        if (!p.isAlive()) return true;
+
         if (RoomPhases.NIGHT.equals(phase)) {
-            // 밤에는 에일리언끼리만 서로 들림 (혹은 기획에 따라 변경 가능)
+            // 밤에는 에일리언만 서로 들림
             return RoleStatus.ALIEN.name().equals(p.getRole());
         }
-        // 낮은 죽은 사람도 듣기는 가능 (관전 모드) -> 기획에 따라 p.isAlive() 추가 가능
-        return true; 
+
+        // 낮에는 살아있는 모든 사람이 수신 가능
+        return true;
     }
 
     /**
