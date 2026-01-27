@@ -33,48 +33,42 @@ public class ActionService {
     // 밀항자 (Pirate)
     public void handlePirate(String roomId, String userId, String targetUserId) {
         RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
-        String accessToken = (player != null) ? player.getAccessToken() : null;
-
-        if (accessToken == null) {
-            log.warn("Access Token not found for user {}", userId);
+        
+        // userId 기반 검증으로 편
+        if (player == null) {
             return;
         }
 
         RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
         if (roomInfo == null) {
-            roomBroadcastService.sendActionFailed(roomId, accessToken, "방이 존재하지 않습니다");
-            return;
-        }
-
-        if (player == null) {
-            roomBroadcastService.sendActionFailed(roomId, accessToken, "플레이어 정보를 찾을 수 없습니다");
+            roomBroadcastService.sendActionFailed(roomId, userId, "방이 존재하지 않습니다");
             return;
         }
 
         if (!player.isAlive()) {
-            roomBroadcastService.sendActionFailed(roomId, accessToken, "사망한 플레이어는 능력을 사용할 수 없습니다");
+            roomBroadcastService.sendActionFailed(roomId, userId, "사망한 플레이어는 능력을 사용할 수 없습니다");
             return;
         }
 
         if (!RoleStatus.PIRATE.name().equals(player.getRole())) {
-            roomBroadcastService.sendActionFailed(roomId, accessToken, "밀항자만 사용할 수 있습니다");
+            roomBroadcastService.sendActionFailed(roomId, userId, "밀항자만 사용할 수 있습니다");
             return;
         }
 
         RoomPlayer targetPlayer = redisRoomRepository.getPlayer(roomId, targetUserId);
         if (targetPlayer == null) {
-            roomBroadcastService.sendActionFailed(roomId, accessToken, "대상 플레이어를 찾을 수 없습니다");
+            roomBroadcastService.sendActionFailed(roomId, userId, "대상 플레이어를 찾을 수 없습니다");
             return;
         }
 
         GamePhaseService.GamePhaseState phaseState = gamePhaseService.getPhaseState(roomId);
         if (phaseState == null || !RoomPhases.DAY.equals(phaseState.phase)) {
-            roomBroadcastService.sendActionFailed(roomId, accessToken, "총은 낮에만 사용 가능합니다");
+            roomBroadcastService.sendActionFailed(roomId, userId, "총은 낮에만 사용 가능합니다");
             return;
         }
 
         if (player.isHasUsedSkill()) {
-             roomBroadcastService.sendActionFailed(roomId, accessToken, "이미 능력을 사용했습니다");
+             roomBroadcastService.sendActionFailed(roomId, userId, "이미 능력을 사용했습니다");
              return;
         }
 
@@ -99,7 +93,7 @@ public class ActionService {
                 .targetUserId(targetUserId)
                 .success(true)
                 .build();
-        roomBroadcastService.sendPrivateMessage("/topic/room/" + roomId + "/" + accessToken, pirateShootDto);
+        roomBroadcastService.sendPrivateMessage("/topic/room/" + roomId + "/" + userId, pirateShootDto);
 
         // Broadcast Death
         PlayerDeathResponse.PlayerDeathData deathData = PlayerDeathResponse.PlayerDeathData.builder()
@@ -125,22 +119,21 @@ public class ActionService {
     // 시스템 엔지니어
     public void handleSecurity(String roomId, String userId, String targetUserId) {
         RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
-        String accessToken = (player != null) ? player.getAccessToken() : null;
-        if (accessToken == null) return;
+        if (player == null) return;
 
         if (!player.isAlive()) {
-             roomBroadcastService.sendActionFailed(roomId, accessToken, "사망한 플레이어는 능력을 사용할 수 없습니다");
+             roomBroadcastService.sendActionFailed(roomId, userId, "사망한 플레이어는 능력을 사용할 수 없습니다");
              return;
         }
 
         if (!RoleStatus.SYSTEM_ENGINEER.name().equals(player.getRole())) {
-            roomBroadcastService.sendActionFailed(roomId, accessToken, "시스템 엔지니어만 사용할 수 있습니다");
+            roomBroadcastService.sendActionFailed(roomId, userId, "시스템 엔지니어만 사용할 수 있습니다");
             return;
         }
 
         GamePhaseService.GamePhaseState phaseState = gamePhaseService.getPhaseState(roomId);
         if (phaseState == null || !RoomPhases.NIGHT.equals(phaseState.phase)) {
-            roomBroadcastService.sendActionFailed(roomId, accessToken, "방어 능력은 밤에만 사용 가능합니다");
+            roomBroadcastService.sendActionFailed(roomId, userId, "방어 능력은 밤에만 사용 가능합니다");
             return;
         }
 
@@ -148,7 +141,7 @@ public class ActionService {
         Map<String, RoomAction> actions = redisRoomRepository.getActions(roomId, phaseState.turn);
         if (actions != null && actions.values().stream()
                 .anyMatch(a -> userId.equals(a.getUserId()) && RoleStatus.SYSTEM_ENGINEER.name().equals(a.getRole()))) {
-            roomBroadcastService.sendActionFailed(roomId, accessToken, "이미 방어 대상을 지목했습니다");
+            roomBroadcastService.sendActionFailed(roomId, userId, "이미 방어 대상을 지목했습니다");
             return;
         }
 
@@ -164,45 +157,45 @@ public class ActionService {
     }
 
     // 영상 엔지니어 (CCTV)
-    public void handleCctv(String roomId, String userId, String targetUserId, String accessToken) {
+    public void handleCctv(String roomId, String userId, String targetUserId) {
         RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
         if (roomInfo == null) {
-            roomBroadcastService.sendActionFailed(roomId, accessToken, "방이 존재하지 않습니다");
+            roomBroadcastService.sendActionFailed(roomId, userId, "방이 존재하지 않습니다");
             return;
         }
 
         RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
         if (player == null) {
-            roomBroadcastService.sendActionFailed(roomId, accessToken, "플레이어 정보를 찾을 수 없습니다");
+            roomBroadcastService.sendActionFailed(roomId, userId, "플레이어 정보를 찾을 수 없습니다");
             return;
         }
 
         if (!RoleStatus.VIDEO_ENGINEER.name().equals(player.getRole())) {
-            roomBroadcastService.sendActionFailed(roomId, accessToken, "영상 엔지니어만 사용할 수 있습니다");
+            roomBroadcastService.sendActionFailed(roomId, userId, "영상 엔지니어만 사용할 수 있습니다");
             return;
         }
 
         if (!player.isAlive()) {
-             roomBroadcastService.sendActionFailed(roomId, accessToken, "사망한 플레이어는 능력을 사용할 수 없습니다");
+             roomBroadcastService.sendActionFailed(roomId, userId, "사망한 플레이어는 능력을 사용할 수 없습니다");
              return;
         }
 
         RoomPlayer targetPlayer = redisRoomRepository.getPlayer(roomId, targetUserId);
         if (targetPlayer == null) {
-             roomBroadcastService.sendActionFailed(roomId, accessToken, "대상 플레이어를 찾을 수 없습니다");
+             roomBroadcastService.sendActionFailed(roomId, userId, "대상 플레이어를 찾을 수 없습니다");
              return;
         }
 
         GamePhaseService.GamePhaseState phaseState = gamePhaseService.getPhaseState(roomId);
         if (phaseState == null || !RoomPhases.NIGHT.equals(phaseState.phase)) {
-             roomBroadcastService.sendActionFailed(roomId, accessToken, "CCTV는 밤에만 사용 가능합니다");
+             roomBroadcastService.sendActionFailed(roomId, userId, "CCTV는 밤에만 사용 가능합니다");
              return;
         }
 
         Map<String, RoomAction> actions = redisRoomRepository.getActions(roomId, phaseState.turn);
         if (actions != null && actions.values().stream()
                 .anyMatch(a -> userId.equals(a.getUserId()) && RoleStatus.VIDEO_ENGINEER.name().equals(a.getRole()))) {
-             roomBroadcastService.sendActionFailed(roomId, accessToken, "이미 CCTV를 사용했습니다");
+             roomBroadcastService.sendActionFailed(roomId, userId, "이미 CCTV를 사용했습니다");
              return;
         }
 
@@ -214,14 +207,14 @@ public class ActionService {
         redisRoomRepository.saveAction(roomId, phaseState.turn, action);
 
         boolean isAlien = RoleStatus.ALIEN.name().equals(targetPlayer.getRole());
-        roomBroadcastService.sendVideoView(roomId, accessToken, VideoViewResponse.builder()
+        roomBroadcastService.sendVideoView(roomId, userId, VideoViewResponse.builder()
                 .type(MessageType.VIDEO_VIEW)
                 .isAlien(isAlien)
                 .build());
     }
 
     // 외계인 (Alien)
-    public void handleAlien(String roomId, String userId, String targetUserId, String accessToken) {
+    public void handleAlien(String roomId, String userId, String targetUserId) {
         RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
         if (player == null || !player.isAlive()) return;
 
@@ -238,14 +231,23 @@ public class ActionService {
                 .build();
         redisRoomRepository.saveAction(roomId, phaseState.turn, action);
 
-        roomBroadcastService.sendAlienPick(roomId, accessToken, AlienPickResponse.builder()
+        // Notify All Aliens
+        AlienPickResponse response = AlienPickResponse.builder()
                 .type(MessageType.ALIEN_PICK)
                 .data(AlienPickResponse.AlienPickData.builder()
                         .userId(userId)
                         .targetUserId(targetUserId)
                         .confirmed(true)
                         .build())
-                .build());
+                .build();
+
+        Map<String, RoomPlayer> allPlayers = redisRoomRepository.getAllPlayers(roomId);
+        for (RoomPlayer p : allPlayers.values()) {
+            if (RoleStatus.ALIEN.name().equals(p.getRole())) {
+                // 각 Alien의 개인 채널로 전송 (userId 기반)
+                roomBroadcastService.sendAlienPick(roomId, p.getUserId(), response);
+            }
+        }
     }
 
     /**

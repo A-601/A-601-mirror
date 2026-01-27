@@ -160,7 +160,6 @@ public class RedisRoomRepository {
     }
 
     public void removeSocketSession(String sessionId) {
-        // deleteSocketSession의 별칭
         deleteSocketSession(sessionId);
     }
 }
