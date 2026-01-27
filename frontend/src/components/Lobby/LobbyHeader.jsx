@@ -1,6 +1,5 @@
-import { memo } from 'react';
 import { Users } from 'lucide-react';
-
+import { memo } from 'react';
 /**
  * 로비 헤더 컴포넌트 - 추후 교체 예정
  * 
@@ -65,7 +64,7 @@ const LobbyHeader = memo(({
           </button>
         )}
 
-        z
+        
         <div 
           style={{ 
             display: 'flex', 

@@ -1,28 +1,45 @@
-// src/pages/Lobby/LobbyMain.jsx
-import LobbyContainer from '../../containers/LobbyContainer';
-import LobbyBackground from '../../components/common/lobbyBackground'
+// src/pages/.../LobbyMain.jsx
+import { useEffect, useMemo } from 'react'
 
-/**
- * 로비 메인 페이지
- * 
- * @description
- * JoinBtn 클릭 시 이동하는 페이지
- * 게임 시작 전 참가자들이 모여 화상 채팅을 하는 공간
- * 
- * @features
- * - 화상 채팅 (LiveKit WebRTC)
- * - 텍스트 채팅 (WebSocket)
- * - Ready/Start 시스템
- * - 기기 세팅
- * - 방 세팅 (방장)dd
- * 
- * @route /lobby/:roomId
- */
+import LobbyContainer from '../../containers/LobbyContainer'
+import LobbyStageBackground from '../../components/common/lobbyBackground'
+import { useAppStore } from '../../store'
+import { stopBgm } from '../../utils/bgm'
+
 export default function LobbyMain() {
-   return (
-    <LobbyBackground>
+  const currentStage = useAppStore((s) => s.currentStage) // 'lobby'|'role'|'morning'|'night'|'ai'|'pirate'|'result'|'ending'
+  const myRole = useAppStore((s) => s.myRole)
+
+  useEffect(() => {
+    stopBgm()
+  }, [])
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    const raf = requestAnimationFrame(() => {
+      void document.body.offsetHeight
+      window.scrollTo(0, 0)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [])
+
+  const bgStage = useMemo(() => {
+    if (currentStage === 'morning') return 'morning'
+
+    if (currentStage === 'night') {
+      if (myRole === 'ALIEN') return 'night_alien'
+      if (myRole === 'HUMAN') return 'night_human'
+      if (myRole === 'SYSTEM_ENGINEER') return 'night_system'
+      if (myRole === 'VIDEO_ENGINEER') return 'night_camera'
+      return 'night_human'
+    }
+
+    return 'lobby'
+  }, [currentStage, myRole])
+
+  return (
+    <LobbyStageBackground stage={bgStage}>
       <LobbyContainer />
-    </LobbyBackground>
+    </LobbyStageBackground>
   )
-  
 }

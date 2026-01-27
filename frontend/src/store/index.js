@@ -4,6 +4,7 @@ import { devtools, persist, createJSONStorage } from 'zustand/middleware'
 
 import { createRoomSlice } from './slices/roomSlice'
 import { createLobbySlice } from './slices/lobbySlice'
+import {createInGameSlice} from './slices/inGameSlice'
 
 export const useStore = create(
   devtools(
@@ -11,6 +12,7 @@ export const useStore = create(
       (...a) => ({
         ...createRoomSlice(...a),
         ...createLobbySlice(...a),
+        ...createInGameSlice(...a),
       }),
       {
         name: 'AppStore',
