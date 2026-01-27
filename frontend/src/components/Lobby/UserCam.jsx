@@ -1,10 +1,10 @@
 // src/components/Lobby/UserCam.jsx
-import { memo, useRef, useEffect, useMemo, useCallback } from 'react'
+import { useIsSpeaking, useTrackMutedIndicator } from '@livekit/components-react'
 import { Card } from 'antd'
 import { createStyles } from 'antd-style'
-import { VideoOff, Video } from 'lucide-react'
-import { useIsSpeaking, useTrackMutedIndicator } from '@livekit/components-react'
 import { Track } from 'livekit-client'
+import { Video, VideoOff } from 'lucide-react'
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
 
 const useStyles = createStyles(() => ({
   root: {
@@ -13,23 +13,35 @@ const useStyles = createStyles(() => ({
     background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)',
     borderRadius: 8,
     boxShadow: '0px 0px 50px #7a0606',
-    border: '1px solid #FF0000',
+    border: '2px solid #FF0000',
     transition: 'all 0.3s',
     overflow: 'hidden',
     '&:hover': {
-      borderColor: '#00BFFF',
-      boxShadow: '0 4px 12px rgba(0, 191, 255, 0.5)',
+      borderColor: '#ff4444',  // hover는 살짝 밝은 빨강으로 (ready 아닐 때)
+      boxShadow: '0 4px 12px rgba(255, 0, 0, 0.5)',
     },
   },
   selected: {
-    borderColor: '#00BFFF',
+    border: '2px solid #00BFFF',
     boxShadow: '0 4px 20px rgba(0, 191, 255, 0.7)',
   },
   speaking: {
-    borderColor: '#00FF00',
+    border: '2px solid #00FF00',
     boxShadow: '0 4px 20px rgba(0, 255, 0, 0.7)',
   },
+  // 참가 준비 완료한 경우 보라색으로 표출by 혜진. 감사했습니다!
+  ready: {
+    border: '3px solid #a855f7',
+    boxShadow: '0 0 30px rgba(168, 85, 247, 0.6), inset 0 0 60px rgba(168, 85, 247, 0.15)',
+    '&:hover': {
+      border: '3px solid #c084fc',
+      boxShadow: '0 0 40px rgba(168, 85, 247, 0.8), inset 0 0 80px rgba(168, 85, 247, 0.2)',
+    },
+  },
 }))
+
+
+
 
 const getProfileImageById = (id) => {
   try {
@@ -39,7 +51,7 @@ const getProfileImageById = (id) => {
   }
 }
 
-const UserCam = memo(({ participant, isSelected, onClick }) => {
+const UserCam = memo(({ participant, isSelected, isReady = false, onClick }) => {
   const { styles, cx } = useStyles()
   const videoRef = useRef(null)
   const audioRef = useRef(null)
@@ -152,8 +164,15 @@ const UserCam = memo(({ participant, isSelected, onClick }) => {
     <>
       {!isLocal && <audio ref={audioRef} autoPlay playsInline />}
 
+
       <Card
-        className={cx('cursor-target', styles.root, isSelected && styles.selected, isSpeaking && styles.speaking)}
+         className={cx(
+    'cursor-target',
+    styles.root,
+    isReady && styles.ready,
+    isSelected && styles.selected,
+    isSpeaking && styles.speaking
+  )}
         styles={{
           body: {
             padding: 0,
@@ -255,6 +274,25 @@ const UserCam = memo(({ participant, isSelected, onClick }) => {
             </div>
           )}
         </div>
+      {isReady && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 8,
+            left: isLocal ? 40 : 8,  // "나" 뱃지 있으면 옆으로
+            background: 'linear-gradient(135deg, #a855f7 0%, #7c3aed 100%)',
+            borderRadius: 4,
+            padding: '4px 8px',
+            fontSize: 11,
+            color: '#fff',
+            fontWeight: 'bold',
+            zIndex: 10,
+            boxShadow: '0 2px 8px rgba(168, 85, 247, 0.5)',
+          }}
+        >
+          READY
+        </div>
+      )}
 
         <div
           style={{

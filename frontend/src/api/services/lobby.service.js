@@ -1,7 +1,6 @@
-// src/api/services/lobby.service.js
-import { socketService } from './socket.service'
 import { useAppStore } from '../../store'
 import { gameService } from './game.service'
+import { socketService } from './socket.service'
 
 const getSessionUserId = () => {
   return (

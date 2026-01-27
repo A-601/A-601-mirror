@@ -1,18 +1,18 @@
 // BeforeGameContainer.jsx
-import { useCallback, useMemo, useState } from 'react'   // ✅ useMemo 추가
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'; // ✅ useMemo 추가
+import { useNavigate } from 'react-router-dom';
 
-import LobbyHeader from '../components/Lobby/LobbyHeader'
-import ControlBar from '../components/Lobby/ControlBar'
-import EditRoomModal from '../components/modal/editRoomModal'
+import ControlBar from '../components/Lobby/ControlBar';
+import LobbyHeader from '../components/Lobby/LobbyHeader';
+import EditRoomModal from '../components/modal/editRoomModal';
 
-import VideoChatLayout from '../components/common/VideoChatLayout'
-import { useParticipants } from '../hooks/lobby/useParticipants'
-import { useLiveKitChat } from '../hooks/lobby/useLiveKitChat'
+import VideoChatLayout from '../components/common/VideoChatLayout';
+import { useLiveKitChat } from '../hooks/lobby/useLiveKitChat';
+import { useParticipants } from '../hooks/lobby/useParticipants';
 
-import { lobbyService } from '../api/services/lobby.service'
-import { lobbyManager } from '../hooks/lobby/lobbyManager'
-import { useAppStore, useRoomStore } from '../store'
+import { lobbyService } from '../api/services/lobby.service';
+import { lobbyManager } from '../hooks/lobby/lobbyManager';
+import { useAppStore, useRoomStore } from '../store';
 
 export default function BeforeGameContainer({ roomId }) {
   const navigate = useNavigate()
@@ -27,24 +27,10 @@ export default function BeforeGameContainer({ roomId }) {
 
   const [isEditRoomModalOpen, setIsEditRoomModalOpen] = useState(false)
 
-  const isHost = String(roomInfo.hostId) === String(myUserId) // ✅ 타입 섞임 대비
-  const myInfo = userList.find((u) => String(u.userId) === String(myUserId))
-  const isReady = Boolean(myInfo?.isReady)
-
-  // ✅ 여기부터가 핵심: 전원 준비 완료 계산
-  const maxUsers = Number(roomInfo.maxUsers ?? 0)
-  const currentUsers = Number(roomInfo.currentUsers ?? userList.length ?? 0)
-
-  const readyCount = useMemo(() => {
-    return (userList ?? []).filter((u) => u?.isReady === true).length
-  }, [userList])
-
-  const allReady = useMemo(() => {
-    // "모두 준비" = (현재 인원 꽉 참) && (readyCount == maxUsers) && (maxUsers 유효)
-    if (!Number.isFinite(maxUsers) || maxUsers <= 0) return false
-    if (currentUsers !== maxUsers) return false
-    return readyCount === maxUsers
-  }, [readyCount, currentUsers, maxUsers])
+  const isHost = roomInfo.hostId === myUserId
+  const myInfo = userList.find((u) => u.userId === myUserId)
+  const isReady = myInfo?.isReady || false
+  const allReady = roomInfo.status === 'ALLREADY'
 
   const handleSelectUser = useCallback((userId) => setSelectedUserId(userId), [])
   const handleToggleChat = useCallback(() => setIsChatOpen((p) => !p), [])
@@ -52,6 +38,19 @@ export default function BeforeGameContainer({ roomId }) {
   const handleRoomSetting = useCallback(() => setIsEditRoomModalOpen(true), [])
   const handleCloseEditRoomModal = useCallback(() => setIsEditRoomModalOpen(false), [])
 
+  useEffect(() => {
+  console.log('=== 준비 상태 디버깅 ===')
+  console.log('hostId:', roomInfo.hostId)
+  console.log('myUserId:', myUserId)
+  console.log('isHost:', roomInfo.hostId === myUserId)
+  console.log('roomInfo.status:', roomInfo.status)
+  console.log('userList:', userList)
+  
+  const nonHostUsers = userList.filter((u) => u.userId !== roomInfo.hostId)
+  console.log('방장 제외 유저:', nonHostUsers)
+  console.log('전원 준비 여부:', nonHostUsers.every((u) => u.isReady))
+}, [roomInfo, userList, myUserId])
+  
   const handleSubmitEditRoom = useCallback(
     async ({ maxUsers, isPrivate, pin }) => {
       const payload = {
