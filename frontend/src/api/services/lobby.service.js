@@ -25,6 +25,9 @@ class LobbyService {
     const userId = getSessionUserId()
     console.log('🚪 로비 입장:', { roomId, userId })
 
+    // ✅ gameService에 roomId 저장
+    gameService.currentRoomId = roomId
+
     useAppStore.getState().setStage('lobby')
 
     socketService.subscribe(`/topic/room/${roomId}`, (message) => {

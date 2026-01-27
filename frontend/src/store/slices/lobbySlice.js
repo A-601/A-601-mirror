@@ -26,6 +26,7 @@ export const createLobbySlice = (set, get) => ({
 
   // ✅ GAME_PHASE duration(ms) → Timer seconds
   phaseSeconds: 60,
+  timerEndMs: null, // ✅ 서버 타이머 종료 시간 (timestamp)
 
   // ✅ Roll 인트로(5초) 게이트용
   isIntroRoleShowing: false,
@@ -96,6 +97,12 @@ export const createLobbySlice = (set, get) => ({
     const n = Number(sec)
     if (!Number.isFinite(n)) return
     set({ phaseSeconds: Math.max(1, Math.floor(n)) })
+  },
+
+  setTimerEndMs: (ms) => {
+    const n = Number(ms)
+    if (!Number.isFinite(n)) return
+    set({ timerEndMs: n })
   },
 
   // ⭐ 턴 수 설정
@@ -196,6 +203,7 @@ export const createLobbySlice = (set, get) => ({
       currentTurn: 1,
 
       phaseSeconds: 60,
+      timerEndMs: null,
       isIntroRoleShowing: false,
       pendingStage: null,
 

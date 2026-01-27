@@ -141,10 +141,16 @@ class GameService {
       console.log('[gameService] submitDefense: PUB success', { roomId: rid, day: d })
 
       // ✅ 2. HTTP POST (실제 변론 내용 저장)
+      const token = sessionStorage.getItem('access_token')
+      const headers = { 'Content-Type': 'application/json' }
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`
+      }
+
       const response = await fetch(`/api/games/defenses/submit/${rid}/${d}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ defenseText: text }),
+        headers,
+        body: JSON.stringify({ message: text }),
       })
 
       if (!response.ok) {

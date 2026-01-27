@@ -26,8 +26,8 @@ export default function AiContainer() {
   `
 
   const phaseSeconds = useAppStore((s) => s.phaseSeconds)
-
   const currentTurn = useAppStore((s) => s.currentTurn)
+  const roomId = useAppStore((s) => s.roomId)
 
   const handleExpire = useCallback(async () => {
     // ✅ 이미 waiting/result면 아무것도 하지 않음 (중복 전환 방지)
@@ -47,7 +47,6 @@ export default function AiContainer() {
 
     // ✅ 변론 제출 (writeText 우선, 없으면 speakText)
     const defenseText = writeText || speakText || '변론 없음'
-    const roomId = sessionStorage.getItem('roomId')
 
     console.log('[AI] 제출 전 체크:', { roomId, currentTurn, defenseText })
 
@@ -63,7 +62,7 @@ export default function AiContainer() {
     }
 
     setView('waiting')
-  }, [view, currentTurn])
+  }, [view, currentTurn, roomId])
 
   return (
     <div className="fixed inset-0 z-[9999] flex flex-col items-center">
@@ -90,7 +89,8 @@ export default function AiContainer() {
           </>
         )}
 
-        {view === 'speak' && <SpeakAi onBack={() => setView('main')} />}
+        {view === 'speak' && <SpeakAi onBack={() => setView('main')}
+         />}
         {view === 'write' && <WriteAi onBack={() => setView('main')} />}
 
         {/* ✅ 타이머 종료 후에는 waiting만 */}
