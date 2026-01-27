@@ -321,7 +321,19 @@ public class ActionService {
                 gameService.checkAndProcessWinCondition(roomId);
             }
         } else {
-             roomBroadcastService.broadcastChatMessage(roomId, "SYSTEM", scenario);
+             // 아무도 죽지 않았을 때도 알림 전송 (userId = null)
+             PlayerDeathResponse.PlayerDeathData deathData = 
+                 PlayerDeathResponse.PlayerDeathData.builder()
+                     .userId(null)
+                     .reason(null)
+                     .scenario(scenario)
+                     .build();
+
+             roomBroadcastService.broadcastPlayerDeath(roomId, 
+                 PlayerDeathResponse.builder()
+                     .type(MessageType.PLAYER_DEATH)
+                     .data(deathData)
+                     .build());
         }
     }
 }
