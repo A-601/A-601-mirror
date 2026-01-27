@@ -118,45 +118,37 @@ public class JudgeService {
      * - 타임아웃 취소
      */
     public DefenseSubmitResponse submitDefense(String roomId, Integer day, String userId,
-            DefenseSubmitRequest request) {
+                                               DefenseSubmitRequest request) {
         log.info("📝 AI 변론 제출 요청 - roomId: {}, day: {}, userId: {}, message: {}",
                 roomId, day, userId, request.getMessage());
 
-        // 1. 타임아웃 취소 (POST가 도착했으므로)
+        // 1. 타임아웃 취소
         String timeoutKey = buildTimeoutKey(roomId, day, userId);
         cancelTimeout(timeoutKey);
 
-        // 2. 중복 제출 체크 (같은 게임 + 같은 day 기준 최초 1회만)
-        Map<String, RoomDefense> existingDefenses = redisRoomRepository.getDefenses(roomId, day);
-        if (existingDefenses != null && existingDefenses.containsKey(userId)) {
-            log.warn("❌ 이미 변론을 제출했습니다 - userId: {}, day: {}", userId, day);
+        // 💡 2. 중복 제출 체크 및 저장을 aiJudgeService에게 위임합니다.
+        // 기존의 redisRoomRepository.saveDefense(...) 코드는 삭제하거나 주석 처리하세요.
+
+        try {
+            // aiJudgeService.submitPlea 내부에서:
+            // 1) Redis 저장 2) 전원 제출 확인 3) 판결 트리거가 모두 일어납니다.
+            aiJudgeService.submitPlea(roomId, day, Integer.parseInt(userId), request.getMessage());
+
+            log.info("✅ AI 변론 처리 위임 완료 - userId: {}", userId);
+
+            return DefenseSubmitResponse.builder()
+                    .roomId(roomId)
+                    .day(day)
+                    .submitted(true) // 성공 응답
+                    .build();
+
+        } catch (Exception e) {
+            log.error("❌ AI 변론 처리 중 오류 발생", e);
             return DefenseSubmitResponse.builder()
                     .roomId(roomId)
                     .day(day)
                     .submitted(false)
                     .build();
         }
-
-        // 3. Redis에 변론 저장
-        RoomDefense defense = RoomDefense.builder()
-                .userId(userId)
-                .sttText(request.getMessage())
-                .build();
-
-        redisRoomRepository.saveDefense(roomId, day, defense);
-        log.info("✅ AI 변론 저장 완료 - roomId: {}, day: {}, userId: {}", roomId, day, userId);
-
-        // 4. AI 판결 서비스로 데이터 전달 및 트리거 체크 (추가된 부분)
-        try {
-            aiJudgeService.submitPlea(Integer.parseInt(roomId), day, Integer.parseInt(userId), request.getMessage());
-        } catch (NumberFormatException e) {
-            log.error("❌ RoomId or UserId parsing failed", e);
-        }
-
-        return DefenseSubmitResponse.builder()
-                .roomId(roomId)
-                .day(day)
-                .submitted(true)
-                .build();
     }
 }

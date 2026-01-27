@@ -60,7 +60,7 @@ public class JudgeController {
      * - Redis에 저장
      */
     @Operation(summary = "AI 변론 제출")
-    @PostMapping("/games/defenses/submit/{roomId}/{day}")
+    @PostMapping("/api/games/defenses/submit/{roomId}/{day}")
     @ResponseBody
     public ResponseEntity<DefenseSubmitResponse> submitDefense(
             @PathVariable String roomId,
