@@ -1,4 +1,4 @@
-// BeforeGameContainer.jsx
+// src/containers/BeforeGameContainer.jsx
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
@@ -14,37 +14,74 @@ import { lobbyService } from '../api/services/lobby.service'
 import { lobbyManager } from '../hooks/lobby/lobbyManager'
 import { useAppStore, useRoomStore } from '../store'
 
+const toStr = (v) => String(v ?? '').trim()
+
 export default function BeforeGameContainer({ roomId }) {
   const navigate = useNavigate()
-  const { participants, myUserId, roomInfo } = useParticipants()
+  const { participants, myUserId: myIdentity, roomInfo } = useParticipants()
+
   const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
-    currentUserId: myUserId || 'unknown',
+    currentUserId: myIdentity || 'unknown',
   })
 
   const joinPassword = useRoomStore((s) => s.joinPassword)
 
+  // ✅ 서버에서 내려오는 userList (userId <-> nickName(PlayerX))
   const userList = useAppStore((s) => s.userList)
+
+  // ✅ store에 저장된 내 userId(세션 기반)가 있으면 이걸 우선 사용
+  const myUserIdFromStore = useAppStore((s) => s.myUserId)
+
   const [selectedUserId, setSelectedUserId] = useState(null)
   const [isChatOpen, setIsChatOpen] = useState(true)
-
   const [isEditRoomModalOpen, setIsEditRoomModalOpen] = useState(false)
 
-  const isHost = roomInfo.hostId === myUserId
-  const myInfo = userList.find((u) => u.userId === myUserId)
-  const isReady = myInfo?.isReady || false
+  // ✅ identity("Player4") -> userId("4") 로 변환
+  const resolveUserId = useCallback(
+    (value) => {
+      const v = toStr(value)
+      if (!v) return ''
+
+      // 이미 숫자면 그대로
+      if (/^\d+$/.test(v)) return v
+
+      // nickName(=identity) 매핑
+      const found = (userList || []).find((u) => toStr(u?.nickName) === v || toStr(u?.userId) === v)
+      return toStr(found?.userId)
+    },
+    [userList]
+  )
+
+  // ✅ 내 userId(숫자) 확정: store 우선, 없으면 LK identity -> userList로 변환
+  const myUserId = useMemo(() => {
+    const a = resolveUserId(myUserIdFromStore)
+    if (a) return a
+    const b = resolveUserId(myIdentity)
+    return b
+  }, [myUserIdFromStore, myIdentity, resolveUserId])
+
+  // ✅ host 판별은 "숫자 userId"끼리 비교
+  const hostId = useMemo(() => toStr(roomInfo?.hostId), [roomInfo?.hostId])
+  const isHost = useMemo(() => Boolean(hostId) && Boolean(myUserId) && hostId === myUserId, [hostId, myUserId])
+
+  // ✅ 내 ready 상태도 userId 기준으로 찾기
+  const myInfo = useMemo(() => {
+    const me = toStr(myUserId)
+    if (!me) return null
+    return (userList || []).find((u) => toStr(u?.userId) === me) ?? null
+  }, [userList, myUserId])
+
+  const isReady = Boolean(myInfo?.isReady)
 
   // ✅ 서버 status 의존 X: userList 기반으로 전원 준비 직접 계산
   const allReady = useMemo(() => {
-    const hostId = String(roomInfo.hostId ?? '').trim()
+    const hid = toStr(roomInfo?.hostId)
     const list = Array.isArray(userList) ? userList : []
+    const nonHostUsers = list.filter((u) => toStr(u?.userId) !== hid)
 
-    const nonHostUsers = list.filter((u) => String(u?.userId ?? '').trim() !== hostId)
-
-    // 방장만 있는 방이면 시작 불가(원하면 true로 바꿔도 됨)
     if (nonHostUsers.length === 0) return false
-
     return nonHostUsers.every((u) => Boolean(u?.isReady))
-  }, [roomInfo.hostId, userList])
+  }, [roomInfo?.hostId, userList])
 
   const handleSelectUser = useCallback((userId) => setSelectedUserId(userId), [])
   const handleToggleChat = useCallback(() => setIsChatOpen((p) => !p), [])
@@ -53,18 +90,16 @@ export default function BeforeGameContainer({ roomId }) {
   const handleCloseEditRoomModal = useCallback(() => setIsEditRoomModalOpen(false), [])
 
   useEffect(() => {
-    console.log('=== 준비 상태 디버깅 ===')
-    console.log('hostId:', roomInfo.hostId)
-    console.log('myUserId:', myUserId)
-    console.log('isHost:', roomInfo.hostId === myUserId)
-    console.log('roomInfo.status:', roomInfo.status)
+    console.log('=== 준비 상태 디버깅(정규화 적용) ===')
+    console.log('hostId:', hostId)
+    console.log('myIdentity(LK):', myIdentity)
+    console.log('myUserId(store):', myUserIdFromStore)
+    console.log('myUserId(resolved):', myUserId)
+    console.log('isHost:', isHost)
     console.log('userList:', userList)
-
-    const nonHostUsers = (userList || []).filter((u) => u.userId !== roomInfo.hostId)
-    console.log('방장 제외 유저:', nonHostUsers)
-    console.log('전원 준비 여부(직접 계산):', nonHostUsers.every((u) => u.isReady))
-    console.log('allReady(useMemo):', allReady)
-  }, [roomInfo, userList, myUserId, allReady])
+    console.log('myInfo:', myInfo)
+    console.log('allReady:', allReady)
+  }, [hostId, myIdentity, myUserIdFromStore, myUserId, isHost, userList, myInfo, allReady])
 
   const handleSubmitEditRoom = useCallback(
     async ({ maxUsers, isPrivate, pin }) => {
@@ -78,7 +113,7 @@ export default function BeforeGameContainer({ roomId }) {
       await lobbyManager.updateRoom(payload)
       setIsEditRoomModalOpen(false)
 
-      const jp = String(joinPassword ?? '').trim()
+      const jp = toStr(joinPassword)
       await lobbyManager.fetchRoomInfo(roomId, jp)
     },
     [roomInfo.title, joinPassword, roomId]
@@ -92,7 +127,7 @@ export default function BeforeGameContainer({ roomId }) {
   const handleStartGame = useCallback(() => {
     if (!roomId) return
     if (!allReady) return
-    lobbyService.startGame(roomId) // ✅ 여기서 publish(/app/rooms/start/{roomId}) 나감
+    lobbyService.startGame(roomId)
   }, [roomId, allReady])
 
   const handleLeave = useCallback(async () => {
@@ -124,14 +159,14 @@ export default function BeforeGameContainer({ roomId }) {
         isChatOpen={isChatOpen}
         onToggleChat={handleToggleChat}
         onSendMessage={sendMessage}
-        currentUserId={myUserId || 'unknown'}
+        currentUserId={myIdentity || 'unknown'}
         height="calc(100vh - 180px)"
         padding={16}
         childrenBottom={
           <ControlBar
             isHost={isHost}
             isReady={isReady}
-            allReady={allReady} // ✅ 전원 준비 완료 계산값 전달(프론트 계산)
+            allReady={allReady}
             onDeviceSetting={() => window.dispatchEvent(new Event('open-device-setting'))}
             onRoomSetting={handleRoomSetting}
             onReadyToggle={handleReadyToggle}
