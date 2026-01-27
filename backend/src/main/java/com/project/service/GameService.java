@@ -91,8 +91,8 @@ public class GameService {
         if (players.size() < roomInfo.getMaxUsers()) {
              log.warn("Room not full: {}/{} users in room {}", players.size(), roomInfo.getMaxUsers(), roomId);
              RoomPlayer host = players.get(userId);
-             if (host != null && host.getAccessToken() != null) {
-                 roomBroadcastService.sendActionFailed(roomId, host.getAccessToken(), "인원이 부족하여 게임을 시작할 수 없습니다. (" + players.size() + "/" + roomInfo.getMaxUsers() + ")");
+             if (host != null) {
+                 roomBroadcastService.sendActionFailed(roomId, host.getUserId(), "인원이 부족하여 게임을 시작할 수 없습니다. (" + players.size() + "/" + roomInfo.getMaxUsers() + ")");
              }
              return;
         }
@@ -119,8 +119,8 @@ public class GameService {
                     .build();
 
             RoomPlayer p = players.get(uid);
-            if (p != null && p.getAccessToken() != null) {
-                 roomBroadcastService.sendGameStart(roomId, p.getAccessToken(), response);
+            if (p != null) {
+                 roomBroadcastService.sendGameStart(roomId, p.getUserId(), response);
             }
         }
         
@@ -232,21 +232,40 @@ public class GameService {
         if (gameOver) {
              RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
              if (roomInfo != null) {
-                 roomInfo.setStatus(RoomStatus.FINISHED);
+                 roomInfo.setStatus(RoomStatus.WAITING); // FINISHED -> WAITING으로 변경
                  redisRoomRepository.saveRoomInfo(roomId, roomInfo);
              }
 
-             // Broadcast Game Over
+             // 1. Broadcast Game Over (게임 종료 메시지 전송)
              GameOverResponse response = GameOverResponse.builder()
                      .type(MessageType.GAME_OVER)
                      .data(GameOverResponse.GameOverData.builder()
                              .winnerTeam(winner)
-                             .userList(null) // TODO: Implement user list
+                             .userList(null) 
                              .build())
                      .build();
              
-             roomBroadcastService.broadcastToRoom(roomId, "game-over", response);
-             gamePhaseService.endGamePhase(roomId); // 타이머 종료
+             // RoomBroadcastService에 broadcastGameOver 추가됨
+             roomBroadcastService.broadcastGameOver(roomId, response);
+             
+             // 2. 타이머 종료
+             gamePhaseService.endGamePhase(roomId); 
+
+             // 3. 모든 유저 Ready 상태 해제
+             for (RoomPlayer p : players.values()) {
+                 p.setReady(false);
+                 p.setAlive(true); // 다음 게임을 위해 생존 상태 초기화
+                 p.setRole(null); // 역할 초기화
+                 p.setHasUsedSkill(false); // 스킬 사용 초기화
+                 redisRoomRepository.addPlayer(roomId, p);
+             }
+
+             // 4. Update Game Status (방 준비 상태 갱신 전송)
+             // 상태값은 WAITING 또는 FINISHED 등 원하는 값을 넘겨주지만, 
+             // 현재 로직에서는 buildGameStatusDto 내부에서 Redis의 roomInfo.getStatus()를 읽어 사용함.
+             // 위에서 roomInfo.setStatus(RoomStatus.WAITING)으로 저장했으므로 올바르게 반영됨.
+             roomBroadcastService.updateGameStatus(roomId, RoomStatus.WAITING.name());
+             
              return true;
         }
 

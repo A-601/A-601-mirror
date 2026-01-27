@@ -29,7 +29,6 @@ public class RoomService {
     private final RedisRoomRepository redisRoomRepository;
     private final LiveKitService liveKitService;
     private final RoomBroadcastService roomBroadcastService;
-    private final RoomConnectionService roomConnectionService; // 추가
 
     private static final int ROOM_CAPACITY_6 = 6;
     private static final int ROOM_CAPACITY_8 = 8;

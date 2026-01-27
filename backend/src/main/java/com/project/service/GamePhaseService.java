@@ -106,7 +106,7 @@ public class GamePhaseService {
         state.phase = nextPhase;
         state.phaseStartTime = System.currentTimeMillis();
         // 실제 게임에서는 페이즈별 시간이 다를 수 있음 (여기서는 테스트용 50초로 연장)
-        state.phaseDuration = RoomPhases.DEFENSE.equals(nextPhase) ? 50000 : 5000;
+        state.phaseDuration = RoomPhases.DEFENSE.equals(nextPhase) ? 50000 : 50000;
 
         // Redis RoomInfo 업데이트
         updateRoomInfoPhase(roomId, state);
@@ -207,10 +207,7 @@ public class GamePhaseService {
             if (state.isPhaseEnded()) {
                 handlePhaseEnd(roomId, state);
                 changePhase(roomId);
-            } else {
-                // 주기적으로 타이머 업데이트 (선택 사항, 클라이언트 싱크 맞춤용)
-                // broadcastPhaseUpdate(roomId, state);
-            }
+            } 
         });
     }
 

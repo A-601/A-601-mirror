@@ -223,13 +223,7 @@ public class RoomBroadcastService {
             for (RoomPlayer player : allPlayers.values()) {
                 boolean isHost = roomInfo.getHostId().equals(player.getUserId());
                 
-                // accessToken 검증
-                String accessToken = player.getAccessToken();
-                if (accessToken == null || accessToken.isEmpty()) {
-                    log.warn("⚠️ accessToken 없음 - userId: {}, roomId: {} - IS_HOST 전송 불가", 
-                             player.getUserId(), roomId);
-                    continue;
-                }
+                String userId = player.getUserId();
                 
                 IsHostResponse hostDto = IsHostResponse.builder()
                     .type(MessageType.IS_HOST)
@@ -238,12 +232,12 @@ public class RoomBroadcastService {
                 
                 // 개인 토픽으로 전송
                 messagingTemplate.convertAndSend(
-                    "/topic/room/" + roomId + "/" + accessToken, 
+                    "/topic/room/" + roomId + "/" + userId, 
                     hostDto
                 );
                 
                 log.info("✅ IS_HOST 업데이트 전송 - roomId: {}, userId: {}, isHost: {}, destination: /topic/room/{}/{}", 
-                         roomId, player.getUserId(), isHost, roomId, accessToken);
+                         roomId, player.getUserId(), isHost, roomId, userId);
             }
         } catch (Exception e) {
             log.warn("방장 상태 브로드캐스트 실패 - roomId: {}", roomId, e);
@@ -280,28 +274,35 @@ public class RoomBroadcastService {
         messagingTemplate.convertAndSend("/topic/room/" + roomId, response);
     }
 
-    public void sendIsHost(String roomId, String accessToken, IsHostResponse response) {
-        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, response);
+    public void sendIsHost(String roomId, String userId, IsHostResponse response) {
+        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId, response);
     }
     
-    public void sendVideoView(String roomId, String accessToken, VideoViewResponse response) {
-        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, response);
+    public void broadcastGameOver(String roomId, com.project.dto.socket.GameOverResponse response) {
+        messagingTemplate.convertAndSend("/topic/room/" + roomId, response);
+        log.info("🏁 GameOver 전송 - roomId: {}", roomId);
     }
     
-    public void sendAlienPick(String roomId, String accessToken, AlienPickResponse response) {
-        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, response);
+    public void sendVideoView(String roomId, String userId, VideoViewResponse response) {
+        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId, response);
     }
     
-    public void sendGameStart(String roomId, String accessToken, GameStartResponse response) {
-        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, response);
+    public void sendAlienPick(String roomId, String userId, AlienPickResponse response) {
+        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId, response);
+    }
+    
+    public void sendGameStart(String roomId, String userId, GameStartResponse response) {
+        String topic = "/topic/room/" + roomId + "/" + userId;
+        messagingTemplate.convertAndSend(topic, response);
+        log.info("🎯 GameStart 전송 - Topic: {}, Payload: {}", topic, response);
     }
 
-    public void sendActionFailed(String roomId, String accessToken, String message) {
+    public void sendActionFailed(String roomId, String userId, String message) {
         ActionFailedDto failedDto = ActionFailedDto.builder()
                 .type("ACTION_FAILED")
                 .message(message)
                 .build();
-        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + accessToken, failedDto);
+        messagingTemplate.convertAndSend("/topic/room/" + roomId + "/" + userId, failedDto);
     }
     
     public void sendPrivateMessage(String destination, Object payload) {
