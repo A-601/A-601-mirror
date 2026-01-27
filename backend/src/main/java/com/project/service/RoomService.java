@@ -5,8 +5,14 @@ import com.project.domain.redis.RoomPlayer;
 import com.project.domain.redis.SocketSessionInfo;
 import com.project.domain.type.RoomPhases;
 import com.project.domain.type.RoomStatus;
+import com.project.domain.type.UserStatus; // Added
+import com.project.domain.type.MessageType; // Added
 import com.project.domain.user.User;
 import com.project.dto.room.*;
+import com.project.dto.socket.RoomIdRequest;
+import com.project.dto.socket.GameStatusResponse;
+import com.project.dto.socket.IsHostResponse;
+
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -23,7 +29,6 @@ public class RoomService {
     private final RedisRoomRepository redisRoomRepository;
     private final LiveKitService liveKitService;
     private final RoomBroadcastService roomBroadcastService;
-    private final RoomConnectionService roomConnectionService; // 추가
 
     private static final int ROOM_CAPACITY_6 = 6;
     private static final int ROOM_CAPACITY_8 = 8;
@@ -31,7 +36,9 @@ public class RoomService {
 
 
     public RoomListResponse getRoomList(int page, int size) {
-        return createPagedResponse(getAllRooms(), page, size);
+        List<RoomDto> allRooms = getAllRooms();
+        log.info("📜 방 목록 조회 - 총 {}개 방, page: {}, size: {}", allRooms.size(), page, size);
+        return createPagedResponse(allRooms, page, size);
     }
 
     public RoomListResponse searchRooms(String keyword, int page, int size) {
@@ -59,10 +66,16 @@ public class RoomService {
     }
 
     private List<RoomDto> getAllRooms() {
-        return redisRoomRepository.getAllRoomIds().stream().map(id -> {
+        java.util.Set<String> roomIds = redisRoomRepository.getAllRoomIds();
+        log.debug("🔍 Redis에서 방 ID 조회: {}", roomIds);
+        return roomIds.stream().map(id -> {
             RoomInfo info = redisRoomRepository.getRoomInfo(id);
-            if (info == null) return null;
+            if (info == null) {
+                log.warn("⚠️ 방 정보가 null: {}", id);
+                return null;
+            }
             int currUsers = redisRoomRepository.getAllPlayers(id).size();
+            log.debug("📌 방 정보 - ID: {}, 제목: {}, 현재인원: {}/{}", id, info.getTitle(), currUsers, info.getMaxUsers());
             return RoomDto.builder().roomId(id).title(info.getTitle()).isPrivate(info.getPassword() != null && !info.getPassword().isEmpty()).currUsers(currUsers).maxUsers(info.getMaxUsers()).status(info.getStatus() != null ? info.getStatus().name() : null).build();
         }).filter(Objects::nonNull).collect(Collectors.toList());
     }
@@ -79,22 +92,27 @@ public class RoomService {
             throw new IllegalArgumentException("방 제목이 이미 존재합니다.");
         }
         String roomId = UUID.randomUUID().toString();
+        log.info("🆕 방 생성 시작 - roomId: {}, 제목: {}, 호스트 ID: {}", roomId, request.getTitle(), user.getId());
         RoomInfo roomInfo = RoomInfo.builder().hostId(String.valueOf(user.getId())).title(request.getTitle()).password(Boolean.TRUE.equals(request.getIsPrivate()) ? request.getPin() : null).maxUsers(request.getMaxUsers()).status(RoomStatus.WAITING).phase(RoomPhases.DAY).currentTurn(1).build();
         redisRoomRepository.saveRoomInfo(roomId, roomInfo);
+        log.info("✅ 방 정보 Redis 저장 완료 - roomId: {}", roomId);
+        
         redisRoomRepository.addTitle(request.getTitle());
+        log.info("✅ 방 제목 등록 완료");
 
         // [추가] 방 생성자를 즉시 플레이어로 등록
-        // createRoom과 joinRoom 사이의 공백 기간 동안 방이 비어있는 상태 방지
         RoomPlayer hostPlayer = RoomPlayer.builder()
                 .userId(String.valueOf(user.getId()))
                 .nickname(user.getNickname())
                 .profileImg(String.valueOf(user.getProfileImgId()))
                 .role("NONE")
                 .isAlive(true)
-                .status("ONLINE")
+                .status(UserStatus.ONLINE)
                 .socketSessionId(null)
+                .joinedAt(System.currentTimeMillis())
                 .build();
         redisRoomRepository.addPlayer(roomId, hostPlayer);
+        log.info("✅ 방 호스트 플레이어 등록 완료");
 
         return RoomCreateResponse.builder().roomId(roomId).title(request.getTitle()).build();
     }
@@ -126,6 +144,10 @@ public class RoomService {
              else targetRoom.setPassword(null);
          }
          redisRoomRepository.saveRoomInfo(roomId, targetRoom);
+         
+         // 방 설정 변경사항 브로드캐스트 (제목, 인원수 등 업데이트 된 정보 전송)
+         roomBroadcastService.updateGameStatus(roomId, "ROOM_UPDATE");
+         
          return RoomCreateResponse.builder().roomId(roomId).title(targetRoom.getTitle()).build();
     }
 
@@ -165,14 +187,17 @@ public class RoomService {
         }
 
         // 4. 플레이어 정보 Redis 저장
+        boolean isHost = roomInfo.getHostId().equals(String.valueOf(user.getId()));
         RoomPlayer player = RoomPlayer.builder()
                 .userId(String.valueOf(user.getId()))
                 .nickname(user.getNickname())
                 .profileImg(String.valueOf(user.getProfileImgId())) // TODO: ID -> URL 변환 로직 필요
                 .role("NONE")
                 .isAlive(true)
-                .status("ONLINE")
+                .status(UserStatus.ONLINE)
                 .socketSessionId(null) // 소켓 연결 전이므로 null
+                .joinedAt(System.currentTimeMillis())
+                .isReady(isHost) // 호스트는 true, 다른 플레이어는 false
                 .build();
 
         redisRoomRepository.addPlayer(roomId, player);
@@ -185,7 +210,6 @@ public class RoomService {
         }
 
         // 5. LiveKit 토큰 발급
-        // Use numeric DB id as LiveKit identity to handle social users without loginId
         String token = liveKitService.createToken(roomId, String.valueOf(user.getId()), user.getNickname(), null);
 
         return RoomJoinResponse.builder()
@@ -193,6 +217,7 @@ public class RoomService {
                 .roomId(roomId)
                 .liveKitUrl(liveKitService.getLiveKitUrl())
                 .token(token)
+                .isHost(isHost)
                 .build();
     }
 
@@ -200,11 +225,13 @@ public class RoomService {
         RoomInfo info = redisRoomRepository.getRoomInfo(roomId);
         if (info == null) return;
         
-        // 소켓 세션 정보도 함께 정리 (RoomConnectionService 사용 예시)
-        // roomConnectionService.disconnectFromRoom(roomId, userId, null); 
-        // -> 현재 disconnectFromRoom은 비즈니스 로직이 없으므로 직접 호출하지 않아도 무방하나, 
-        //    추후 세션 정리 로직이 필요하면 여기서 호출.
-
+        // ⚠️ 중복 처리 방지: 플레이어가 이미 제거된 경우 종료
+        RoomPlayer existingPlayer = redisRoomRepository.getPlayer(roomId, userId);
+        if (existingPlayer == null) {
+            log.info("🔄 플레이어 이미 제거됨 - roomId: {}, userId: {} (중복 처리 방지)", roomId, userId);
+            return;
+        }
+        
         redisRoomRepository.removePlayer(roomId, userId);
 
         Map<String, RoomPlayer> remainingPlayers = redisRoomRepository.getAllPlayers(roomId);
@@ -214,9 +241,27 @@ public class RoomService {
         } else {
             // 방장 위임
             if (info.getHostId().equals(userId)) {
-                String newHostId = remainingPlayers.keySet().iterator().next();
+                // joinedAt 기준으로 가장 먼저 들어온 사람을 새 방장으로 선정
+                String newHostId = remainingPlayers.values().stream()
+                    .min((p1, p2) -> Long.compare(p1.getJoinedAt(), p2.getJoinedAt()))
+                    .map(RoomPlayer::getUserId)
+                    .orElse(remainingPlayers.keySet().iterator().next());
+                
                 info.setHostId(newHostId);
-                // saveRoomInfo는 아래 상태 변경 로직에서 통합 처리하거나 여기서 저장
+                log.info("👑 방장 위임 - roomId: {}, 이전 방장: {}, 새 방장: {}", roomId, userId, newHostId);
+                
+                // 새 방장은 즉시 준비 완료 처리
+                RoomPlayer newHost = redisRoomRepository.getPlayer(roomId, newHostId);
+                if (newHost != null) {
+                    newHost.setReady(true);
+                    redisRoomRepository.addPlayer(roomId, newHost);
+                    log.info("✅ 새 방장 준비 상태 설정 - roomId: {}, newHostId: {}, isReady: {}", roomId, newHostId, newHost.isReady());
+                }
+                
+                // 방장 변경 브로드캐스트
+                roomBroadcastService.notifyHostChanged(roomId, newHostId);
+                // 준비 상태 변경 반영을 위해 GAME_STATUS 브로드캐스트
+                roomBroadcastService.broadcastGameStatusOnConnect(roomId);
             }
 
             // FULL 상태였다면 다시 WAITING으로 변경
@@ -234,13 +279,104 @@ public class RoomService {
         RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
         if (player != null) {
             player.setSocketSessionId(sessionId);
-            player.setStatus("ONLINE");
+            player.setStatus(UserStatus.ONLINE);
             redisRoomRepository.addPlayer(roomId, player);
             redisRoomRepository.saveSocketSession(sessionId, roomId, userId);
             log.info("Synced player session - roomId: {}, userId: {}, sessionId: {}", roomId, userId, sessionId);
         } else {
             log.warn("Cannot sync session: Player not found in room. roomId: {}, userId: {}", roomId, userId);
         }
+    }
+
+    /**
+     * 사용자가 웹소켓 구독을 완료했을 때 호출 (방 입장 처리)
+     */
+    public void handleUserEnter(String roomId, String userId, String sessionId) {
+        // 1. 세션 동기화 (Redis 상태 업데이트)
+        syncPlayerSession(roomId, userId, sessionId);
+
+        // 2. 입장 알림 및 방 상태 전송 (본인 포함 모든 구독자에게 전송됨)
+        // 구독 직후이므로 본인도 이 메시지를 수신 가능
+        roomBroadcastService.notifyUserJoined(roomId, userId);
+    }
+
+
+    public void handleStatusRequest(String roomId, RoomIdRequest request, String accessToken, String userId) {
+        RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
+
+        if (player != null && accessToken != null && !accessToken.isEmpty()) {
+             player.setAccessToken(accessToken);
+             redisRoomRepository.addPlayer(roomId, player);
+        } else if (player != null && (accessToken == null || accessToken.isEmpty())) {
+             accessToken = player.getAccessToken(); // fallback
+        }
+
+        // 1. GAME_STATUS Broadcast (Subscribed to /topic/room/{roomId})
+        GameStatusResponse gameStatusResponse = buildGameStatusResponse(roomId);
+        roomBroadcastService.broadcastGameStatus(roomId, gameStatusResponse);
+
+        // 2. IS_HOST Personal (Subscribed to /topic/room/{roomId}/{accessToken})
+        if (accessToken != null && !accessToken.isEmpty()) {
+            RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
+            boolean isHost = roomInfo != null && roomInfo.getHostId().equals(userId);
+            
+            IsHostResponse isHostResponse = IsHostResponse.builder()
+                    .type(MessageType.GAME_STATUS) // Spec says type is GAME_STATUS
+                    .isHost(isHost)
+                    .build();
+            roomBroadcastService.sendIsHost(roomId, accessToken, isHostResponse);
+        }
+    }
+
+    private GameStatusResponse buildGameStatusResponse(String roomId) {
+        RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
+        Map<String, RoomPlayer> allPlayers = redisRoomRepository.getAllPlayers(roomId);
+        
+        List<GameStatusResponse.RoomUserDto> userList = new ArrayList<>();
+        if (allPlayers != null) {
+            for (RoomPlayer p : allPlayers.values()) {
+                userList.add(GameStatusResponse.RoomUserDto.builder()
+                        .userId(p.getUserId())
+                        .nickName(p.getNickname())
+                        .isReady(p.isReady())
+                        .status(p.getStatus())
+                        .build());
+            }
+        }
+
+        return GameStatusResponse.builder()
+                .type(MessageType.GAME_STATUS)
+                .data(GameStatusResponse.GameStatusData.builder()
+                        .hostId(roomInfo != null ? roomInfo.getHostId() : null)
+                        .title(roomInfo != null ? roomInfo.getTitle() : null)
+                        .currentUsers(allPlayers != null ? allPlayers.size() : 0)
+                        .maxUsers(roomInfo != null ? roomInfo.getMaxUsers() : 0)
+                        .status(roomInfo != null ? roomInfo.getStatus() : RoomStatus.WAITING)
+                        .userList(userList)
+                        .build())
+                .build();
+    }
+
+    public void handleLeaveRoomWS(String roomId, String userId) {
+        leaveRoom(roomId, userId);
+        // Additional websocket specific cleanup if any?
+    }
+
+    public void handleReady(String roomId, String userId) {
+        RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
+        if (roomInfo == null) return;
+        
+        if (roomInfo.getHostId().equals(userId)) return; // Host cannot toggle ready
+
+        RoomPlayer player = redisRoomRepository.getPlayer(roomId, userId);
+        if (player == null) return;
+        
+        player.setReady(!player.isReady());
+        redisRoomRepository.addPlayer(roomId, player);
+        
+        // Broadcast Update
+        GameStatusResponse gameStatusResponse = buildGameStatusResponse(roomId);
+        roomBroadcastService.broadcastGameStatus(roomId, gameStatusResponse);
     }
 
     public void cleanUpDisconnectedSession(String sessionId) {

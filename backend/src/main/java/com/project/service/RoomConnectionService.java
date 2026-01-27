@@ -2,8 +2,7 @@ package com.project.service;
 
 import com.project.domain.redis.RoomInfo;
 import com.project.domain.redis.RoomPlayer;
-import com.project.domain.redis.SocketSessionInfo;
-import com.project.domain.type.RoomStatus;
+import com.project.domain.type.UserStatus; // Added
 import com.project.dto.RoomConnectResponse;
 import com.project.dto.room.RoomJoinRequest;
 import com.project.repository.RedisRoomRepository;
@@ -65,7 +64,7 @@ public class RoomConnectionService {
 
         // 3. 정보 업데이트
         player.setSocketSessionId(socketSessionId);
-        player.setStatus("ONLINE");
+        player.setStatus(UserStatus.ONLINE);
         redisRoomRepository.addPlayer(roomId, player); // updatePlayerInRoom대신 addPlayer 사용 (덮어쓰기)
 
         // SessionInfo 저장 (Disconnect 시 처리를 위해)
@@ -75,6 +74,7 @@ public class RoomConnectionService {
         // 4. 입장 알림 브로드캐스트
         // joinRoom에서는 토큰만 받고, 실제 입장 알림은 소켓 연결 시점에 보냄
         broadcastService.notifyUserJoined(roomId, userId);
+        // ⚠️ broadcastGameStatusOnConnect는 notifyUserJoined 내부에서 이미 GAME_STATUS 전송하므로 제거
 
         boolean isHost = roomInfo.getHostId().equals(userId);
 

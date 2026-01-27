@@ -8,5 +8,6 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 public class RoomJoinRequest {
-    private String password; // 방정보 비밀번호 (옵션)
+    private String roomId;      // 방 ID
+    private String password;    // 방정보 비밀번호 (옵션)
 }
