@@ -6,6 +6,10 @@ class GameService {
   introTimer = null
   pirateTimer = null
 
+  // ✅ AI 판결 구독 추적
+  subscribedJudgeDays = new Set()
+  currentRoomId = null
+
   clearIntroTimer() {
     if (this.introTimer) {
       clearTimeout(this.introTimer)
@@ -76,6 +80,88 @@ class GameService {
     return true
   }
 
+  /**
+   * ✅ AI 판결 결과 구독
+   * destination: /topic/rooms/{roomId}/judge/{day}
+   */
+  subscribeJudgeResult(roomId, day) {
+    const rid = String(roomId ?? '').trim()
+    const d = Number(day)
+
+    if (!rid || !Number.isFinite(d) || d < 1) {
+      console.warn('[gameService] subscribeJudgeResult: invalid params', { roomId: rid, day: d })
+      return false
+    }
+
+    if (!socketService.isConnected) {
+      console.warn('[gameService] subscribeJudgeResult: socket not connected')
+      return false
+    }
+
+    const key = `${rid}-${d}`
+    if (this.subscribedJudgeDays.has(key)) {
+      console.log('[gameService] subscribeJudgeResult: already subscribed', { roomId: rid, day: d })
+      return true
+    }
+
+    this.currentRoomId = rid
+    this.subscribedJudgeDays.add(key)
+
+    socketService.subscribe(`/topic/rooms/${rid}/judge/${d}`, (message) => {
+      this.handleJudgeResult(message)
+    })
+
+    console.log('[gameService] subscribeJudgeResult: subscribed', { roomId: rid, day: d })
+    return true
+  }
+
+  /**
+   * ✅ 변론 제출 (WebSocket PUB + HTTP POST)
+   * PUB: /app/game/defense/success/{roomId}/{day}
+   * POST: /api/games/defenses/submit/{roomId}/{day}
+   */
+  async submitDefense(roomId, day, defenseText) {
+    const rid = String(roomId ?? '').trim()
+    const d = Number(day)
+    const text = String(defenseText ?? '').trim()
+
+    if (!rid || !Number.isFinite(d) || d < 1) {
+      console.warn('[gameService] submitDefense: invalid params', { roomId: rid, day: d })
+      return { success: false, error: 'Invalid parameters' }
+    }
+
+    if (!socketService.isConnected) {
+      console.warn('[gameService] submitDefense: socket not connected')
+      return { success: false, error: 'Socket not connected' }
+    }
+
+    try {
+      // ✅ 1. WebSocket PUB (제출 완료 알림, timeout 체크용)
+      socketService.publish(`/app/game/defense/success/${rid}/${d}`, {})
+      console.log('[gameService] submitDefense: PUB success', { roomId: rid, day: d })
+
+      // ✅ 2. HTTP POST (실제 변론 내용 저장)
+      const response = await fetch(`/api/games/defenses/submit/${rid}/${d}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ defenseText: text }),
+      })
+
+      if (!response.ok) {
+        console.error('[gameService] submitDefense: HTTP error', response.status)
+        return { success: false, error: `HTTP ${response.status}` }
+      }
+
+      const result = await response.json()
+      console.log('[gameService] submitDefense: POST success', result)
+
+      return { success: true, data: result }
+    } catch (error) {
+      console.error('[gameService] submitDefense: error', error)
+      return { success: false, error: error.message }
+    }
+  }
+
   // =========================
   // Incoming Messages
   // =========================
@@ -137,6 +223,24 @@ class GameService {
           store.setPhaseSeconds?.(seconds)
         }
 
+        // ✅ DAY 시작 시 턴 수 업데이트
+        if (phase === 'DAY') {
+          const turn = Number(data?.turn ?? 0)
+          if (Number.isFinite(turn) && turn >= 1) {
+            store.setCurrentTurn?.(turn)
+            console.log('🎬 GAME_PHASE: DAY turn updated:', turn)
+          }
+        }
+
+        // ✅ DEFENSE 시작 시 판결 결과 구독
+        if (phase === 'DEFENSE') {
+          const roomId = this.currentRoomId || sessionStorage.getItem('roomId')
+          const currentTurn = store.currentTurn || 1
+          if (roomId) {
+            this.subscribeJudgeResult(roomId, currentTurn)
+          }
+        }
+
         // phase -> stage 매핑
         const phaseToStage = {
           DAY: 'morning',
@@ -172,6 +276,21 @@ class GameService {
       default:
         return
     }
+  }
+
+  /**
+   * ✅ AI 판결 결과 처리
+   * topic: /topic/rooms/{roomId}/judge/{day}
+   */
+  handleJudgeResult(message) {
+    console.log('[gameService] handleJudgeResult:', message)
+
+    // ✅ window event로 ResultAi에 전달
+    window.dispatchEvent(
+      new CustomEvent('judge-result', {
+        detail: message,
+      })
+    )
   }
 
   /**

@@ -2,6 +2,7 @@
 import { useState, useCallback } from 'react'
 import SpeechRecognition from 'react-speech-recognition'
 import { useAppStore } from '../store'
+import { gameService } from '../api/services/game.service'
 
 import SpeakAi from '../components/InGame/speakAi'
 import WriteAi from '../components/InGame/writeAi'
@@ -26,7 +27,9 @@ export default function AiContainer() {
 
   const phaseSeconds = useAppStore((s) => s.phaseSeconds)
 
-  const handleExpire = useCallback(() => {
+  const currentTurn = useAppStore((s) => s.currentTurn)
+
+  const handleExpire = useCallback(async () => {
     // ✅ 이미 waiting/result면 아무것도 하지 않음 (중복 전환 방지)
     if (view === 'waiting' || view === 'result') return
 
@@ -42,8 +45,25 @@ export default function AiContainer() {
     console.log('[AI RESULT] writeText:', writeText)
     console.log('[AI RESULT] speakText:', speakText)
 
+    // ✅ 변론 제출 (writeText 우선, 없으면 speakText)
+    const defenseText = writeText || speakText || '변론 없음'
+    const roomId = sessionStorage.getItem('roomId')
+
+    console.log('[AI] 제출 전 체크:', { roomId, currentTurn, defenseText })
+
+    if (roomId && currentTurn) {
+      const result = await gameService.submitDefense(roomId, currentTurn, defenseText)
+      if (result.success) {
+        console.log('[AI] 변론 제출 성공:', result.data)
+      } else {
+        console.error('[AI] 변론 제출 실패:', result.error)
+      }
+    } else {
+      console.error('[AI] 변론 제출 불가:', { roomId, currentTurn })
+    }
+
     setView('waiting')
-  }, [view])
+  }, [view, currentTurn])
 
   return (
     <div className="fixed inset-0 z-[9999] flex flex-col items-center">
