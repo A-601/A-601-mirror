@@ -6,14 +6,15 @@ import com.project.dto.game.GamePhaseMessageDto;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.time.Instant;
 
 @Slf4j
 @Service
@@ -29,8 +30,6 @@ public class GamePhaseService {
     @Lazy
     private ActionService actionService;
 
-    // @Autowired @Lazy
-    // private JudgeService judgeService;
 
     // 각 방의 게임 상태 추적
     private final Map<String, GamePhaseState> phaseStates = new ConcurrentHashMap<>();
@@ -129,11 +128,11 @@ public class GamePhaseService {
         taskScheduler.schedule(() -> {
             try {
                 log.info("⏰ [AiJudge] 데드라인 도달! 판결 트리거 시도 - roomId: {}, day: {}", roomId, day);
-                aiJudgeService.tryTriggerJudgement(Integer.parseInt(roomId), day);
+                aiJudgeService.tryTriggerJudgement(roomId, day);
             } catch (Exception e) {
                 log.error("💥 [AiJudge] 데드라인 트리거 실패", e);
             }
-        }, new java.util.Date(System.currentTimeMillis() + delayMs));
+        }, Instant.ofEpochMilli(System.currentTimeMillis() + delayMs));
     }
 
     /**
@@ -164,7 +163,7 @@ public class GamePhaseService {
             } catch (Exception e) {
                 log.error("Failed to execute scheduled skipToNight for room {}", e);
             }
-        }, new java.util.Date(System.currentTimeMillis() + delayMs));
+        }, Instant.ofEpochMilli(System.currentTimeMillis() + delayMs));
     }
 
     /**

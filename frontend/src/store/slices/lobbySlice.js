@@ -36,6 +36,19 @@ export const createLobbySlice = (set, get) => ({
   pirateTargetUserId: null,
   pirateTargetName: null,
 
+  // ✅ NightResult 표시용 (night 끝나고 10초 결과 화면)
+  nightResultScenario: null,
+  nightResultReason: null,
+  nightResultUserId: null,
+  nightResultUserName: null,
+
+  // ✅ GAME_OVER(Ending) 표시용
+  gameOverWinnerTeam: null,
+  gameOverUserList: [],
+
+  // ✅ ALIEN_PICK 하이라이트용 (개인 메시지로 옴)
+  alienPickTargetUserId: null,
+
   isConnected: false,
   isConnecting: false,
   error: null,
@@ -83,6 +96,16 @@ export const createLobbySlice = (set, get) => ({
 
       isIntroRoleShowing: true,
       pendingStage: null,
+
+      alienPickTargetUserId: null,
+
+      nightResultScenario: null,
+      nightResultReason: null,
+      nightResultUserId: null,
+      nightResultUserName: null,
+
+      gameOverWinnerTeam: null,
+      gameOverUserList: [],
     })
   },
 
@@ -125,7 +148,7 @@ export const createLobbySlice = (set, get) => ({
       pendingStage: null,
     }),
 
-  // ✅ PLAYER_DEATH(PIRATEKILL) 수신 시 호출
+  // ✅ PLAYER_DEATH(PIRATEKILL)
   startPirateResult: ({ targetUserId, targetName }) => {
     const tid = String(targetUserId ?? '').trim()
     const tname = String(targetName ?? '').trim() || '누군가'
@@ -137,7 +160,6 @@ export const createLobbySlice = (set, get) => ({
     })
   },
 
-  // ✅ 10초 후 game.service.js에서 호출됨
   completePirateResult: () => {
     const s = get()
     const next = s.pendingStage || 'night'
@@ -149,6 +171,80 @@ export const createLobbySlice = (set, get) => ({
       pirateTargetName: null,
     })
   },
+
+  // ✅ 밤 결과
+  startNightResult: ({ scenario, reason, userId, userName }) => {
+    set({
+      nightResultScenario: String(scenario ?? '').trim() || null,
+      nightResultReason: reason != null ? String(reason) : null,
+      nightResultUserId: userId != null ? String(userId) : null,
+      nightResultUserName: String(userName ?? '').trim() || null,
+      currentStage: 'result',
+    })
+  },
+
+  completeNightResult: () => {
+    const s = get()
+    const next = s.pendingStage || 'morning'
+
+    set({
+      currentStage: next,
+      pendingStage: null,
+
+      nightResultScenario: null,
+      nightResultReason: null,
+      nightResultUserId: null,
+      nightResultUserName: null,
+    })
+  },
+
+  // ✅ GAME_OVER → ending
+  startEnding: ({ winnerTeam, userList }) => {
+    set({
+      gameOverWinnerTeam: String(winnerTeam ?? '').trim() || null,
+      gameOverUserList: Array.isArray(userList) ? userList : [],
+      currentStage: 'ending',
+    })
+    sessionStorage.setItem('stage', 'ending')
+  },
+
+  // ✅ (핵심) 7초 후 ending 종료 → lobby (게임 상태를 확실히 초기화)
+  completeEnding: () => {
+    sessionStorage.removeItem('role')
+    sessionStorage.setItem('stage', 'lobby')
+
+    set({
+      currentStage: 'lobby',
+      isGameStarted: false,
+
+      // ✅ 게임 관련 상태 싹 초기화 (morning 튐 방지)
+      myRole: null,
+      anotherAlien: null,
+      isIntroRoleShowing: false,
+      pendingStage: null,
+
+      // ✅ 결과/타겟/엔딩 데이터 정리
+      pirateTargetUserId: null,
+      pirateTargetName: null,
+
+      nightResultScenario: null,
+      nightResultReason: null,
+      nightResultUserId: null,
+      nightResultUserName: null,
+
+      gameOverWinnerTeam: null,
+      gameOverUserList: [],
+
+      alienPickTargetUserId: null,
+    })
+  },
+
+  setAlienPickTarget: (targetUserId) => {
+    const tid = String(targetUserId ?? '').trim()
+    set({ alienPickTargetUserId: tid || null })
+  },
+
+  clearAlienPickTarget: () => set({ alienPickTargetUserId: null }),
 
   addChatMessage: (message) => {
     set((state) => ({
@@ -184,6 +280,16 @@ export const createLobbySlice = (set, get) => ({
 
       pirateTargetUserId: null,
       pirateTargetName: null,
+
+      nightResultScenario: null,
+      nightResultReason: null,
+      nightResultUserId: null,
+      nightResultUserName: null,
+
+      gameOverWinnerTeam: null,
+      gameOverUserList: [],
+
+      alienPickTargetUserId: null,
     })
   },
 
@@ -209,6 +315,16 @@ export const createLobbySlice = (set, get) => ({
 
       pirateTargetUserId: null,
       pirateTargetName: null,
+
+      nightResultScenario: null,
+      nightResultReason: null,
+      nightResultUserId: null,
+      nightResultUserName: null,
+
+      gameOverWinnerTeam: null,
+      gameOverUserList: [],
+
+      alienPickTargetUserId: null,
 
       isConnected: false,
       isConnecting: false,
