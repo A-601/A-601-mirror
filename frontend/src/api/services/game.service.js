@@ -23,6 +23,33 @@ class GameService {
   // =========================
   // Outgoing Actions (publish)
   // =========================
+
+  /**
+   * ✅ ALIEN 처형 요청
+   * destination: /app/game/action/alien/{roomId}
+   * body: { targetUserId }
+   */
+  alienKill(roomId, targetId) {
+    const rid = String(roomId ?? '').trim()
+    const tid = String(targetId ?? '').trim()
+
+    if (!rid || !tid) {
+      console.warn('[gameService] alienKill: missing ids', { roomId: rid, targetId: tid })
+      return false
+    }
+
+    if (!socketService.isConnected) {
+      console.warn('[gameService] alienKill: socket not connected')
+      return false
+    }
+
+    socketService.publish(`/app/game/action/alien/${rid}`, {
+      targetUserId: tid,
+    })
+
+    return true
+  }
+
   /**
    * ✅ PIRATE 처형 요청
    * destination: /app/game/action/pirate/{roomId}
