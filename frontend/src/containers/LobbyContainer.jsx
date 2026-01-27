@@ -1,28 +1,26 @@
 // src/containers/LobbyContainer.jsx
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
 import { LiveKitRoom, useRoomContext } from '@livekit/components-react'
 import '@livekit/components-styles'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 
-import Roll from '../components/InGame/roll'
-import MorningContainer from './MorningContainer'
-import BeforeGameContainer from './BeforeGameContainer'
+import Ending from '../components/InGame/ending'
 import PirateResult from '../components/InGame/pirateResult'
+import Roll from '../components/InGame/roll'
 import Ai from './AIContainer'
+import BeforeGameContainer from './BeforeGameContainer'
+import MorningContainer from './MorningContainer'
 import NightContainer from './NightContainer'
 import NightResultContainer from './NightResultContainer'
-import Ending from '../components/InGame/ending'
 
 import { DeviceSettingModal } from '../components/modal/DeviceSettingModal'
 
-import { socketService } from '../api/services/socket.service'
 import { lobbyService } from '../api/services/lobby.service'
+import { socketService } from '../api/services/socket.service'
 import { lobbyManager } from '../hooks/lobby/lobbyManager'
-import { useRoomStore, useAppStore } from '../store'
+import { useAppStore, useRoomStore } from '../store'
 
-// ============================================================
-// Helpers
-// ============================================================
+
 const getSessionUserId = () => {
   return sessionStorage.getItem('userId') || sessionStorage.getItem('user_id') || sessionStorage.getItem('id') || ''
 }
@@ -52,9 +50,6 @@ function DeviceSettingGate({ isOpen, onClose }) {
   return <DeviceSettingModal isOpen={isOpen} onClose={onClose} onComplete={handleComplete} />
 }
 
-// ============================================================
-// Main
-// ============================================================
 export default function LobbyContainer() {
   const navigate = useNavigate()
   const { roomId: roomIdFromUrl } = useParams()
@@ -224,7 +219,7 @@ export default function LobbyContainer() {
   return (
     <div style={{ width: '100%', minHeight: '100vh', background: 'transparent', padding: 16 }}>
       <LiveKitRoom video audio token={token} serverUrl={serverUrl} connect data-lk-theme="default" style={{ height: '100%' }}>
-        {/* ✅ stage는 오직 store(currentStage) 기반 */}
+        {/* stage는 오직 store(currentStage) 기반 */}
         {currentStage === 'role' ? (
           <Roll roleType={effectiveRole} />
         ) : currentStage === 'pirate' ? (
