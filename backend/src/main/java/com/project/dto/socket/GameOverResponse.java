@@ -21,14 +21,16 @@ public class GameOverResponse {
     @AllArgsConstructor
     public static class GameOverData {
         private String winnerTeam; // "HUMAN" | "ALIEN"
-        private List<SimpleUserDto> userList;
+        private List<GameOverUserDto> userList;
     }
 
     @Getter
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    public static class SimpleUserDto {
+    public static class GameOverUserDto {
         private String userId;
+        private String nickName;
+        private String role;
     }
 }
