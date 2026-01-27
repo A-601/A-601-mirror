@@ -1,4 +1,3 @@
-// src/stores/slices/roomSlice.js
 
 const initialRoomState = {
     roomId: '',

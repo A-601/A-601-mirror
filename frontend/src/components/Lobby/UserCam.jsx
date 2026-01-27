@@ -118,7 +118,7 @@ const UserCam = memo(({ participant, isSelected, onClick }) => {
       const videoTrack = participant.videoTrackPublications.values().next().value
       if (videoTrack?.track && videoElement) {
         videoTrack.track.attach(videoElement)
-        console.log('[UserCam] 📹 video attached', nickname)
+        // console.log('[UserCam] 📹 video attached', nickname)
       } else {
         setTimeout(attachVideo, 500)
       }
@@ -131,7 +131,7 @@ const UserCam = memo(({ participant, isSelected, onClick }) => {
       const videoTrack = participant.videoTrackPublications.values().next().value
       if (videoTrack?.track && videoElement) {
         videoTrack.track.detach(videoElement)
-        console.log('[UserCam] 📹 video detached', nickname)
+        // console.log('[UserCam] 📹 video detached', nickname)
       }
     }
   }, [participant, nickname, isVideoMuted])
