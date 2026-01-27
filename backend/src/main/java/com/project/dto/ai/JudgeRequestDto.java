@@ -12,7 +12,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class JudgeRequestDto {
-    private Integer roomId;
+    private String roomId;
     private Integer day;
     private List<JudgePleaDto> pleas;
 }

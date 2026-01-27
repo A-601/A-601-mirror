@@ -38,7 +38,7 @@ public class AiJudgeService {
     /**
      * 유저 변론 제출 및 카운트 체크
      */
-    public void submitPlea(Integer roomId, Integer day, Integer userId, String message) {
+    public void submitPlea(String roomId, Integer day, Integer userId, String message) {
         log.info("📢 [AiJudge] 변론 제출 - roomId: {}, day: {}, userId: {}", roomId, day, userId);
 
         // 1. Redis에 변론 저장 (NX 성공 시에만 카운트 체크)
@@ -64,7 +64,7 @@ public class AiJudgeService {
     /**
      * 판결 프로세스 트리거(중복 방지 포함)
      */
-    public void tryTriggerJudgement(Integer roomId, Integer day) {
+    public void tryTriggerJudgement(String roomId, Integer day) {
         // 1. 이미 결과가 있는지 확인 (멱등성)
         if (redisJudgeRepository.getResult(roomId, day) != null) {
             log.warn("⚠️ [AiJudge] 이미 판결 결과가 존재합니다. 트리거 중단. - roomId: {}, day: {}", roomId, day);
@@ -86,7 +86,7 @@ public class AiJudgeService {
     /**
      * 실제 AI 서버 호출 및 결과 처리
      */
-    private void requestJudgement(Integer roomId, Integer day) {
+    private void requestJudgement(String roomId, Integer day) {
         String topic = "/topic/rooms/" + roomId + "/judge/" + day;
 
         try {
@@ -192,7 +192,7 @@ public class AiJudgeService {
         return null;
     }
 
-    private void sendBroadcast(String topic, String status, String message, Integer roomId, Integer day, String errorCode) {
+    private void sendBroadcast(String topic, String status, String message, String roomId, Integer day, String errorCode) {
         Map<String, Object> payload = new HashMap<>();
         payload.put("status", status);
         payload.put("roomId", roomId);
