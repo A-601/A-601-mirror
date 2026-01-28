@@ -36,3 +36,8 @@ export const useStore = create(
 export const useRoomStore = useStore
 export const useLobbyStore = useStore
 export const useAppStore = useStore
+
+// ✅ 개발 환경에서 콘솔 테스트용
+if (import.meta.env.DEV) {
+  window.appStore = useStore
+}

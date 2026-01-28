@@ -50,7 +50,14 @@ class LobbyService {
     const userId = getSessionUserId()
     console.log('🚪 로비 입장:', { roomId: rid, userId })
 
+
+    // ✅ gameService에 roomId 저장
+    gameService.currentRoomId = roomId
+
+    useAppStore.getState().setStage('lobby')
+
     const store = useAppStore.getState()
+
 
     // ✅✅ 게임 중이면 lobby로 stage 덮어쓰기 금지
     // - 재연결/enterLobby 재호출로 host만 lobby로 떨어지는 현상 방지
