@@ -332,9 +332,6 @@ class GameService {
           DEFENSE: 'ai',
         }
 
-
-        const phaseToStage = { DAY: 'morning', NIGHT: 'night', DEFENSE: 'ai' }
-
         const nextStage = phaseToStage[phase]
         if (!nextStage) return
 
