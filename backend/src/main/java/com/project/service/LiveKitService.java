@@ -8,6 +8,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import io.livekit.server.RoomServiceClient;
+import livekit.LivekitModels;
+import retrofit2.Response;
+import retrofit2.Call;
+import retrofit2.Callback;
+import okhttp3.ResponseBody;
 
 @Slf4j
 @Service
@@ -40,5 +46,28 @@ public class LiveKitService {
         token.setTtl(3600); // 1 hour
 
         return token.toJwt();
+    }
+
+    // livekit 브로드 캐스트 권한 처리 
+    public boolean blockParticipantPubSub(String roomId, String identity, boolean canPublish, boolean canSubscribe) {
+        try {
+            RoomServiceClient client = RoomServiceClient.createClient(liveKitUrl, apiKey, apiSecret);
+
+            LivekitModels.ParticipantPermission permission = LivekitModels.ParticipantPermission.newBuilder()
+                    .setCanPublish(canPublish)
+                    .setCanSubscribe(canSubscribe)
+                    .build();
+
+            Response<LivekitModels.ParticipantInfo> resp = client.updateParticipant(roomId, identity, null, null, permission, null).execute();
+            if (resp.isSuccessful()) {
+                log.info("LiveKit participant permission updated - room: {}, identity: {}, canPublish: {}, canSubscribe: {}", roomId, identity, canPublish, canSubscribe);
+                return true;
+            } else {
+                log.error("Failed to update LiveKit participant permission - room: {}, identity: {}, code: {}, msg: {}", roomId, identity, resp.code(), resp.errorBody() != null ? resp.errorBody().string() : "");
+            }
+        } catch (Exception e) {
+            log.error("Exception while updating LiveKit participant permission", e);
+        }
+        return false;
     }
 }

@@ -271,10 +271,17 @@ public class GameService {
                  redisRoomRepository.addPlayer(roomId, p);
              }
 
-             // 4. Update Game Status (방 준비 상태 갱신 전송)
-             // 상태값은 WAITING 또는 FINISHED 등 원하는 값을 넘겨주지만, 
-             // 현재 로직에서는 buildGameStatusDto 내부에서 Redis의 roomInfo.getStatus()를 읽어 사용함.
-             // 위에서 roomInfo.setStatus(RoomStatus.WAITING)으로 저장했으므로 올바르게 반영됨.
+             // 4. Restore LiveKit permissions for all participants (publish/subscribe enabled)
+             for (RoomPlayer p : players.values()) {
+                 try {
+                     boolean ok = liveKitService.blockParticipantPubSub(roomId, p.getNickname(), true, true);
+                     log.info("Restored LiveKit perms for {} in room {} -> pub:true, sub:true result:{}", p.getUserId(), roomId, ok);
+                 } catch (Exception e) {
+                     log.error("Failed to restore LiveKit perms for player {} in room {}", p.getUserId(), roomId, e);
+                 }
+             }
+
+             // 5. Update Game Status (방 준비 상태 갱신 전송)
              roomBroadcastService.updateGameStatus(roomId, RoomStatus.WAITING.name());
              
              return true;
