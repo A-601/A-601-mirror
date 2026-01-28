@@ -137,4 +137,10 @@ public class RedisJudgeRepository {
         String userSetKey = String.format(KEY_PLEA_USERS, roomId, day);
         return redisTemplate.opsForSet().size(userSetKey);
     }
+
+    public void releaseLock(String roomId, Integer day) {
+        String lockKey = String.format("judge:lock:%s:%d", roomId, day);
+        redisTemplate.delete(lockKey);
+        log.debug("🔓 [Redis] 락 해제 - key: {}", lockKey);
+    }
 }

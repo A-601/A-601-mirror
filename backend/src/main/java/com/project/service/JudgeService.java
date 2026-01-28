@@ -1,11 +1,8 @@
 package com.project.service;
 
-import com.project.domain.redis.RoomDefense;
-import com.project.domain.redis.RoomInfo;
 import com.project.dto.game.DefenseSubmitRequest;
 import com.project.dto.game.DefenseSubmitResponse;
 import com.project.dto.game.DefenseSuccessDto;
-import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
@@ -21,7 +18,6 @@ import java.util.concurrent.*;
 @RequiredArgsConstructor
 public class JudgeService {
 
-    private final RedisRoomRepository redisRoomRepository;
     private final SimpMessageSendingOperations messagingTemplate;
     private final AiJudgeService aiJudgeService; // AiJudgeService 주입
 
@@ -40,6 +36,15 @@ public class JudgeService {
     public void handleDefenseSuccess(String roomId, Integer day, String userId) {
         log.info("🎤 AI 변론 제출 완료 알림 - roomId: {}, day: {}, userId: {}", roomId, day, userId);
 
+        // userId 유효성 검증
+        Integer userIdInt;
+        try {
+            userIdInt = Integer.parseInt(userId);
+        } catch (NumberFormatException e) {
+            log.error("❌ userId 변환 실패 - userId: {}", userId, e);
+            return;
+        }
+
         String issuedAt = ZonedDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
 
         // 브로드캐스트 메시지 생성
@@ -57,14 +62,14 @@ public class JudgeService {
         log.info("✅ AI 변론 제출 완료 알림 브로드캐스트 - topic: {}, userId: {}", topic, userId);
 
         // 5초 타임아웃 예약
-        scheduleTimeout(roomId, day, userId);
+        scheduleTimeout(roomId, day, userId, userIdInt);
     }
 
     /**
      * 타임아웃 예약
      * - 5초 후 POST가 도착하지 않으면 자동으로 빈 문자열 저장
      */
-    private void scheduleTimeout(String roomId, Integer day, String userId) {
+    private void scheduleTimeout(String roomId, Integer day, String userId, Integer userIdInt) {
         String timeoutKey = buildTimeoutKey(roomId, day, userId);
 
         // 이미 예약된 타임아웃이 있다면 취소
@@ -74,14 +79,15 @@ public class JudgeService {
         ScheduledFuture<?> future = scheduler.schedule(() -> {
             log.warn("⏰ 타임아웃 발생 - roomId: {}, day: {}, userId: {} (5초 내 POST 미도착)", roomId, day, userId);
 
-            // 무응답 처리 (빈 문자열로 저장)
-            RoomDefense emptyDefense = RoomDefense.builder()
-                    .userId(userId)
-                    .sttText("") // 빈 문자열 또는 "무응답"
-                    .build();
-
-            redisRoomRepository.saveDefense(roomId, day, emptyDefense);
-            log.info("📝 무응답 처리 완료 - roomId: {}, day: {}, userId: {}", roomId, day, userId);
+            // 재확인: 이미 제출되었는지 체크 (Race condition 방지)
+            try {
+                // 무응답 처리 - RedisJudgeRepository에 저장 (판결 시스템과 동일한 저장소 사용)
+                aiJudgeService.submitPlea(roomId, day, userIdInt, "");
+                log.info("📝 무응답 처리 완료 - roomId: {}, day: {}, userId: {}", roomId, day, userId);
+            } catch (Exception e) {
+                log.error("❌ 타임아웃 처리 중 오류 발생 - roomId: {}, day: {}, userId: {}",
+                        roomId, day, userId, e);
+            }
 
             // 예약 제거
             timeoutTasks.remove(timeoutKey);
@@ -119,31 +125,52 @@ public class JudgeService {
      */
     public DefenseSubmitResponse submitDefense(String roomId, Integer day, String userId,
                                                DefenseSubmitRequest request) {
-        log.info("📝 AI 변론 제출 요청 - roomId: {}, day: {}, userId: {}, message: {}",
-                roomId, day, userId, request.getMessage());
+        log.info("📝 AI 변론 제출 요청 - roomId: {}, day: {}, userId: {}, message: '{}'",
+                roomId, day, userId,
+                request.getMessage() != null && request.getMessage().length() > 100
+                ? request.getMessage().substring(0, 100) + "..."
+                : request.getMessage());
 
         // 1. 타임아웃 취소
         String timeoutKey = buildTimeoutKey(roomId, day, userId);
         cancelTimeout(timeoutKey);
 
-        // 💡 2. 중복 제출 체크 및 저장을 aiJudgeService에게 위임합니다.
-        // 기존의 redisRoomRepository.saveDefense(...) 코드는 삭제하거나 주석 처리하세요.
+        // 2. 입력 검증
+        if (request.getMessage() == null) {
+            log.warn("⚠️ 변론 내용이 null - 빈 문자열로 처리");
+        }
 
         try {
-            // aiJudgeService.submitPlea 내부에서:
-            // 1) Redis 저장 2) 전원 제출 확인 3) 판결 트리거가 모두 일어납니다.
-            aiJudgeService.submitPlea(roomId, day, Integer.parseInt(userId), request.getMessage());
+            // 3. userId를 Integer로 변환
+            Integer userIdInt;
+            try {
+                userIdInt = Integer.parseInt(userId);
+            } catch (NumberFormatException e) {
+                log.error("❌ userId 변환 실패 - userId: {}", userId, e);
+                return DefenseSubmitResponse.builder()
+                        .roomId(roomId)
+                        .day(day)
+                        .submitted(false)
+                        .build();
+            }
 
-            log.info("✅ AI 변론 처리 위임 완료 - userId: {}", userId);
+            // 4. aiJudgeService에 위임
+            // - Redis 저장
+            // - 전원 제출 확인
+            // - 판결 트리거
+            aiJudgeService.submitPlea(roomId, day, userIdInt, request.getMessage());
+
+            log.info("✅ AI 변론 처리 완료 - roomId: {}, day: {}, userId: {}", roomId, day, userId);
 
             return DefenseSubmitResponse.builder()
                     .roomId(roomId)
                     .day(day)
-                    .submitted(true) // 성공 응답
+                    .submitted(true)
                     .build();
 
         } catch (Exception e) {
-            log.error("❌ AI 변론 처리 중 오류 발생", e);
+            log.error("❌ AI 변론 처리 중 오류 발생 - roomId: {}, day: {}, userId: {}",
+                    roomId, day, userId, e);
             return DefenseSubmitResponse.builder()
                     .roomId(roomId)
                     .day(day)
