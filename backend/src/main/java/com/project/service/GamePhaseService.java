@@ -33,7 +33,6 @@ public class GamePhaseService {
 
     // 각 방의 게임 상태 추적
     private final Map<String, GamePhaseState> phaseStates = new ConcurrentHashMap<>();
-    private final LiveKitService liveKitService;
 
     // 게임 페이즈 상태 클래스
     public static class GamePhaseState {
@@ -114,11 +113,6 @@ public class GamePhaseService {
         broadcastPhaseUpdate(roomId, state);
         log.info("Phase changed in room {}: {} (Turn {})", roomId, nextPhase, state.turn);
 
-        try {
-            liveKitService.applyPhaseMediaPolicy(roomId, nextPhase);
-        } catch (Exception e) {
-            log.error("Failed to apply LiveKit media policy for room {}", roomId, e);
-        }
         // [AI Judge] 변론 페이즈 시작 시 데드라인 트리거 예약
         if (RoomPhases.DEFENSE.equals(nextPhase)) {
             scheduleJudgement(roomId, state.turn, state.phaseDuration);
@@ -156,11 +150,6 @@ public class GamePhaseService {
         updateRoomInfoPhase(roomId, state);
         broadcastPhaseUpdate(roomId, state);
         log.info("Phase force-skipped to NIGHT in room {}", roomId);
-        try {
-            liveKitService.applyPhaseMediaPolicy(roomId, RoomPhases.NIGHT);
-        } catch (Exception e) {
-            log.error("Failed to apply LiveKit media policy after skipToNight for room {}", roomId, e);
-        }
     }
 
     /**

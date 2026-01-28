@@ -1,3 +1,4 @@
+// src/components/common/VideoChatLayout.jsx
 import VideoGrid from '../Lobby/VideoGrid'
 import ChatPanel from '../Lobby/ChatPanel'
 import { MessageCircle } from 'lucide-react'
@@ -7,6 +8,18 @@ export default function VideoChatLayout({
   maxPlayers,
   selectedUserId,
   onSelectUser,
+
+  // ✅ ALIEN_PICK 하이라이트용
+  alienPickedTargetId = null, // "Player5"
+  alienPickedTargetUserId = null, // "5"
+
+  // ✅ CCTV 결과 표시용
+  cctvTargetId = null,
+  cctvTargetUserId = null,
+  cctvResultAlien = null, // true/false/null
+
+  // ✅ SYSTEM_ENGINEER 1회 사용 후 등: 상호작용 잠금
+  disableUserInteraction = false,
 
   chatMessages,
   isChatOpen,
@@ -21,13 +34,28 @@ export default function VideoChatLayout({
 }) {
   return (
     <>
-      <div style={{ display: 'flex', gap: 16, height, padding, background: 'none', }}>
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, transition: 'all 0.3s ease' }}>
+      <div style={{ display: 'flex', gap: 16, height, padding, background: 'none' }}>
+        <div
+          style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 16,
+            transition: 'all 0.3s ease',
+          }}
+        >
           <VideoGrid
             participants={participants}
             maxPlayers={maxPlayers}
             selectedUserId={selectedUserId}
             onSelectUser={onSelectUser}
+            alienPickedTargetId={alienPickedTargetId}
+            alienPickedTargetUserId={alienPickedTargetUserId}
+            disableUserInteraction={disableUserInteraction}
+            // ✅ CCTV 결과 표시
+            cctvTargetId={cctvTargetId}
+            cctvTargetUserId={cctvTargetUserId}
+            cctvResultAlien={cctvResultAlien}
           />
           {childrenBottom}
         </div>
@@ -41,10 +69,8 @@ export default function VideoChatLayout({
         />
       </div>
 
-      {/* floating controls 우선 */}
       {!isChatOpen && floatingControls}
 
-      {/* floating controls 없으면 기본 채팅 버튼 */}
       {!isChatOpen && !floatingControls && (
         <button
           onClick={onToggleChat}

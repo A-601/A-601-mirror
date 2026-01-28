@@ -269,9 +269,6 @@ public class GameService {
                  p.setRole(null); // 역할 초기화
                  p.setHasUsedSkill(false); // 스킬 사용 초기화
                  redisRoomRepository.addPlayer(roomId, p);
-                 
-                 // Unmute everyone for discussion in lobby/waiting
-                 liveKitService.unmuteUser(roomId, p.getUserId());
              }
 
              // 4. Update Game Status (방 준비 상태 갱신 전송)
