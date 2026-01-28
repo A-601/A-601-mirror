@@ -83,7 +83,7 @@ class LobbyService {
     console.log('전체:', message)
 
     // ✅ 게임 관련 브로드캐스트는 gameService로 위임 (GAME_OVER 포함)
-    if (type === 'GAME_PHASE' || type === 'PLAYER_DEATH' || type === 'GAME_OVER') {
+    if (type === 'GAME_PHASE' || type === 'PLAYER_DEATH' || type === 'GAME_OVER' || type === 'JUDGMENT') {
       gameService.handleRoomMessage(message)
       return
     }

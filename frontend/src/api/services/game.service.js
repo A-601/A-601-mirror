@@ -222,6 +222,33 @@ class GameService {
     const store = useAppStore.getState()
 
     switch (type) {
+      case 'JUDGMENT': {
+        console.log('⚖️ [gameService] JUDGMENT 수신:', data);
+
+
+        const store = useAppStore.getState();
+        
+        // ✅ 1. store에 판결 결과 저장
+        store.setJudgeResult?.(data);
+        console.log('📦 [gameService] judgeResult 저장 완료');
+        
+        // ✅ 2. judgment 스테이지로 전환
+        store.setStage('judgment');
+        console.log('🎬 [gameService] stage → judgment로 전환');
+        
+        // ✅ 3. 15초 후 다음 스테이지로 이동
+        setTimeout(() => {
+          const s = useAppStore.getState();
+          const next = s.pendingStage || 'night';
+          console.log(`🚀 AI 연출 종료 -> ${next}로 이동`);
+          s.setStage(next);
+          s.setPendingStage(null);
+          s.setJudgeResult?.(null);
+        }, 15000);
+        
+        return;
+      }
+
       case 'GAME_OVER': {
         this.clearAllTimers()
 
@@ -348,9 +375,16 @@ class GameService {
         }
 
         // ✅ 특수 화면(해적/결과/롤인트로) 중이면 바로 전환하지 말고 pending에 보관
-        if (store.currentStage === 'pirate' || store.currentStage === 'result' || store.isIntroRoleShowing) {
-          store.setPendingStage?.(nextStage)
-          return
+        if (
+          store.currentStage === 'pirate' || 
+          store.currentStage === 'result' || 
+          store.currentStage === 'judgment' || 
+          store.currentStage === 'ai' || // ⭐ phase 상관없이 ai 스테이지면 일단 대기!
+          store.isIntroRoleShowing
+        ) {
+          console.log(`⏳ [Wait] ${store.currentStage} 연출 중. ${nextStage}를 pending에 보관.`);
+          store.setPendingStage?.(nextStage);
+          return; 
         }
 
         if (store.currentStage !== nextStage) {

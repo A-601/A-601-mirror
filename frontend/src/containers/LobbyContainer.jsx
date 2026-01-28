@@ -98,6 +98,8 @@ export default function LobbyContainer() {
   const restoreFromSession = useAppStore((s) => s.restoreFromSession)
 
   const currentStage = useAppStore((s) => s.currentStage)
+  
+
   const myRole = useAppStore((s) => s.myRole)
 
   const effectiveRole = myRole ?? 'HUMAN'
@@ -123,6 +125,8 @@ export default function LobbyContainer() {
     if (!liveKitUrl) return null
     return liveKitUrl.replace(/^ws:\/\//, 'http://').replace(/^wss:\/\//, 'https://')
   }, [liveKitUrl])
+
+  
 
   // 1) 새로고침 대비: 세션 복원(역할/스테이지 “표시 유지”용)
   useEffect(() => {
@@ -270,6 +274,8 @@ export default function LobbyContainer() {
           <NightContainer />
         ) : currentStage === 'result' ? (
           <NightResultContainer />
+        ) : currentStage === 'judgment' ? (  
+          <ResultAi />
         ) : currentStage === 'ending' ? (
           <Ending />
         ) : (
