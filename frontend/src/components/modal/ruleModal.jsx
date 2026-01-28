@@ -1,26 +1,40 @@
-import { useState } from "react";
-import { LeftCircleOutlined, LeftOutlined, RightCircleOutlined, RightOutlined} from '@ant-design/icons';
+import { useEffect, useMemo, useState } from "react";
+import { LeftOutlined, RightOutlined } from "@ant-design/icons";
+
+// ✅ assets/rule-1.webp ~ rule-13.webp
+// Vite 환경이면 아래처럼 new URL로 안전하게 가져올 수 있어요.
+const buildRuleImages = () =>
+  Array.from({ length: 13 }, (_, i) =>
+    new URL(`../../assets/rule-${i+1}.webp`, import.meta.url).href
+  );
 
 export default function RuleModal({ isOpen, onClose }) {
+  const ruleImages = useMemo(() => buildRuleImages(), []);
+  const total = ruleImages.length;
+
   const [currentIndex, setCurrentIndex] = useState(0);
 
+  // ✅ 모달 닫힐 때 인덱스 초기화 유지 (기존 의도 유지)
+  useEffect(() => {
+    if (!isOpen) setCurrentIndex(0);
+  }, [isOpen]);
+
   const handlePrevious = () => {
-    setCurrentIndex((prev) => Math.max(0, prev - 1));
+    setCurrentIndex((prev) => (prev - 1 + total) % total); // ✅ 1에서 왼쪽 -> 13
   };
 
   const handleNext = () => {
-    setCurrentIndex((prev) => prev + 1);
+    setCurrentIndex((prev) => (prev + 1) % total); // ✅ 13에서 오른쪽 -> 1
   };
 
   const handleComplete = () => {
-    console.log("Complete button clicked");
-    setCurrentIndex(0); // 인덱스 초기화
-    onClose();
+    setCurrentIndex(0);
+    onClose?.();
   };
 
   const handleClose = () => {
-    setCurrentIndex(0); // 인덱스 초기화
-    onClose();
+    setCurrentIndex(0);
+    onClose?.();
   };
 
   if (!isOpen) return null;
@@ -28,25 +42,23 @@ export default function RuleModal({ isOpen, onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
       {/* Backdrop */}
-      <div 
-        className="absolute inset-0"
-        onClick={handleClose}
-      />
+      <div className="absolute inset-0" onClick={handleClose} />
 
       {/* Modal Container */}
       <div className="relative z-10">
         {/* Modal Box */}
-        <div 
+        <div
           className="relative bg-[#0c0713e6] rounded-[28px] border border-solid border-[#ff0000] shadow-[0px_4px_34.5px_29px_#53070e8f]"
-          style={{ width: '937px', height: '584px' }}
+          style={{ width: "937px", height: "584px" }}
         >
-
           {/* 콘텐츠 영역 */}
-          <div className="absolute top-[34px] left-[34px] w-[865px] h-[426px] bg-[#6b6b6b57] rounded-[19px]">
-            {/* 여기에 룰 설명 콘텐츠가 들어갑니다 */}
-            <div className="w-full h-full flex items-center justify-center text-white text-[24px]">
-              룰 설명 페이지 {currentIndex + 1}
-            </div>
+          <div className="absolute top-[34px] left-[34px] w-[865px] h-[426px] bg-[#6b6b6b57] rounded-[19px] overflow-hidden">
+            <img
+              src={ruleImages[currentIndex]}
+              alt={`룰 설명 ${currentIndex + 1}`}
+              className="w-full h-full object-contain select-none"
+              draggable={false}
+            />
           </div>
 
           {/* 하단 버튼 영역 */}
@@ -54,11 +66,10 @@ export default function RuleModal({ isOpen, onClose }) {
             {/* 이전 버튼 */}
             <button
               onClick={handlePrevious}
-              disabled={currentIndex === 0}
-              className="w-[55px] h-[55px] border-2 border-solid border-[#ff0000] rounded-[18.8px] transition-transform hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+              className="w-[55px] h-[55px] border-2 border-solid border-[#ff0000] rounded-[18.8px] transition-transform hover:scale-105 active:scale-95 flex items-center justify-center"
               aria-label="이전"
             >
-              <LeftOutlined style={{ fontSize: '40px', color: 'white' }} />
+              <LeftOutlined style={{ fontSize: "40px", color: "white" }} />
             </button>
 
             {/* 완료 버튼 */}
@@ -76,12 +87,16 @@ export default function RuleModal({ isOpen, onClose }) {
               className="w-[55px] h-[55px] border-2 border-solid border-[#ff0000] rounded-[18.8px] transition-transform hover:scale-105 active:scale-95 flex items-center justify-center"
               aria-label="다음"
             >
-              
-              <RightOutlined style={{ fontSize: '40px', color: 'white'}} />
+              <RightOutlined style={{ fontSize: "40px", color: "white" }} />
             </button>
+          </div>
+
+          {/* (선택) 페이지 인디케이터 */}
+          <div className="absolute bottom-[112px] left-0 right-0 flex items-center justify-center text-white/80 text-[16px]">
+            {currentIndex + 1} / {total}
           </div>
         </div>
       </div>
     </div>
   );
-};
+}

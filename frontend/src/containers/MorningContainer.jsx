@@ -46,7 +46,7 @@ export default function MorningContainer() {
   const sendMessageSafe = useCallback(
     (...args) => {
       if (isMeDead) {
-        console.log('[MorningContainer] blocked chat send: dead user')
+        // console.log('[MorningContainer] blocked chat send: dead user')
         return false
       }
       return sendMessage?.(...args)

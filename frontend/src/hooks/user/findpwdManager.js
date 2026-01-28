@@ -89,7 +89,7 @@ const mapFindPwdErrorMessage = (status) => {
 
             try {
             const res = await userService.resetPassword(body.reset_token, body.new_password)
-            console.log(res)
+            // console.log(res)
             const ok = res?.status === 200 || res?.status === 201
             if (!ok) throw new Error('Unexpected status')
 

@@ -26,12 +26,12 @@ const mapSignupErrorMessage = (status) => {
         async sendEmailCode(email) {
             const bodyEmail = normalize(email)
             try {
-                console.log("a");
+                // console.log("a");
             const res = await userService.sendSignupEmailCode({
                     email: bodyEmail,
                     purpose: 'SIGNUP',
                     })
-            console.log(res);
+            // console.log(res);
             const ok = res?.status === 200 || res?.status === 201
             if (!ok) throw new Error('Unexpected status')
 

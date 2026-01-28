@@ -50,22 +50,22 @@ export default function AiContainer() {
     const writeText = (sessionStorage.getItem('writeText') || '').trim()
     const speakText = (sessionStorage.getItem('speakText') || '').trim()
 
-    console.log('[AI RESULT] writeText:', writeText)
-    console.log('[AI RESULT] speakText:', speakText)
+    // console.log('[AI RESULT] writeText:', writeText)
+    // console.log('[AI RESULT] speakText:', speakText)
 
     const defenseText = writeText || speakText || '변론 없음'
 
-    console.log('[AI] 제출 전 체크:', { roomId, currentTurn, defenseText })
+    // console.log('[AI] 제출 전 체크:', { roomId, currentTurn, defenseText })
 
     if (roomId && currentTurn) {
       const result = await gameService.submitDefense(roomId, currentTurn, defenseText)
       if (result.success) {
-        console.log('[AI] 변론 제출 성공:', result.data)
+        // console.log('[AI] 변론 제출 성공:', result.data)
       } else {
-        console.error('[AI] 변론 제출 실패:', result.error)
+        // console.error('[AI] 변론 제출 실패:', result.error)
       }
     } else {
-      console.error('[AI] 변론 제출 불가:', { roomId, currentTurn })
+      // console.error('[AI] 변론 제출 불가:', { roomId, currentTurn })
     }
 
     // ✅ 제출 후 waiting으로 전환

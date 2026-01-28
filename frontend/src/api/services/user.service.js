@@ -119,7 +119,7 @@ export const userService = {
             reset_token: token,
             new_password: newPassword ?? '',
         })
-        console.log(res)
+        // console.log(res)
         return res
     },
 
