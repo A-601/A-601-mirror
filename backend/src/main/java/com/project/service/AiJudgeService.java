@@ -2,11 +2,13 @@ package com.project.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.project.domain.redis.RoomInfo;
 import com.project.domain.redis.RoomPlayer;
+import com.project.domain.type.DeathReason;
+import com.project.domain.type.MessageType;
 import com.project.dto.ai.JudgePleaDto;
 import com.project.dto.ai.JudgeRequestDto;
 import com.project.dto.ai.JudgeResponseDto;
+import com.project.dto.socket.PlayerDeathResponse;
 import com.project.repository.RedisJudgeRepository;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +33,7 @@ public class AiJudgeService {
     private final RestTemplate restTemplate;
     private final SimpMessagingTemplate messagingTemplate;
     private final ObjectMapper objectMapper; // JSON 변환용 (디버깅/로그)
+    private final RoomBroadcastService roomBroadcastService;
 
     @Value("${ai.server.url:http://localhost:8000}")
     private String aiServerUrl;
@@ -143,7 +146,7 @@ public class AiJudgeService {
 
             if (pleas.isEmpty()) {
                 log.error("❌ [AiJudge] 변론 데이터 없음! 판결 불가.");
-                sendBroadcast("FAILED", "변론 데이터가 없습니다.", roomId, day, "NO_PLEA_DATA");
+                sendBroadcast("변론 데이터가 없습니다.", roomId, day, "NO_PLEA_DATA");
                 return;
             }
 
@@ -162,7 +165,7 @@ public class AiJudgeService {
 
             if (response == null) {
                 log.error("❌ [AiJudge] AI 서버 응답 실패 (Null)");
-                sendBroadcast("FAILED", "AI 서버 응답이 없습니다.", roomId, day, "AI_TIMEOUT");
+                sendBroadcast("AI 서버 응답이 없습니다.", roomId, day, "AI_TIMEOUT");
                 return;
             }
 
@@ -183,8 +186,8 @@ public class AiJudgeService {
                 log.error("❌ [AiJudge] 유효하지 않은 대상 지목 - ID: {} (존재: {}, 생존: {})",
                         eliminatedUserIdStr,
                         targetPlayer != null,
-                        targetPlayer != null && targetPlayer.isAlive());
-                sendBroadcast("FAILED", "유효하지 않은 대상이 지목되었습니다.", roomId, day, "INVALID_TARGET");
+                        false);
+                sendBroadcast("유효하지 않은 대상이 지목되었습니다.", roomId, day, "INVALID_TARGET");
                 return;
             }
 
@@ -219,12 +222,29 @@ public class AiJudgeService {
             String roomTopic = "/topic/room/" + roomId;
             messagingTemplate.convertAndSend(roomTopic, payload);
 
-            log.info("✅ [AiJudge] 판결 완료 및 전송 - Target: {}({}), Confidence: {}",
-                    targetPlayer.getNickname(), response.getEliminatedUserId(), response.getConfidence());
+            log.info("✅ [AiJudge] 판결 완료 및 전송 - Target: {}({})", targetPlayer.getNickname(),
+                    response.getEliminatedUserId());
+
+            // 타겟 제거 로직 브로드캐스트
+            PlayerDeathResponse.PlayerDeathData deathData = PlayerDeathResponse.PlayerDeathData.builder()
+                    .userId(eliminatedUserIdStr)
+                    .reason(DeathReason.EXECUTION)
+                    .scenario("AI 판결문에 따라 처형되었습니다.")
+                    .build();
+
+            roomBroadcastService.broadcastPlayerDeath(roomId, PlayerDeathResponse.builder()
+                    .type(MessageType.PLAYER_DEATH)
+                    .data(deathData)
+                    .build());
+
+            // Redis에 사망 업데이트 반영 (isAlive = false)
+            RoomPlayer roomPlayer = redisRoomRepository.getPlayer(roomId, eliminatedUserIdStr);
+            roomPlayer.setAlive(false);
+            redisRoomRepository.addPlayer(roomId, roomPlayer);
 
         } catch (Exception e) {
             log.error("💥 [AiJudge] 판결 생성 중 치명적 오류", e);
-            sendBroadcast("FAILED", "판결 생성 중 오류가 발생했습니다.", roomId, day, "SYSTEM_ERROR");
+            sendBroadcast("판결 생성 중 오류가 발생했습니다.", roomId, day, "SYSTEM_ERROR");
         } finally {
             // 🔑 락 해제 (성공/실패 무관하게 항상 해제)
             redisJudgeRepository.releaseLock(roomId, day);
@@ -330,9 +350,9 @@ public class AiJudgeService {
         }
     }
 
-    private void sendBroadcast(String status, String message, String roomId, Integer day, String errorCode) {
+    private void sendBroadcast(String message, String roomId, Integer day, String errorCode) {
         Map<String, Object> data = new HashMap<>();
-        data.put("status", status);
+        data.put("status", "FAILED");
         data.put("roomId", roomId);
         data.put("day", day);
         if (errorCode != null)

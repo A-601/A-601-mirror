@@ -8,14 +8,12 @@ import com.project.domain.type.MessageType;
 import com.project.dto.game.GameRuleResponse;
 import com.project.dto.game.GameStorageResponse;
 import com.project.dto.socket.GameStartResponse;
-import com.project.dto.socket.GameOverResponse;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -25,8 +23,6 @@ public class GameService {
     private final RedisRoomRepository redisRoomRepository;
     private final RoomBroadcastService roomBroadcastService;
     private final GamePhaseService gamePhaseService;
-    private final LiveKitService liveKitService; // Add dependency
-    
     /**
      * 게임 규칙 및 설명 목록을 반환합니다.
      *
@@ -200,93 +196,5 @@ public class GameService {
             partnerMap.put(aliens.get(0), "");
         }
         return partnerMap;
-    }
-
-    /**
-     * 승리 조건을 검사하고 게임을 종료 처리합니다.
-     * @return 게임이 종료되었으면 true, 아니면 false
-     */
-    public boolean checkAndProcessWinCondition(String roomId) {
-        Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
-        if (players == null || players.isEmpty()) return false;
-
-        long alienCount = players.values().stream()
-                .filter(p -> p.isAlive() && RoleStatus.ALIEN.name().equals(p.getRole()))
-                .count();
-        long humanCount = players.values().stream()
-                .filter(p -> p.isAlive() && !RoleStatus.ALIEN.name().equals(p.getRole()))
-                .count();
-
-        boolean gameOver = false;
-        String winner = "";
-
-        // 1. 인간 진영 승리: 모든 외계인 사망
-        if (alienCount == 0) {
-            gameOver = true;
-            winner = "HUMAN";
-        }
-        // 2. 외계인 진영 승리: 외계인 수 >= 인간 수
-        else if (alienCount >= humanCount) {
-            gameOver = true;
-            winner = "ALIEN";
-        }
-
-        if (gameOver) {
-             RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
-             if (roomInfo != null) {
-                 roomInfo.setStatus(RoomStatus.WAITING); // FINISHED -> WAITING으로 변경
-                 redisRoomRepository.saveRoomInfo(roomId, roomInfo);
-             }
-
-             // 1. Convert RoomPlayer -> GameOverData.GameOverUserDto
-             List<GameOverResponse.GameOverUserDto> resultUserList = players.values().stream()
-                 .map(p -> GameOverResponse.GameOverUserDto.builder()
-                     .userId(p.getUserId())
-                     .nickName(p.getNickname())
-                     .role(p.getRole()) // 실제 배정되었던 역할(Alien, Human...)
-                     .build())
-                 .collect(Collectors.toList());
-
-             // 2. Broadcast Game Over (게임 종료 메시지 전송)
-             GameOverResponse response = GameOverResponse.builder()
-                     .type(MessageType.GAME_OVER)
-                     .data(GameOverResponse.GameOverData.builder()
-                             .winnerTeam(winner)
-                             .userList(resultUserList) // Populate with actual user list
-                             .build())
-                     .build();
-             
-             // RoomBroadcastService에 broadcastGameOver 추가됨
-             roomBroadcastService.broadcastGameOver(roomId, response);
-             
-             // 2. 타이머 종료
-             gamePhaseService.endGamePhase(roomId); 
-
-             // 3. 모든 유저 Ready 상태 해제 및 LiveKit 권한 복구(Unmute)
-             for (RoomPlayer p : players.values()) {
-                 p.setReady(false);
-                 p.setAlive(true); // 다음 게임을 위해 생존 상태 초기화
-                 p.setRole(null); // 역할 초기화
-                 p.setHasUsedSkill(false); // 스킬 사용 초기화
-                 redisRoomRepository.addPlayer(roomId, p);
-             }
-
-             // 4. Restore LiveKit permissions for all participants (publish/subscribe enabled)
-             for (RoomPlayer p : players.values()) {
-                 try {
-                     boolean ok = liveKitService.blockParticipantPubSub(roomId, p.getNickname(), true, true);
-                     log.info("Restored LiveKit perms for {} in room {} -> pub:true, sub:true result:{}", p.getUserId(), roomId, ok);
-                 } catch (Exception e) {
-                     log.error("Failed to restore LiveKit perms for player {} in room {}", p.getUserId(), roomId, e);
-                 }
-             }
-
-             // 5. Update Game Status (방 준비 상태 갱신 전송)
-             roomBroadcastService.updateGameStatus(roomId, RoomStatus.WAITING.name());
-             
-             return true;
-        }
-
-        return false;
     }
 }

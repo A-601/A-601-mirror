@@ -11,9 +11,6 @@ import org.springframework.stereotype.Service;
 import io.livekit.server.RoomServiceClient;
 import livekit.LivekitModels;
 import retrofit2.Response;
-import retrofit2.Call;
-import retrofit2.Callback;
-import okhttp3.ResponseBody;
 
 @Slf4j
 @Service
