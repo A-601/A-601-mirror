@@ -57,6 +57,11 @@ export default function GameMain() {
     setRefreshKey((v) => v + 1)
   }, [])
 
+  // ✅ 추가: 갱신 버튼 핸들러
+  const handleRefresh = useCallback(() => {
+    setRefreshKey((v) => v + 1)
+  }, [])
+
   const joinableRooms = useMemo(() => {
     const list = Array.isArray(roomsSnapshot) ? roomsSnapshot : []
     return list.filter((r) => {
@@ -107,12 +112,9 @@ export default function GameMain() {
     [navigate, setJoinInfo]
   )
 
-  const handleJoinPublic = useCallback(
-    async (roomId) => {
-      await doJoinFlow(roomId, '')
-    },
-    [doJoinFlow]
-  )
+  const handleJoinPublic = useCallback(async (roomId) => {
+    await doJoinFlow(roomId, '')
+  }, [doJoinFlow])
 
   const handleOpenPrivateJoin = useCallback(({ roomId, title }) => {
     if (!roomId) return message.error('roomId가 없습니다.')
@@ -120,25 +122,22 @@ export default function GameMain() {
     setIsJoinModalOpen(true)
   }, [])
 
-  const handleSubmitPrivateJoin = useCallback(
-    async ({ pin }) => {
-      const rid = joinTarget?.roomId
-      const password = String(pin ?? '').trim()
+  const handleSubmitPrivateJoin = useCallback(async ({ pin }) => {
+    const rid = joinTarget?.roomId
+    const password = String(pin ?? '').trim()
 
-      if (!rid) {
-        message.error('roomId가 없습니다.')
-        return
-      }
-      if (!password) {
-        message.warning('PIN을 입력해주세요.')
-        return
-      }
+    if (!rid) {
+      message.error('roomId가 없습니다.')
+      return
+    }
+    if (!password) {
+      message.warning('PIN을 입력해주세요.')
+      return
+    }
 
-      setIsJoinModalOpen(false)
-      await doJoinFlow(rid, password)
-    },
-    [joinTarget, doJoinFlow]
-  )
+    setIsJoinModalOpen(false)
+    await doJoinFlow(rid, password)
+  }, [joinTarget, doJoinFlow])
 
   const handleQuickStart = useCallback(async () => {
     if (!joinableRooms.length) {
@@ -150,8 +149,6 @@ export default function GameMain() {
     await doJoinFlow(picked?.roomId, '')
   }, [joinableRooms, doJoinFlow])
 
-  const isAnyModalOpen = isCreateRoomOpen || isRuleOpen || isJoinModalOpen
-
   return (
     <MainBackground>
       <div className="w-full h-full flex flex-col items-center justify-center">
@@ -161,6 +158,8 @@ export default function GameMain() {
           <QuickStartBtn label="빠른참가하기" color="#870D0F" onClick={handleQuickStart} />
           <CreateRoomBtn label="방 생성하기" color="#870D0F" onClick={() => setIsCreateRoomOpen(true)} />
           <PrimeBtn label="룰" color="#870D0F" onClick={() => setIsRuleOpen(true)} />
+          {/* 수정: 갱신 버튼은 refreshKey 트리거 */}
+          <PrimeBtn label="⟳" color="#870D0F" onClick={handleRefresh} />
         </div>
 
         <RoomListContainer
