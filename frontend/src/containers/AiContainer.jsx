@@ -2,6 +2,7 @@
 import { useState, useCallback, useEffect } from "react";
 import SpeechRecognition from "react-speech-recognition";
 import { useAppStore } from "../store"; 
+import { gameService } from '../api/services/game.service'
 
 import SpeakAi from "../components/InGame/speakAi"; 
 import WriteAi from "../components/InGame/writeAi";
@@ -91,14 +92,14 @@ export default function AiContainer() {
                   onClick={() => setView('speak')}
                   className={`${panelBtnClass} absolute left-[calc(50%-520px)]`}
                 >
-                  탄원서 제출하기
+                  직접 변론하기
                 </button>
 
                 <button
                   onClick={() => setView('write')}
                   className={`${panelBtnClass} absolute right-[calc(50%-520px)]`}
                 >
-                  직접 변론하기
+                  탄원서 제출하기
                 </button>
               </>
             )}
