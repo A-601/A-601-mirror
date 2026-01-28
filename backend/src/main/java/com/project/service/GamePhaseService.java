@@ -13,6 +13,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
+import com.project.domain.redis.RoomPlayer;
+import com.project.domain.type.RoleStatus;
 import java.util.concurrent.ConcurrentHashMap;
 import java.time.Instant;
 
@@ -25,6 +27,7 @@ public class GamePhaseService {
     private final SimpMessageSendingOperations messagingTemplate;
     private final org.springframework.scheduling.TaskScheduler taskScheduler; // TaskScheduler 추가
     private final AiJudgeService aiJudgeService; // AiJudgeService 추가
+    private final LiveKitService liveKitService;
 
     @Autowired
     @Lazy
@@ -63,13 +66,15 @@ public class GamePhaseService {
      */
     public void initializeGamePhase(String roomId) {
         // 5초 주기로 페이즈 변경 (테스트용)
-        GamePhaseState state = new GamePhaseState(RoomPhases.DAY, 1, 10000);
+        GamePhaseState state = new GamePhaseState(RoomPhases.DAY, 1, 60000);
         phaseStates.put(roomId, state);
 
         // Redis RoomInfo 업데이트
         updateRoomInfoPhase(roomId, state);
 
         broadcastPhaseUpdate(roomId, state);
+        // Apply LiveKit permissions for initial phase
+        applyLiveKitPermissionsForPhase(roomId, state.phase);
         log.info("Game phase initialized for room {}: {}", roomId, state.phase);
     }
 
@@ -99,7 +104,7 @@ public class GamePhaseService {
         } else { // 낮 시간 설정
             nextPhase = RoomPhases.DAY;
             state.turn++; // DAY로 돌아올 때 턴 증가
-            duration = 10000; // 5분
+            duration = 60000; // 5분
         }
 
         state.phase = nextPhase;
@@ -111,6 +116,8 @@ public class GamePhaseService {
         updateRoomInfoPhase(roomId, state);
 
         broadcastPhaseUpdate(roomId, state);
+        // Apply LiveKit permissions whenever phase changes (only DAY/NIGHT matter)
+        applyLiveKitPermissionsForPhase(roomId, state.phase);
         log.info("Phase changed in room {}: {} (Turn {})", roomId, nextPhase, state.turn);
 
         // [AI Judge] 변론 페이즈 시작 시 데드라인 트리거 예약
@@ -149,6 +156,8 @@ public class GamePhaseService {
 
         updateRoomInfoPhase(roomId, state);
         broadcastPhaseUpdate(roomId, state);
+        // Apply LiveKit permissions for NIGHT
+        applyLiveKitPermissionsForPhase(roomId, state.phase);
         log.info("Phase force-skipped to NIGHT in room {}", roomId);
     }
 
@@ -201,6 +210,50 @@ public class GamePhaseService {
                 .build();
 
         messagingTemplate.convertAndSend("/topic/room/" + roomId, phaseMsg);
+    }
+
+    /**
+     * Apply LiveKit pub/sub permissions for all players in a room according to rules:
+     * - Citizens (non-ALIEN): DAY -> pub:true, sub:true ; NIGHT -> pub:false, sub:false
+     * - Aliens: DAY/NIGHT -> pub:true, sub:true
+     * - Dead players: DAY/NIGHT -> pub:false, sub:true
+     */
+    private void applyLiveKitPermissionsForPhase(String roomId, RoomPhases phase) {
+        try {
+            Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
+            if (players == null || players.isEmpty()) return;
+
+            for (RoomPlayer p : players.values()) {
+                boolean canPublish;
+                boolean canSubscribe;
+
+                if (!p.isAlive()) {
+                    // Dead: publish disabled, subscribe enabled (both day/night)
+                    canPublish = false;
+                    canSubscribe = true;
+                } else {
+                    // Alive players: publish always enabled
+                    canPublish = true;
+                    boolean isAlien = RoleStatus.ALIEN.name().equals(p.getRole());
+                    if (RoomPhases.DAY.equals(phase)) {
+                        // Day: everyone can subscribe
+                        canSubscribe = true;
+                    } else {
+                        // Night: only aliens can subscribe
+                        canSubscribe = isAlien;
+                    }
+                }
+
+                try {
+                    boolean ok = liveKitService.blockParticipantPubSub(roomId, p.getNickname(), canPublish, canSubscribe);
+                    // log.debug("Applied LiveKit perms for {} in room {} -> pub:{}, sub:{} result:{}", p.getUserId(), roomId, canPublish, canSubscribe, ok);
+                } catch (Exception e) {
+                    log.error("Failed to apply LiveKit perms for player {} in room {}", p.getUserId(), roomId, e);
+                }
+            }
+        } catch (Exception e) {
+            log.error("Error while applying LiveKit permissions for room {}", roomId, e);
+        }
     }
 
     /**
