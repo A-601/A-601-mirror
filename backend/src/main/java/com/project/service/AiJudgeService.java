@@ -34,7 +34,6 @@ public class AiJudgeService {
     private final SimpMessagingTemplate messagingTemplate;
     private final ObjectMapper objectMapper; // JSON 변환용 (디버깅/로그)
     private final RoomBroadcastService roomBroadcastService;
-    private final GameService gameService;
 
     @Value("${ai.server.url:http://localhost:8000}")
     private String aiServerUrl;
@@ -242,10 +241,6 @@ public class AiJudgeService {
             RoomPlayer roomPlayer = redisRoomRepository.getPlayer(roomId, eliminatedUserIdStr);
             roomPlayer.setAlive(false);
             redisRoomRepository.addPlayer(roomId, roomPlayer);
-
-            if(gameService.checkAndProcessWinCondition(roomId)) {
-                return;
-            }
 
         } catch (Exception e) {
             log.error("💥 [AiJudge] 판결 생성 중 치명적 오류", e);

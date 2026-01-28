@@ -28,7 +28,6 @@ public class ActionService {
     private final RedisRoomRepository redisRoomRepository;
     private final RoomBroadcastService roomBroadcastService;
     private final GamePhaseService gamePhaseService;
-    private final GameService gameService; // Add dependency
     private final LiveKitService liveKitService;
 
     // 밀항자 (Pirate)
@@ -117,7 +116,7 @@ public class ActionService {
                 .build());
         
         // 1. Check Win Condition
-        if (gameService.checkAndProcessWinCondition(roomId)) {
+        if (gamePhaseService.checkAndProcessWinCondition(roomId)) {
             return;
         }
         
@@ -335,7 +334,7 @@ public class ActionService {
                         .build());
                 
                  // 승리 조건 체크
-                gameService.checkAndProcessWinCondition(roomId);
+                gamePhaseService.checkAndProcessWinCondition(roomId);
             }
         } else {
              // 아무도 죽지 않았을 때도 알림 전송 (userId = null)
