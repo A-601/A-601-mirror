@@ -4,23 +4,38 @@ import { useEffect, useRef, useState } from 'react'
 export default function Timer({ initialSeconds = 60, onExpire }) {
   const [sec, setSec] = useState(initialSeconds)
   const expiredRef = useRef(false)
+  const intervalRef = useRef(null)
 
+  // ✅ initialSeconds가 변경되면 타이머 리셋
   useEffect(() => {
+    // 기존 interval 정리
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current)
+    }
+
+    // 초기값 설정 (state 초기화)
     setSec(initialSeconds)
-    expiredRef.current = false 
+    expiredRef.current = false
+
+    // 1초마다 감소
+    intervalRef.current = setInterval(() => {
+      setSec((prev) => Math.max(0, prev - 1))
+    }, 1000)
+
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+      }
+    }
   }, [initialSeconds])
 
+  // ✅ 0초 도달 시 onExpire 1회 호출
   useEffect(() => {
-    if (sec <= 0) {
-      //  만료 콜백 1회 보장
-      if (!expiredRef.current) {
-        expiredRef.current = true
-        onExpire?.()
-      }
-      return
+    if (sec <= 0 && !expiredRef.current) {
+      expiredRef.current = true
+      console.log('⏰ [Timer] 시간 만료! onExpire 호출')
+      onExpire?.()
     }
-    const t = setTimeout(() => setSec((p) => p - 1), 1000)
-    return () => clearTimeout(t)
   }, [sec, onExpire])
 
   const mm = String(Math.floor(sec / 60)).padStart(2, '0')
