@@ -29,6 +29,7 @@ public class ActionService {
     private final RoomBroadcastService roomBroadcastService;
     private final GamePhaseService gamePhaseService;
     private final GameService gameService; // Add dependency
+    private final LiveKitService liveKitService;
 
     // 밀항자 (Pirate)
     public void handlePirate(String roomId, String userId, String targetUserId) {
@@ -82,6 +83,14 @@ public class ActionService {
         // Kill Target
         targetPlayer.setAlive(false);
         redisRoomRepository.addPlayer(roomId, targetPlayer);
+
+        // Update LiveKit permissions: block publish & subscribe for the killed participant
+        try {
+            boolean ok = liveKitService.blockParticipantPubSub(roomId, targetPlayer.getNickname(), false, true);
+            log.info("LiveKit block for killed player {} in room {} => {}", targetUserId, roomId, ok);
+        } catch (Exception e) {
+            log.error("Error blocking LiveKit participant for killed player {}", targetUserId, e);
+        }
 
         // Update Shooter Status
         player.setHasUsedSkill(true);
@@ -303,6 +312,14 @@ public class ActionService {
             if (victim != null && victim.isAlive()) {
                 victim.setAlive(false);
                 redisRoomRepository.addPlayer(roomId, victim); // 상태 저장
+
+                // Block LiveKit pub/sub for the victim
+                try {
+                    boolean ok = liveKitService.blockParticipantPubSub(roomId, victim.getNickname(), false, true);
+                    log.info("LiveKit block for night-victim {} in room {} => {}", victimId, roomId, ok);
+                } catch (Exception e) {
+                    log.error("Error blocking LiveKit participant for night victim {}", victimId, e);
+                }
 
                 PlayerDeathResponse.PlayerDeathData deathData = 
                     PlayerDeathResponse.PlayerDeathData.builder()
