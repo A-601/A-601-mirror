@@ -68,7 +68,7 @@ class SocketService {
     }
 
     // 구독 시점 로그
-    console.log('[ws] subscribe OK ✅', topic)
+    // console.log('[ws] subscribe OK ✅', topic)
 
     // 중복 구독 방지(선택): 같은 topic을 또 구독하려는 경우 기존 구독 해제 후 재구독
     if (this.subscriptions.has(topic)) {
@@ -114,7 +114,7 @@ class SocketService {
     }
 
     // 전송 로그
-    console.log('[ws] publish 🚀', { destination, body })
+    // console.log('[ws] publish 🚀', { destination, body })
 
     this.client.publish({
       destination,

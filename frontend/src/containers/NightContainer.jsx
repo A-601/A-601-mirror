@@ -47,7 +47,7 @@ export default function NightContainer() {
   const sendMessageSafe = useCallback(
     (...args) => {
       if (isMeDead) {
-        console.log('[NightContainer] blocked chat send: dead user')
+        // console.log('[NightContainer] blocked chat send: dead user')
         return false
       }
       return sendMessage?.(...args)
@@ -145,7 +145,7 @@ export default function NightContainer() {
       setAlienPickedIdentity(identity || null)
       setAlienPickedUserId(uid || null)
 
-      console.log('[NightContainer] ALIEN_PICK normalized:', { raw, identity, uid })
+      // console.log('[NightContainer] ALIEN_PICK normalized:', { raw, identity, uid })
     }
 
     window.addEventListener('ALIEN_PICK', onAlienPick)
@@ -157,7 +157,7 @@ export default function NightContainer() {
     const onVideoView = (e) => {
       const alien = Boolean(e?.detail?.alien ?? false)
       setCctvResultAlien(alien)
-      console.log('[NightContainer] VIDEO_VIEW:', { alien, cctvTargetIdentity, cctvTargetUserId })
+      // console.log('[NightContainer] VIDEO_VIEW:', { alien, cctvTargetIdentity, cctvTargetUserId })
     }
 
     window.addEventListener('VIDEO_VIEW', onVideoView)

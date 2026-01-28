@@ -43,7 +43,7 @@ export default function SpeakAi() {
         try {
         await SpeechRecognition.startListening({ continuous: true, language: 'ko-KR' })
         setIsListening(true)
-        console.log('[STT] listening started (auto)')
+        // console.log('[STT] listening started (auto)')
         } catch (e) {
         console.error('[STT] startListening failed:', e)
         }
