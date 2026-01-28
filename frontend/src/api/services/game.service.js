@@ -241,7 +241,7 @@ class GameService {
           s.setStage(next)
           s.setPendingStage(null)
           s.setJudgeResult?.(null)
-        }, 15000)
+        }, 5000)
 
         return
       }
