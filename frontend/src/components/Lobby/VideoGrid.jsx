@@ -1,4 +1,3 @@
-// src/components/Lobby/VideoGrid.jsx
 import { useParticipants as useLKParticipants } from '@livekit/components-react'
 import { memo, useMemo } from 'react'
 import { useAppStore } from '../../store'
@@ -47,6 +46,17 @@ const LobbyVideoGrid = memo(
     const roomInfo = useAppStore((s) => s.roomInfo)
     const userList = useAppStore((s) => s.userList)
 
+    // ✅✅ 사망자 목록 + 내 userId
+    const deadUserIds = useAppStore((s) => s.deadUserIds)
+    const myUserId = useAppStore((s) => s.myUserId)
+
+    // ✅✅ 내가 죽었는지
+    const isMeDead = useMemo(() => {
+      const me = String(myUserId ?? '').trim()
+      if (!me) return false
+      return (deadUserIds || []).includes(me)
+    }, [myUserId, deadUserIds])
+
     // ✅ participantsProp이 “진짜 LK Participant”일 때만 사용
     const participants = useMemo(() => {
       const arr = Array.isArray(participantsProp) ? participantsProp : null
@@ -56,8 +66,30 @@ const LobbyVideoGrid = memo(
       return lkParticipants
     }, [participantsProp, lkParticipants])
 
+    // ✅✅ 살아있는 사람은 죽은 사람 타일을 제거 (죽은 사람은 관전이므로 그대로)
+    const visibleParticipants = useMemo(() => {
+      if (isMeDead) return participants
+
+      const deadSet = new Set((deadUserIds || []).map((x) => String(x).trim()))
+      if (deadSet.size === 0) return participants
+
+      return (participants || []).filter((lk, idx) => {
+        const identity = String(lk?.identity ?? '').trim() || `Player${idx + 1}`
+
+        // identity("Player5") -> userId("5") 매핑
+        const tileUserId = String(
+          (userList || []).find((u) => String(u?.nickName ?? '') === identity)?.userId ?? ''
+        ).trim()
+
+        // 매핑 실패 시에는 “안전하게” 보여줌 (잘못 숨겨지는 것 방지)
+        if (!tileUserId) return true
+
+        return !deadSet.has(tileUserId)
+      })
+    }, [participants, isMeDead, deadUserIds, userList])
+
     const gridCols = maxPlayers === 6 ? 3 : 4
-    const emptySlots = Math.max(0, maxPlayers - participants.length)
+    const emptySlots = Math.max(0, maxPlayers - visibleParticipants.length)
 
     const getIsReady = (identity) => {
       const user = userList.find(
@@ -86,6 +118,9 @@ const LobbyVideoGrid = memo(
     const cctvUid = String(cctvTargetUserId ?? '').trim()
     const hasCctvResult = typeof cctvResultAlien === 'boolean'
 
+    // ✅✅ 선택 비교도 identity/userId 둘 다 커버 (MorningContainer는 userId를 넣는 구조)
+    const selectedKey = String(selectedUserId ?? '').trim()
+
     return (
       <div
         style={{
@@ -96,7 +131,7 @@ const LobbyVideoGrid = memo(
           gap: 12,
         }}
       >
-        {participants.map((lk, idx) => {
+        {visibleParticipants.map((lk, idx) => {
           const identity = String(lk?.identity ?? '').trim() || `Player${idx + 1}`
           const key = getStableKey(lk, idx)
 
@@ -104,6 +139,11 @@ const LobbyVideoGrid = memo(
           const tileUserId = String(
             (userList || []).find((u) => String(u?.nickName ?? '') === identity)?.userId ?? ''
           ).trim()
+
+          // ✅✅ isSelected: identity 매칭 + userId 매칭 둘 다
+          const isSelected =
+            (selectedKey && identity === selectedKey) ||
+            (selectedKey && tileUserId && tileUserId === selectedKey)
 
           // ✅✅ isPicked: identity 매칭 + userId 매칭 둘 다
           const isPicked =
@@ -119,7 +159,7 @@ const LobbyVideoGrid = memo(
             <UserCam
               key={key}
               participant={lk}
-              isSelected={String(selectedUserId ?? '') === identity}
+              isSelected={isSelected}
               isReady={getIsReady(identity)}
               isAlienPicked={isPicked}
               disableCursor={disableUserInteraction}
