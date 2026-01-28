@@ -243,6 +243,12 @@ class GameService {
         const reason = data?.reason ?? null
         const scenario = data?.Scenario ?? data?.scenario ?? ''
 
+        // ✅✅ (핵심) 사망자 userId 누적 저장
+        const deadUid = data?.userId != null ? String(data.userId).trim() : ''
+        if (deadUid) {
+          store.markDeadUser?.(deadUid)
+        }
+
         // 1) PIRATEKILL
         if (String(reason ?? '').trim() === 'PIRATEKILL') {
           const targetUserId = String(data?.userId ?? '').trim()
@@ -305,7 +311,6 @@ class GameService {
           const seconds = Math.max(1, Math.ceil(durationMs / 1000))
           store.setPhaseSeconds?.(seconds)
         }
-
 
         // ✅ DAY 시작 시 턴 수 업데이트
         if (phase === 'DAY') {
@@ -377,7 +382,6 @@ class GameService {
   /**
    * 개인 topic에서 오는 게임 메시지 처리 (DM)
    */
-
   handlePersonalMessage(message) {
     const { type, data } = message || {}
     const store = useAppStore.getState()
