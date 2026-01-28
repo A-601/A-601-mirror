@@ -89,6 +89,11 @@ public class GamePhaseService {
      * 순서: DAY (5m) -> DEFENSE (20s) -> JUDGMENT (10s) -> NIGHT (1m) -> DAY...
      */
     public void changePhase(String roomId) {
+        // 게임 승리 조건 확인.
+        if(checkAndProcessWinCondition(roomId)) {
+            return;
+        }
+
         GamePhaseState state = phaseStates.get(roomId);
         if (state == null) {
             log.warn("Game phase state not found for room {}", roomId);
@@ -106,7 +111,7 @@ public class GamePhaseService {
             duration = 10000;
         } else if (RoomPhases.JUDGMENT.equals(state.phase)) {  // 밤 시간 설정
             nextPhase = RoomPhases.NIGHT;
-            duration = 60000; 
+            duration = 60000;
         } else { // 낮 시간 설정
             nextPhase = RoomPhases.DAY;
             state.turn++; // DAY로 돌아올 때 턴 증가
@@ -130,10 +135,6 @@ public class GamePhaseService {
         if (RoomPhases.DEFENSE.equals(nextPhase)) {
             scheduleJudgement(roomId, state.turn, state.phaseDuration);
         }
-
-        if(checkAndProcessWinCondition(roomId)) {
-            return;
-        }
     }
 
     /**
@@ -150,6 +151,10 @@ public class GamePhaseService {
                 log.error("💥 [AiJudge] 데드라인 트리거 실패", e);
             }
         }, Instant.ofEpochMilli(System.currentTimeMillis() + delayMs));
+
+        if(checkAndProcessWinCondition(roomId)) {
+            return;
+        }
     }
 
     /**
