@@ -18,18 +18,25 @@ import ControlBtn from '../components/InGame/controlBtn'
 export default function MorningContainer() {
   const { participants, myUserId, roomInfo } = useParticipants()
 
+  // ✅ GAME_STATUS userList로 identity(Player5) -> userId("5") 매핑
+  const userList = useAppStore((s) => s.userList)
+
+  // ✅✅ 숫자 myUserId -> LiveKit identity("PlayerX")로 변환 (채팅용)
+  const myIdentity = useMemo(() => {
+    const me = String(myUserId ?? '').trim()
+    if (!me) return ''
+    return String((userList || []).find((u) => String(u?.userId) === me)?.nickName ?? '').trim()
+  }, [myUserId, userList])
+
   const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
-    currentUserId: myUserId || 'unknown',
+    currentUserId: myIdentity || 'unknown',
   })
 
   // ✅ role은 store만
   const myRole = useAppStore((s) => s.myRole)
   const roleType = useMemo(() => myRole ?? 'HUMAN', [myRole])
 
-  // ✅ GAME_STATUS userList로 identity(Player5) -> userId("5") 매핑
-  const userList = useAppStore((s) => s.userList)
-
-  // ✅✅ 사망 판정
+  // ✅✅ 사망 판정 (myUserId는 숫자 userId)
   const deadUserIds = useAppStore((s) => s.deadUserIds)
   const isMeDead = useMemo(() => {
     const me = String(myUserId ?? '').trim()
@@ -147,7 +154,7 @@ export default function MorningContainer() {
         isChatOpen={isChatOpen}
         onToggleChat={toggleChat}
         onSendMessage={sendMessageSafe} // ✅✅ 사망 시 송신 차단
-        currentUserId={myUserId || 'unknown'}
+        currentUserId={myIdentity || 'unknown'} // ✅✅ 채팅 식별자는 LK identity로 통일
         height="calc(100vh - 120px)"
         padding={16}
         floatingControls={floatingControls}
