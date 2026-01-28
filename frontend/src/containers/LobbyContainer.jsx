@@ -1,5 +1,5 @@
 // src/containers/LobbyContainer.jsx
-import { LiveKitRoom, useRoomContext } from '@livekit/components-react'
+import { LiveKitRoom, useRoomContext, RoomAudioRenderer } from '@livekit/components-react'
 import '@livekit/components-styles'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -13,18 +13,12 @@ import MorningContainer from './MorningContainer'
 import NightContainer from './NightContainer'
 import NightResultContainer from './NightResultContainer'
 
-import LobbyHeader from '../components/Lobby/LobbyHeader'
-import VideoGrid from '../components/Lobby/VideoGrid'
-import ChatPanel from '../components/Lobby/ChatPanel'
-import ControlBar from '../components/Lobby/ControlBar'
-import EditRoomModal from '../components/modal/editRoomModal'
-import { DeviceSettingModal } from '../components/modal/deviceSettingModal'
-
 import { lobbyService } from '../api/services/lobby.service'
 import { socketService } from '../api/services/socket.service'
 import { lobbyManager } from '../hooks/lobby/lobbyManager'
 import { useAppStore, useRoomStore } from '../store'
 
+import { DeviceSettingModal } from '../components/modal/deviceSettingModal'
 
 const getSessionUserId = () => {
   return sessionStorage.getItem('userId') || sessionStorage.getItem('user_id') || sessionStorage.getItem('id') || ''
@@ -55,6 +49,34 @@ function DeviceSettingGate({ isOpen, onClose }) {
   return <DeviceSettingModal isOpen={isOpen} onClose={onClose} onComplete={handleComplete} />
 }
 
+// ✅✅ 내가 죽으면 A/V 송신 차단
+function DeadPublishGuard() {
+  const room = useRoomContext()
+
+  const myUserId = useAppStore((s) => s.myUserId)
+  const deadUserIds = useAppStore((s) => s.deadUserIds)
+
+  const isMeDead = useMemo(() => {
+    const me = String(myUserId ?? '').trim()
+    if (!me) return false
+    return (deadUserIds || []).includes(me)
+  }, [myUserId, deadUserIds])
+
+  useEffect(() => {
+    if (!room?.localParticipant) return
+    if (!isMeDead) return
+
+    // ✅ 송신 OFF
+    room.localParticipant.setCameraEnabled(false).catch(() => {})
+    room.localParticipant.setMicrophoneEnabled(false).catch(() => {})
+    room.localParticipant.setScreenShareEnabled?.(false)?.catch?.(() => {})
+
+    console.log('[DeadPublishGuard] me is dead -> stop publishing A/V')
+  }, [room, isMeDead])
+
+  return null
+}
+
 export default function LobbyContainer() {
   const navigate = useNavigate()
   const { roomId: roomIdFromUrl } = useParams()
@@ -75,9 +97,9 @@ export default function LobbyContainer() {
   const restoreFromSession = useAppStore((s) => s.restoreFromSession)
 
   const currentStage = useAppStore((s) => s.currentStage)
-  const myRole = useAppStore((s) => s.myRole)
+  
 
-  // 최종 role (롤 모달 표시용)
+  const myRole = useAppStore((s) => s.myRole)
   const effectiveRole = myRole ?? 'HUMAN'
 
   // Device modal state
@@ -101,6 +123,8 @@ export default function LobbyContainer() {
     if (!liveKitUrl) return null
     return liveKitUrl.replace(/^ws:\/\//, 'http://').replace(/^wss:\/\//, 'https://')
   }, [liveKitUrl])
+
+  
 
   // 1) 새로고침 대비: 세션 복원(역할/스테이지 “표시 유지”용)
   useEffect(() => {
@@ -223,7 +247,21 @@ export default function LobbyContainer() {
 
   return (
     <div style={{ width: '100%', minHeight: '100vh', background: 'transparent', padding: 16 }}>
-      <LiveKitRoom video audio token={token} serverUrl={serverUrl} connect data-lk-theme="default" style={{ height: '100%', background: 'transparent' }}>
+      <LiveKitRoom
+        video
+        audio
+        token={token}
+        serverUrl={serverUrl}
+        connect
+        data-lk-theme="default"
+        style={{ height: '100%', background: 'transparent' }}
+      >
+        {/* ✅✅✅ 원격 음성 출력은 이 컴포넌트가 책임짐 (가장 안정적) */}
+        <RoomAudioRenderer />
+
+        {/* ✅✅ 내가 죽으면 내 송신을 강제 OFF */}
+        <DeadPublishGuard />
+
         {/* stage는 오직 store(currentStage) 기반 */}
         {currentStage === 'role' ? (
           <Roll roleType={effectiveRole} />
@@ -237,6 +275,8 @@ export default function LobbyContainer() {
           <NightContainer />
         ) : currentStage === 'result' ? (
           <NightResultContainer />
+        ) : currentStage === 'judgment' ? (  
+          <ResultAi />
         ) : currentStage === 'ending' ? (
           <Ending />
         ) : (

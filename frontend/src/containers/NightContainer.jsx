@@ -18,12 +18,42 @@ import { gameService } from '../api/services/game.service'
 
 export default function NightContainer() {
   const { participants, myUserId, roomInfo } = useParticipants()
-  const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
-    currentUserId: myUserId || 'unknown',
-  })
 
   // ✅ userList (userId <-> nickName(identity) 매핑)
   const userList = useAppStore((s) => s.userList)
+
+  // ✅✅ 숫자 myUserId -> LiveKit identity("PlayerX")로 변환 (채팅용)
+  const myIdentity = useMemo(() => {
+    const me = String(myUserId ?? '').trim()
+    if (!me) return ''
+    return String((userList || []).find((u) => String(u?.userId) === me)?.nickName ?? '').trim()
+  }, [myUserId, userList])
+
+  const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
+    currentUserId: myIdentity || 'unknown',
+  })
+
+  // ✅✅ 사망자 목록 (userId 문자열)
+  const deadUserIds = useAppStore((s) => s.deadUserIds)
+
+  // ✅✅ 내가 죽었는지 여부 (myUserId는 숫자 userId)
+  const isMeDead = useMemo(() => {
+    const me = String(myUserId ?? '').trim()
+    if (!me) return false
+    return (deadUserIds || []).includes(me)
+  }, [myUserId, deadUserIds])
+
+  // ✅✅ 죽으면 채팅 송신 차단 (수신은 그대로)
+  const sendMessageSafe = useCallback(
+    (...args) => {
+      if (isMeDead) {
+        console.log('[NightContainer] blocked chat send: dead user')
+        return false
+      }
+      return sendMessage?.(...args)
+    },
+    [isMeDead, sendMessage]
+  )
 
   // ✅ roomId 확보 (store 우선, 없으면 roomInfo fallback)
   const roomIdFromStore = useRoomStore((s) => s.roomId)
@@ -183,17 +213,21 @@ export default function NightContainer() {
   }, [overlay, roleType])
 
   // ✅ SYSTEM_ENGINEER 1회 사용 후 “상호작용 잠금”
+  // ✅✅ + 내가 죽었으면 항상 잠금 (행동 금지)
   const isInteractionLocked = useMemo(() => {
+    if (isMeDead) return true
     return roleType === 'SYSTEM_ENGINEER' && hasUsedSecurity
-  }, [roleType, hasUsedSecurity])
+  }, [roleType, hasUsedSecurity, isMeDead])
 
   // ✅ TargetCursor 자체도 잠금 시 비활성
+  // ✅✅ + 내가 죽었으면 비활성 (클릭도 막혀있지만 커서도 숨김)
   const shouldEnableTargetCursor = useMemo(() => {
+    if (isMeDead) return false
     const roleUsesCursor = ['ALIEN', 'SYSTEM_ENGINEER', 'VIDEO_ENGINEER'].includes(roleType)
     if (!roleUsesCursor) return false
     if (roleType === 'SYSTEM_ENGINEER' && hasUsedSecurity) return false
     return true
-  }, [roleType, hasUsedSecurity])
+  }, [roleType, hasUsedSecurity, isMeDead])
 
   const handleSelectUser = useCallback(
     (userId) => {
@@ -312,8 +346,9 @@ export default function NightContainer() {
           chatMessages={lkMessages}
           isChatOpen={isChatOpen}
           onToggleChat={toggleChat}
-          onSendMessage={sendMessage}
-          currentUserId={myUserId || 'unknown'}
+          // ✅✅ 죽으면 송신 차단 래핑
+          onSendMessage={sendMessageSafe}
+          currentUserId={myIdentity || 'unknown'} // ✅✅ 채팅 식별자는 LK identity로 통일
           height="calc(100vh - 120px)"
           padding={16}
           floatingControls={floatingControls}
@@ -324,6 +359,7 @@ export default function NightContainer() {
           cctvTargetId={cctvTargetIdentity || cctvTargetUserId || null}
           cctvTargetUserId={cctvTargetUserId || null}
           cctvResultAlien={cctvResultAlien} // true/false/null
+          // ✅✅ 죽으면 클릭/상호작용 잠금
           disableUserInteraction={isInteractionLocked}
           childrenBottom={
             <div className="w-full flex justify-center pt-4 pb-6">

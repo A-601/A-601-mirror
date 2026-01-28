@@ -81,7 +81,7 @@ export default function Header() {
             </button>
 
             {/* 오른쪽 버튼 그룹 */}
-            <div className="flex items-center gap-4 pointer-events-auto">
+            <div className="flex items-center gap-2 pointer-events-auto">
                 {/* 로그아웃 버튼 */}
                 <button
                     type="button"

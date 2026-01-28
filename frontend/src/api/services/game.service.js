@@ -222,6 +222,30 @@ class GameService {
     const store = useAppStore.getState()
 
     switch (type) {
+      case 'JUDGMENT': {
+        console.log('⚖️ [gameService] JUDGMENT 수신:', data)
+
+        // ✅ 1. store에 판결 결과 저장
+        store.setJudgeResult?.(data)
+        console.log('📦 [gameService] judgeResult 저장 완료')
+
+        // ✅ 2. judgment 스테이지로 전환
+        store.setStage('judgment')
+        console.log('🎬 [gameService] stage → judgment로 전환')
+
+        // ✅ 3. 15초 후 다음 스테이지로 이동
+        setTimeout(() => {
+          const s = useAppStore.getState()
+          const next = s.pendingStage || 'night'
+          console.log(`🚀 AI 연출 종료 -> ${next}로 이동`)
+          s.setStage(next)
+          s.setPendingStage(null)
+          s.setJudgeResult?.(null)
+        }, 5000)
+
+        return
+      }
+
       case 'GAME_OVER': {
         this.clearAllTimers()
 
@@ -243,9 +267,17 @@ class GameService {
         const reason = data?.reason ?? null
         const scenario = data?.Scenario ?? data?.scenario ?? ''
 
-        // 1) PIRATEKILL
+        // ✅✅ (최우선) 어떤 이유든 사망자 userId는 무조건 누적 저장
+        const deadUid = data?.userId != null ? String(data.userId).trim() : ''
+        if (deadUid) {
+          store.markDeadUser?.(deadUid)
+        }
+
+        // =========================
+        // 1) PIRATEKILL 연출 (기존 정책 유지)
+        // =========================
         if (String(reason ?? '').trim() === 'PIRATEKILL') {
-          const targetUserId = String(data?.userId ?? '').trim()
+          const targetUserId = deadUid
           if (!targetUserId) return
 
           const list = store.userList || []
@@ -263,10 +295,18 @@ class GameService {
           return
         }
 
-        // 2) NIGHT 결과 (night일 때만)
-        if (store.currentStage !== 'night') return
+        // =========================
+        // 2) 그 외 모든 PLAYER_DEATH:
+        // - 컴포넌트 전환은 없음(요구사항)
+        // - 단, night일 때만 기존처럼 result 연출 유지
+        // =========================
+        if (store.currentStage !== 'night') {
+          // ✅✅ 사망 처리(숨김/송신차단)는 deadUserIds 기반이므로 여기서 종료
+          return
+        }
 
-        const userId = data?.userId != null ? String(data.userId).trim() : null
+        // ✅ night 결과 연출 (기존 로직 유지)
+        const userId = deadUid || null
         let userName = null
 
         if (String(reason ?? '').trim() === 'ALIENKILL' && userId) {
@@ -306,7 +346,6 @@ class GameService {
           store.setPhaseSeconds?.(seconds)
         }
 
-
         // ✅ DAY 시작 시 턴 수 업데이트
         if (phase === 'DAY') {
           const turn = Number(data?.turn ?? 0)
@@ -342,8 +381,15 @@ class GameService {
           return
         }
 
-        // ✅ 특수 화면(해적/결과/롤인트로) 중이면 바로 전환하지 말고 pending에 보관
-        if (store.currentStage === 'pirate' || store.currentStage === 'result' || store.isIntroRoleShowing) {
+        // ✅ 특수 화면(해적/결과/롤인트로/판결/ai 연출) 중이면 바로 전환하지 말고 pending에 보관
+        if (
+          store.currentStage === 'pirate' ||
+          store.currentStage === 'result' ||
+          store.currentStage === 'judgment' ||
+          store.currentStage === 'ai' || // ⭐ phase 상관없이 ai 스테이지면 일단 대기!
+          store.isIntroRoleShowing
+        ) {
+          console.log(`⏳ [Wait] ${store.currentStage} 연출 중. ${nextStage}를 pending에 보관.`)
           store.setPendingStage?.(nextStage)
           return
         }
@@ -377,7 +423,6 @@ class GameService {
   /**
    * 개인 topic에서 오는 게임 메시지 처리 (DM)
    */
-
   handlePersonalMessage(message) {
     const { type, data } = message || {}
     const store = useAppStore.getState()

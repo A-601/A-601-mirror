@@ -1,3 +1,4 @@
+// src/components/Lobby/UserCam.jsx
 import { useIsSpeaking, useTrackMutedIndicator } from '@livekit/components-react'
 import { Card } from 'antd'
 import { createStyles } from 'antd-style'
@@ -73,10 +74,7 @@ const getProfileImageById = (id) => {
 
 const getCctvResultImage = (isAlien) => {
   try {
-    return new URL(
-      `../../assets/${isAlien ? 'alien_result.webp' : 'human_result.webp'}`,
-      import.meta.url
-    ).href
+    return new URL(`../../assets/${isAlien ? 'alien_result.webp' : 'human_result.webp'}`, import.meta.url).href
   } catch {
     return ''
   }
@@ -103,7 +101,6 @@ const UserCam = memo(
     const { styles, cx } = useStyles()
 
     const videoRef = useRef(null)
-    const audioRef = useRef(null)
 
     const isSpeaking = useIsSpeaking(participant)
 
@@ -188,218 +185,199 @@ const UserCam = memo(
       }
     }, [participant, isVideoMuted, showCctvResult])
 
-    /* =========================
-     * Audio attach (remote only)
-     * ========================= */
-    useEffect(() => {
-      if (!participant || isLocal || !audioRef.current) return
-
-      const audioEl = audioRef.current
-      const pub = participant.audioTrackPublications.values().next().value
-
-      if (pub?.track) pub.track.attach(audioEl)
-
-      return () => {
-        if (pub?.track) pub.track.detach(audioEl)
-      }
-    }, [participant, isLocal, isAudioMuted])
-
     if (!participant) return null
 
     return (
-      <>
-        {!isLocal && <audio ref={audioRef} autoPlay playsInline />}
-
-        <Card
-          className={cx(
-            !disableCursor && 'cursor-target',
-            styles.root,
-            disableCursor && styles.disabled,
-            isReady && styles.ready,
-            isSelected && styles.selected,
-            isSpeaking && styles.speaking,
-            isAlienPicked && styles.alienPicked
-          )}
-          styles={{
-            body: {
-              padding: 0,
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-            },
+      <Card
+        className={cx(
+          !disableCursor && 'cursor-target',
+          styles.root,
+          disableCursor && styles.disabled,
+          isReady && styles.ready,
+          isSelected && styles.selected,
+          isSpeaking && styles.speaking,
+          isAlienPicked && styles.alienPicked
+        )}
+        styles={{
+          body: {
+            padding: 0,
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+          },
+        }}
+        onClick={handleClick}
+        hoverable={!disableCursor}
+      >
+        {/* =========================
+         * Video / Image Area
+         * ========================= */}
+        <div
+          style={{
+            flex: 1,
+            position: 'relative',
+            overflow: 'hidden',
+            background: 'linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)',
           }}
-          onClick={handleClick}
-          hoverable={!disableCursor}
         >
-          {/* =========================
-           * Video / Image Area
-           * ========================= */}
-          <div
-            style={{
-              flex: 1,
-              position: 'relative',
-              overflow: 'hidden',
-              background: 'linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)',
-            }}
-          >
-            {/* ✅ CCTV 결과 이미지 (최우선) */}
-            {showCctvResult && cctvResultSrc && (
+          {/* ✅ CCTV 결과 이미지 (최우선) */}
+          {showCctvResult && cctvResultSrc && (
+            <img
+              src={cctvResultSrc}
+              alt="cctv-result"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                zIndex: 5,
+              }}
+            />
+          )}
+
+          {/* ✅ 정상 비디오 */}
+          {!showCctvResult && !isVideoMuted && (
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted={isLocal}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                backgroundColor: '#000',
+              }}
+            />
+          )}
+
+          {/* ✅ 비디오 꺼짐 → 프로필 */}
+          {!showCctvResult && isVideoMuted && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'radial-gradient(circle, #1a1a2e 0%, #000 100%)',
+              }}
+            >
               <img
-                src={cctvResultSrc}
-                alt="cctv-result"
+                src={profileImageSrc}
+                alt="profile"
                 style={{
-                  position: 'absolute',
-                  inset: 0,
-                  width: '100%',
-                  height: '100%',
+                  width: 110,
+                  height: 110,
+                  borderRadius: '50%',
                   objectFit: 'cover',
-                  zIndex: 5,
+                  border: '3px solid rgba(255, 0, 0, 0.4)',
+                  boxShadow: '0 0 30px rgba(255, 0, 0, 0.2)',
                 }}
               />
-            )}
+            </div>
+          )}
 
-            {/* ✅ 정상 비디오 */}
-            {!showCctvResult && !isVideoMuted && (
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted={isLocal}
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover',
-                  backgroundColor: '#000',
-                }}
-              />
-            )}
+          {/* 카메라 상태 아이콘 */}
+          {!showCctvResult && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 8,
+                right: 8,
+                background: isVideoMuted ? 'rgba(255, 0, 0, 0.8)' : 'rgba(0, 255, 0, 0.8)',
+                borderRadius: 4,
+                padding: '4px 6px',
+                display: 'flex',
+                alignItems: 'center',
+                zIndex: 10,
+              }}
+            >
+              {isVideoMuted ? <VideoOff size={14} color="#fff" /> : <Video size={14} color="#fff" />}
+            </div>
+          )}
 
-            {/* ✅ 비디오 꺼짐 → 프로필 */}
-            {!showCctvResult && isVideoMuted && (
-              <div
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: 'radial-gradient(circle, #1a1a2e 0%, #000 100%)',
-                }}
-              >
-                <img
-                  src={profileImageSrc}
-                  alt="profile"
-                  style={{
-                    width: 110,
-                    height: 110,
-                    borderRadius: '50%',
-                    objectFit: 'cover',
-                    border: '3px solid rgba(255, 0, 0, 0.4)',
-                    boxShadow: '0 0 30px rgba(255, 0, 0, 0.2)',
-                  }}
-                />
-              </div>
-            )}
+          {/* 로컬 표시 */}
+          {isLocal && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 8,
+                left: 8,
+                background: 'rgba(0, 191, 255, 0.8)',
+                borderRadius: 4,
+                padding: '4px 8px',
+                fontSize: 12,
+                color: '#fff',
+                fontWeight: 'bold',
+                zIndex: 10,
+              }}
+            >
+              나
+            </div>
+          )}
 
-            {/* 카메라 상태 아이콘 */}
-            {!showCctvResult && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 8,
-                  right: 8,
-                  background: isVideoMuted
-                    ? 'rgba(255, 0, 0, 0.8)'
-                    : 'rgba(0, 255, 0, 0.8)',
-                  borderRadius: 4,
-                  padding: '4px 6px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  zIndex: 10,
-                }}
-              >
-                {isVideoMuted ? <VideoOff size={14} color="#fff" /> : <Video size={14} color="#fff" />}
-              </div>
-            )}
+          {/* READY */}
+          {isReady && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 8,
+                left: isLocal ? 40 : 8,
+                background: 'linear-gradient(135deg, #a855f7 0%, #7c3aed 100%)',
+                borderRadius: 4,
+                padding: '4px 8px',
+                fontSize: 11,
+                color: '#fff',
+                fontWeight: 'bold',
+                zIndex: 10,
+                boxShadow: '0 2px 8px rgba(168, 85, 247, 0.5)',
+              }}
+            >
+              READY
+            </div>
+          )}
 
-            {/* 로컬 표시 */}
-            {isLocal && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 8,
-                  left: 8,
-                  background: 'rgba(0, 191, 255, 0.8)',
-                  borderRadius: 4,
-                  padding: '4px 8px',
-                  fontSize: 12,
-                  color: '#fff',
-                  fontWeight: 'bold',
-                  zIndex: 10,
-                }}
-              >
-                나
-              </div>
-            )}
+          {/* 선택 완료 */}
+          {disableCursor && (
+            <div
+              style={{
+                position: 'absolute',
+                bottom: 10,
+                left: 10,
+                background: 'rgba(0,0,0,0.55)',
+                border: '1px solid rgba(255,0,0,0.35)',
+                borderRadius: 6,
+                padding: '4px 8px',
+                color: '#fff',
+                fontSize: 11,
+                zIndex: 10,
+              }}
+            >
+              선택 완료
+            </div>
+          )}
 
-            {/* READY */}
-            {isReady && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 8,
-                  left: isLocal ? 40 : 8,
-                  background: 'linear-gradient(135deg, #a855f7 0%, #7c3aed 100%)',
-                  borderRadius: 4,
-                  padding: '4px 8px',
-                  fontSize: 11,
-                  color: '#fff',
-                  fontWeight: 'bold',
-                  zIndex: 10,
-                  boxShadow: '0 2px 8px rgba(168, 85, 247, 0.5)',
-                }}
-              >
-                READY
-              </div>
-            )}
+          {/* (선택) 마이크 음소거 표시 - 필요하면 여기 UI 추가 가능 */}
+          // isAudioMuted 값은 그대로 살아있음
+        </div>
 
-            {/* 선택 완료 */}
-            {disableCursor && (
-              <div
-                style={{
-                  position: 'absolute',
-                  bottom: 10,
-                  left: 10,
-                  background: 'rgba(0,0,0,0.55)',
-                  border: '1px solid rgba(255,0,0,0.35)',
-                  borderRadius: 6,
-                  padding: '4px 8px',
-                  color: '#fff',
-                  fontSize: 11,
-                  zIndex: 10,
-                }}
-              >
-                선택 완료
-              </div>
-            )}
-          </div>
-
-          {/* =========================
-           * Footer
-           * ========================= */}
-          <div
-            style={{
-              padding: '8px 12px',
-              borderTop: '1px solid rgba(255, 0, 0, 0.3)',
-              background: 'rgba(0, 0, 0, 0.5)',
-            }}
-          >
-            <span style={{ color: '#fff', fontSize: 14 }}>{nickname}</span>
-          </div>
-        </Card>
-      </>
+        {/* =========================
+         * Footer
+         * ========================= */}
+        <div
+          style={{
+            padding: '8px 12px',
+            borderTop: '1px solid rgba(255, 0, 0, 0.3)',
+            background: 'rgba(0, 0, 0, 0.5)',
+          }}
+        >
+          <span style={{ color: '#fff', fontSize: 14 }}>{nickname}</span>
+        </div>
+      </Card>
     )
   }
 )

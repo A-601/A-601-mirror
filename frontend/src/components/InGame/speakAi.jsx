@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import SpeechRecognition, { useSpeechRecognition } from 'react-speech-recognition'
 import aiImg from '../../assets/ai_pulse.webp'
 
-export default function SpeakAi({ onBack }) {
+export default function SpeakAi() {
     const [isListening, setIsListening] = useState(false)
 
     const {
@@ -13,16 +13,6 @@ export default function SpeakAi({ onBack }) {
         isMicrophoneAvailable,
     } = useSpeechRecognition()
 
-    const btnClass = `
-        w-[240px] h-[60px]
-        border border-[#ff0000]
-        shadow-[inset_0_0_18px_6px_rgba(255,0,0,0.22)]
-        text-white text-[18px] font-semibold
-        transition-all
-        hover:shadow-[0_0_18px_rgba(255,0,0,0.55)]
-        hover:scale-105
-        active:scale-95
-    `
 
     const panelClass = `
         w-[700px] h-[500px]
@@ -87,20 +77,6 @@ export default function SpeakAi({ onBack }) {
             </div>
             <div className="whitespace-pre-wrap">{transcript || '말해보세요.'}</div>
             </div>
-        </div>
-
-        {/* 제출 버튼 제거, 뒤로가기만 유지 */}
-        <div className="flex items-center gap-4">
-            <button
-            className={btnClass}
-            onClick={() => {
-                SpeechRecognition.stopListening()
-                setIsListening(false)
-                onBack?.()
-            }}
-            >
-            뒤로가기
-            </button>
         </div>
         </div>
     )
