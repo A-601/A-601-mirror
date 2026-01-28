@@ -1,4 +1,4 @@
-// src/containers/MorningContainer.jsx (파일명은 너 프로젝트에 맞춰 유지)
+// src/containers/MorningContainer.jsx
 import { useCallback, useMemo, useState } from 'react'
 import { MessageCircle } from 'lucide-react'
 
@@ -17,16 +17,42 @@ import ControlBtn from '../components/InGame/controlBtn'
 
 export default function MorningContainer() {
   const { participants, myUserId, roomInfo } = useParticipants()
+
+  // ✅ GAME_STATUS userList로 identity(Player5) -> userId("5") 매핑
+  const userList = useAppStore((s) => s.userList)
+
+  // ✅✅ 숫자 myUserId -> LiveKit identity("PlayerX")로 변환 (채팅용)
+  const myIdentity = useMemo(() => {
+    const me = String(myUserId ?? '').trim()
+    if (!me) return ''
+    return String((userList || []).find((u) => String(u?.userId) === me)?.nickName ?? '').trim()
+  }, [myUserId, userList])
+
   const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
-    currentUserId: myUserId || 'unknown',
+    currentUserId: myIdentity || 'unknown',
   })
 
   // ✅ role은 store만
   const myRole = useAppStore((s) => s.myRole)
   const roleType = useMemo(() => myRole ?? 'HUMAN', [myRole])
 
-  // ✅ GAME_STATUS의 userList로 identity(Player5) -> userId("5") 매핑
-  const userList = useAppStore((s) => s.userList)
+  // ✅✅ 사망 판정 (myUserId는 숫자 userId)
+  const deadUserIds = useAppStore((s) => s.deadUserIds)
+  const isMeDead = useMemo(() => {
+    const me = String(myUserId ?? '').trim()
+    return me && (deadUserIds || []).includes(me)
+  }, [myUserId, deadUserIds])
+
+  const sendMessageSafe = useCallback(
+    (...args) => {
+      if (isMeDead) {
+        console.log('[MorningContainer] blocked chat send: dead user')
+        return false
+      }
+      return sendMessage?.(...args)
+    },
+    [isMeDead, sendMessage]
+  )
 
   const [selectedUserId, setSelectedUserId] = useState(null)
   const [isChatOpen, setIsChatOpen] = useState(false)
@@ -49,8 +75,6 @@ export default function MorningContainer() {
     (identity) => {
       const key = String(identity ?? '').trim()
       if (!key) return null
-
-      // userList: [{ userId:'5', nickName:'Player5', ... }]
       const found = (userList || []).find((u) => u?.nickName === key)
       return found?.userId ?? null
     },
@@ -59,25 +83,19 @@ export default function MorningContainer() {
 
   const handleSelectUser = useCallback(
     (pOrId) => {
-      // UserCam이 participant를 넘길 수도 / identity(string)만 넘길 수도 있어서 정규화
       const identity =
-        typeof pOrId === 'string'
-          ? pOrId
-          : String(pOrId?.identity ?? pOrId?.id ?? '').trim()
+        typeof pOrId === 'string' ? pOrId : String(pOrId?.identity ?? pOrId?.id ?? '').trim()
 
       if (!identity) return
 
-      // ✅ 내 identity는 보통 "Player2" 같은 값이므로, myUserId("2") 비교는 userId로 해야 함
       const targetId = identityToUserId(identity)
       if (!targetId) {
         console.warn('[MorningContainer] target userId not found for identity:', identity)
         return
       }
 
-      // ✅ 이제 selectedUserId는 userId("5") 저장
       setSelectedUserId(targetId)
 
-      // ✅ 내 userId와 비교
       if (String(targetId) === String(myUserId || '')) return
 
       if (roleType === 'PIRATE') setIsPirateOpen(true)
@@ -135,8 +153,8 @@ export default function MorningContainer() {
         chatMessages={lkMessages}
         isChatOpen={isChatOpen}
         onToggleChat={toggleChat}
-        onSendMessage={sendMessage}
-        currentUserId={myUserId || 'unknown'}
+        onSendMessage={sendMessageSafe} // ✅✅ 사망 시 송신 차단
+        currentUserId={myIdentity || 'unknown'} // ✅✅ 채팅 식별자는 LK identity로 통일
         height="calc(100vh - 120px)"
         padding={16}
         floatingControls={floatingControls}
@@ -151,12 +169,7 @@ export default function MorningContainer() {
       {isRoleOpen && <RollModal roleType={roleType} onClose={closeMyRole} />}
 
       {isPirateOpen && (
-        <PirateModal
-          isOpen={isPirateOpen}
-          onClose={closePirate}
-          // ✅ 이제 selectedUserId 자체가 userId("5") 이므로 그대로 전달
-          targetUserId={selectedUserId}
-        />
+        <PirateModal isOpen={isPirateOpen} onClose={closePirate} targetUserId={selectedUserId} />
       )}
     </div>
   )

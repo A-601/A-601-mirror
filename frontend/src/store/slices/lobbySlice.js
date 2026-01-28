@@ -49,6 +49,9 @@ export const createLobbySlice = (set, get) => ({
   // ✅ ALIEN_PICK 하이라이트용 (개인 메시지로 옴)
   alienPickTargetUserId: null,
 
+  // ✅✅ 사망자 목록 (userId 문자열)
+  deadUserIds: [],
+
   isConnected: false,
   isConnecting: false,
   error: null,
@@ -99,6 +102,9 @@ export const createLobbySlice = (set, get) => ({
 
       alienPickTargetUserId: null,
 
+      // ✅ 게임 시작 시 사망자 초기화
+      deadUserIds: [],
+
       nightResultScenario: null,
       nightResultReason: null,
       nightResultUserId: null,
@@ -148,6 +154,20 @@ export const createLobbySlice = (set, get) => ({
       pendingStage: null,
     }),
 
+  // ✅✅ 사망자 등록(중복 방지)
+  markDeadUser: (userId) => {
+    const uid = String(userId ?? '').trim()
+    if (!uid) return
+    set((state) => {
+      const prev = Array.isArray(state.deadUserIds) ? state.deadUserIds : []
+      if (prev.includes(uid)) return {}
+      return { deadUserIds: [...prev, uid] }
+    })
+  },
+
+  // ✅✅ 사망자 초기화
+  clearDeadUsers: () => set({ deadUserIds: [] }),
+
   // ✅ PLAYER_DEATH(PIRATEKILL)
   startPirateResult: ({ targetUserId, targetName }) => {
     const tid = String(targetUserId ?? '').trim()
@@ -171,6 +191,11 @@ export const createLobbySlice = (set, get) => ({
       pirateTargetName: null,
     })
   },
+  // ✅ AI 판결 결과 설정/초기화
+  setJudgeResult: (result) => set({ judgeResult: result }),
+  
+  clearJudgeResult: () => set({ judgeResult: null }),
+
 
   // ✅ 밤 결과
   startNightResult: ({ scenario, reason, userId, userName }) => {
@@ -236,6 +261,11 @@ export const createLobbySlice = (set, get) => ({
       gameOverUserList: [],
 
       alienPickTargetUserId: null,
+
+      // ✅ 사망자 초기화
+      deadUserIds: [],
+
+      judgeResult: null,
     })
   },
 
@@ -290,6 +320,11 @@ export const createLobbySlice = (set, get) => ({
       gameOverUserList: [],
 
       alienPickTargetUserId: null,
+
+      // ✅ 새로고침 시엔 서버 이벤트로 다시 채우는 게 안전 → 일단 초기화
+      deadUserIds: [],
+
+      judgeResult: null,
     })
   },
 
@@ -325,6 +360,11 @@ export const createLobbySlice = (set, get) => ({
       gameOverUserList: [],
 
       alienPickTargetUserId: null,
+
+      // ✅ 사망자 초기화
+      deadUserIds: [],
+
+      judgeResult: null,
 
       isConnected: false,
       isConnecting: false,

@@ -1,4 +1,3 @@
-// src/components/common/VideoChatLayout.jsx
 import VideoGrid from '../Lobby/VideoGrid'
 import ChatPanel from '../Lobby/ChatPanel'
 import { MessageCircle } from 'lucide-react'
@@ -18,8 +17,11 @@ export default function VideoChatLayout({
   cctvTargetUserId = null,
   cctvResultAlien = null, // true/false/null
 
-  // ✅ SYSTEM_ENGINEER 1회 사용 후 등: 상호작용 잠금
+  // ✅ SYSTEM_ENGINEER 1회 사용 후 등: 상호작용 잠금(타일 클릭 등)
   disableUserInteraction = false,
+
+  // ✅✅ 사망자 등 "채팅 송신"만 막고 싶을 때
+  isChatDisabled = false,
 
   chatMessages,
   isChatOpen,
@@ -66,6 +68,7 @@ export default function VideoChatLayout({
           onClose={onToggleChat}
           onSendMessage={onSendMessage}
           currentUserId={currentUserId}
+          disabled={isChatDisabled}
         />
       </div>
 

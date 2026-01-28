@@ -1,17 +1,21 @@
 // src/components/InGame/AiContainer.jsx
-import { useState, useCallback } from 'react'
-import SpeechRecognition from 'react-speech-recognition'
-import { useAppStore } from '../store'
-import { gameService } from '../api/services/game.service'
+import { useState, useCallback, useEffect } from "react";
+import SpeechRecognition from "react-speech-recognition";
+import { useAppStore } from "../store"; 
 
-import SpeakAi from '../components/InGame/speakAi'
-import WriteAi from '../components/InGame/writeAi'
-import Timer from '../components/InGame/Timer'
-import WaitingAi from '../components/InGame/waitingAi'
-import ResultAi from '../components/InGame/resultAi'
+import SpeakAi from "../components/InGame/speakAi"; 
+import WriteAi from "../components/InGame/writeAi";
+import Timer from "../components/InGame/Timer";
+import WaitingAi from "../components/InGame/waitingAi";
+import ResultAi from "../components/InGame/resultAi";
 
 export default function AiContainer() {
-  const [view, setView] = useState('main') // 'main' | 'speak' | 'write' | 'waiting' | 'result'
+  const [view, setView] = useState('main') // 'main' | 'speak' | 'write' | 'waiting'
+  
+  const phaseSeconds = useAppStore((s) => s.phaseSeconds)
+  const currentTurn = useAppStore((s) => s.currentTurn)
+  const roomId = useAppStore((s) => s.roomId)
+  const judgeResult = useAppStore((s) => s.judgeResult) // ✅ 판결 결과 구독
 
   const panelBtnClass = `
     w-[500px] h-[600px]
@@ -25,12 +29,15 @@ export default function AiContainer() {
     active:scale-95
   `
 
-  const phaseSeconds = useAppStore((s) => s.phaseSeconds)
-  const currentTurn = useAppStore((s) => s.currentTurn)
-  const roomId = useAppStore((s) => s.roomId)
+  // ✅ judgeResult가 있으면 자동으로 result 표시
+  useEffect(() => {
+    if (judgeResult) {
+      setView('result')
+    }
+  }, [judgeResult])
 
   const handleExpire = useCallback(async () => {
-    // ✅ 이미 waiting/result면 아무것도 하지 않음 (중복 전환 방지)
+    // ✅ 이미 waiting/result면 아무것도 하지 않음
     if (view === 'waiting' || view === 'result') return
 
     try {
@@ -45,7 +52,6 @@ export default function AiContainer() {
     console.log('[AI RESULT] writeText:', writeText)
     console.log('[AI RESULT] speakText:', speakText)
 
-    // ✅ 변론 제출 (writeText 우선, 없으면 speakText)
     const defenseText = writeText || speakText || '변론 없음'
 
     console.log('[AI] 제출 전 체크:', { roomId, currentTurn, defenseText })
@@ -61,6 +67,7 @@ export default function AiContainer() {
       console.error('[AI] 변론 제출 불가:', { roomId, currentTurn })
     }
 
+    // ✅ 제출 후 waiting으로 전환
     setView('waiting')
   }, [view, currentTurn, roomId])
 
@@ -71,33 +78,35 @@ export default function AiContainer() {
       </div>
 
       <div className="relative flex items-center justify-center w-full flex-1">
-        {view === 'main' && (
+        {/* ✅ 판결 결과가 있으면 무조건 ResultAi 표시 */}
+        {view === 'result' ? (
+          <ResultAi />
+        ) : view === 'waiting' ? (
+          <WaitingAi />
+        ) : (
           <>
-            <button
-              onClick={() => setView('speak')}
-              className={`${panelBtnClass} absolute left-[calc(50%-520px)]`}
-            >
-              탄원서 제출하기
-            </button>
+            {view === 'main' && (
+              <>
+                <button
+                  onClick={() => setView('speak')}
+                  className={`${panelBtnClass} absolute left-[calc(50%-520px)]`}
+                >
+                  탄원서 제출하기
+                </button>
 
-            <button
-              onClick={() => setView('write')}
-              className={`${panelBtnClass} absolute right-[calc(50%-520px)]`}
-            >
-              직접 변론하기
-            </button>
+                <button
+                  onClick={() => setView('write')}
+                  className={`${panelBtnClass} absolute right-[calc(50%-520px)]`}
+                >
+                  직접 변론하기
+                </button>
+              </>
+            )}
+
+            {view === 'speak' && <SpeakAi onBack={() => setView('main')} />}
+            {view === 'write' && <WriteAi onBack={() => setView('main')} />}
           </>
         )}
-
-        {view === 'speak' && <SpeakAi onBack={() => setView('main')}
-         />}
-        {view === 'write' && <WriteAi onBack={() => setView('main')} />}
-
-        {/* ✅ 타이머 종료 후에는 waiting만 */}
-        {view === 'waiting' && <WaitingAi onNext={() => setView('result')} />}
-
-        {/* ✅ waiting에서 버튼 누르면 result만 */}
-        {view === 'result' && <ResultAi />}
       </div>
     </div>
   )
