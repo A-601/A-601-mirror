@@ -1,5 +1,5 @@
 // src/containers/LobbyContainer.jsx
-import { LiveKitRoom, useRoomContext } from '@livekit/components-react'
+import { LiveKitRoom, useRoomContext, RoomAudioRenderer } from '@livekit/components-react'
 import '@livekit/components-styles'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -69,7 +69,6 @@ function DeadPublishGuard() {
     // ✅ 송신 OFF
     room.localParticipant.setCameraEnabled(false).catch(() => {})
     room.localParticipant.setMicrophoneEnabled(false).catch(() => {})
-    // 필요하면 화면공유도 OFF
     room.localParticipant.setScreenShareEnabled?.(false)?.catch?.(() => {})
 
     console.log('[DeadPublishGuard] me is dead -> stop publishing A/V')
@@ -98,8 +97,9 @@ export default function LobbyContainer() {
   const restoreFromSession = useAppStore((s) => s.restoreFromSession)
 
   const currentStage = useAppStore((s) => s.currentStage)
-  const myRole = useAppStore((s) => s.myRole)
+  
 
+  const myRole = useAppStore((s) => s.myRole)
   const effectiveRole = myRole ?? 'HUMAN'
 
   // Device modal state
@@ -123,6 +123,8 @@ export default function LobbyContainer() {
     if (!liveKitUrl) return null
     return liveKitUrl.replace(/^ws:\/\//, 'http://').replace(/^wss:\/\//, 'https://')
   }, [liveKitUrl])
+
+  
 
   // 1) 새로고침 대비: 세션 복원(역할/스테이지 “표시 유지”용)
   useEffect(() => {
@@ -254,6 +256,9 @@ export default function LobbyContainer() {
         data-lk-theme="default"
         style={{ height: '100%', background: 'transparent' }}
       >
+        {/* ✅✅✅ 원격 음성 출력은 이 컴포넌트가 책임짐 (가장 안정적) */}
+        <RoomAudioRenderer />
+
         {/* ✅✅ 내가 죽으면 내 송신을 강제 OFF */}
         <DeadPublishGuard />
 
@@ -270,6 +275,8 @@ export default function LobbyContainer() {
           <NightContainer />
         ) : currentStage === 'result' ? (
           <NightResultContainer />
+        ) : currentStage === 'judgment' ? (  
+          <ResultAi />
         ) : currentStage === 'ending' ? (
           <Ending />
         ) : (

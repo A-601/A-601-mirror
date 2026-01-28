@@ -18,17 +18,25 @@ import { gameService } from '../api/services/game.service'
 
 export default function NightContainer() {
   const { participants, myUserId, roomInfo } = useParticipants()
-  const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
-    currentUserId: myUserId || 'unknown',
-  })
 
   // ✅ userList (userId <-> nickName(identity) 매핑)
   const userList = useAppStore((s) => s.userList)
 
+  // ✅✅ 숫자 myUserId -> LiveKit identity("PlayerX")로 변환 (채팅용)
+  const myIdentity = useMemo(() => {
+    const me = String(myUserId ?? '').trim()
+    if (!me) return ''
+    return String((userList || []).find((u) => String(u?.userId) === me)?.nickName ?? '').trim()
+  }, [myUserId, userList])
+
+  const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
+    currentUserId: myIdentity || 'unknown',
+  })
+
   // ✅✅ 사망자 목록 (userId 문자열)
   const deadUserIds = useAppStore((s) => s.deadUserIds)
 
-  // ✅✅ 내가 죽었는지 여부
+  // ✅✅ 내가 죽었는지 여부 (myUserId는 숫자 userId)
   const isMeDead = useMemo(() => {
     const me = String(myUserId ?? '').trim()
     if (!me) return false
@@ -340,7 +348,7 @@ export default function NightContainer() {
           onToggleChat={toggleChat}
           // ✅✅ 죽으면 송신 차단 래핑
           onSendMessage={sendMessageSafe}
-          currentUserId={myUserId || 'unknown'}
+          currentUserId={myIdentity || 'unknown'} // ✅✅ 채팅 식별자는 LK identity로 통일
           height="calc(100vh - 120px)"
           padding={16}
           floatingControls={floatingControls}

@@ -28,7 +28,7 @@ public class ActionService {
     private final RedisRoomRepository redisRoomRepository;
     private final RoomBroadcastService roomBroadcastService;
     private final GamePhaseService gamePhaseService;
-    private final GameService gameService; // Add dependency
+    private final LiveKitService liveKitService;
 
     // 밀항자 (Pirate)
     public void handlePirate(String roomId, String userId, String targetUserId) {
@@ -83,6 +83,14 @@ public class ActionService {
         targetPlayer.setAlive(false);
         redisRoomRepository.addPlayer(roomId, targetPlayer);
 
+        // Update LiveKit permissions: block publish & subscribe for the killed participant
+        try {
+            boolean ok = liveKitService.blockParticipantPubSub(roomId, targetPlayer.getNickname(), false, true);
+            log.info("LiveKit block for killed player {} in room {} => {}", targetUserId, roomId, ok);
+        } catch (Exception e) {
+            log.error("Error blocking LiveKit participant for killed player {}", targetUserId, e);
+        }
+
         // Update Shooter Status
         player.setHasUsedSkill(true);
         redisRoomRepository.addPlayer(roomId, player);
@@ -108,7 +116,7 @@ public class ActionService {
                 .build());
         
         // 1. Check Win Condition
-        if (gameService.checkAndProcessWinCondition(roomId)) {
+        if (gamePhaseService.checkAndProcessWinCondition(roomId)) {
             return;
         }
         
@@ -304,6 +312,14 @@ public class ActionService {
                 victim.setAlive(false);
                 redisRoomRepository.addPlayer(roomId, victim); // 상태 저장
 
+                // Block LiveKit pub/sub for the victim
+                try {
+                    boolean ok = liveKitService.blockParticipantPubSub(roomId, victim.getNickname(), false, true);
+                    log.info("LiveKit block for night-victim {} in room {} => {}", victimId, roomId, ok);
+                } catch (Exception e) {
+                    log.error("Error blocking LiveKit participant for night victim {}", victimId, e);
+                }
+
                 PlayerDeathResponse.PlayerDeathData deathData = 
                     PlayerDeathResponse.PlayerDeathData.builder()
                         .userId(victimId)
@@ -318,7 +334,7 @@ public class ActionService {
                         .build());
                 
                  // 승리 조건 체크
-                gameService.checkAndProcessWinCondition(roomId);
+                gamePhaseService.checkAndProcessWinCondition(roomId);
             }
         } else {
              // 아무도 죽지 않았을 때도 알림 전송 (userId = null)

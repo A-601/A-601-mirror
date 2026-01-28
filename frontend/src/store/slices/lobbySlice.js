@@ -191,6 +191,11 @@ export const createLobbySlice = (set, get) => ({
       pirateTargetName: null,
     })
   },
+  // ✅ AI 판결 결과 설정/초기화
+  setJudgeResult: (result) => set({ judgeResult: result }),
+  
+  clearJudgeResult: () => set({ judgeResult: null }),
+
 
   // ✅ 밤 결과
   startNightResult: ({ scenario, reason, userId, userName }) => {
@@ -259,6 +264,8 @@ export const createLobbySlice = (set, get) => ({
 
       // ✅ 사망자 초기화
       deadUserIds: [],
+
+      judgeResult: null,
     })
   },
 
@@ -316,6 +323,8 @@ export const createLobbySlice = (set, get) => ({
 
       // ✅ 새로고침 시엔 서버 이벤트로 다시 채우는 게 안전 → 일단 초기화
       deadUserIds: [],
+
+      judgeResult: null,
     })
   },
 
@@ -354,6 +363,8 @@ export const createLobbySlice = (set, get) => ({
 
       // ✅ 사망자 초기화
       deadUserIds: [],
+
+      judgeResult: null,
 
       isConnected: false,
       isConnecting: false,
