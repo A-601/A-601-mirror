@@ -201,6 +201,30 @@ public class AiJudgeService {
             data.put("roomId", roomId);
             data.put("day", day);
 
+            // eliminatedUser 객체 생성
+            Map<String, Object> eliminatedUser = new HashMap<>();
+            eliminatedUser.put("userId", response.getEliminatedUserId());
+            eliminatedUser.put("nickname", targetPlayer.getNickname());
+            data.put("eliminatedUser", eliminatedUser);
+
+            data.put("confidence", response.getConfidence());
+            data.put("summary", response.getSummary());
+
+            data.put("issuedAt", java.time.ZonedDateTime.now()
+                    .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+
+            // 공통 포맷으로 포장 { type: "JUDGMENT", data: { ... } }
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("type", "JUDGMENT");
+            payload.put("data", data);
+
+            // 수정된 토픽: /topic/room/{roomId}
+            String roomTopic = "/topic/room/" + roomId;
+            messagingTemplate.convertAndSend(roomTopic, payload);
+
+            log.info("✅ [AiJudge] 판결 완료 및 전송 - Target: {}({})", targetPlayer.getNickname(),
+                    response.getEliminatedUserId());
+
             // 타겟 제거 로직 브로드캐스트
             PlayerDeathResponse.PlayerDeathData deathData = PlayerDeathResponse.PlayerDeathData.builder()
                     .userId(eliminatedUserIdStr)
@@ -218,8 +242,6 @@ public class AiJudgeService {
             roomPlayer.setAlive(false);
             redisRoomRepository.addPlayer(roomId, roomPlayer);
 
-            log.info("✅ [AiJudge] 판결 완료 및 전송 - Target: {}({}), Confidence: {}",
-                    targetPlayer.getNickname(), response.getEliminatedUserId(), response.getConfidence());
 
         } catch (Exception e) {
             log.error("💥 [AiJudge] 판결 생성 중 치명적 오류", e);
