@@ -35,6 +35,7 @@ backend/help/                # 가끔 생성되는 도움말 문서
 .picketbox/                  # 보안 관련 캐시
 
 # [AI - Python]
+**/__pycache__/
 __pycache__/
 **/venv/
 **/.venv/                     # .venv 형태도 많이 쓰임
