@@ -33,7 +33,7 @@ export default function Timer({ initialSeconds = 60, onExpire }) {
   useEffect(() => {
     if (sec <= 0 && !expiredRef.current) {
       expiredRef.current = true
-      console.log('⏰ [Timer] 시간 만료! onExpire 호출')
+      // console.log('⏰ [Timer] 시간 만료! onExpire 호출')
       onExpire?.()
     }
   }, [sec, onExpire])

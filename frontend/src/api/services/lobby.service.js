@@ -35,7 +35,7 @@ class LobbyService {
     socketService.subscribe(`/topic/room/${rid}/${uid}`, (message) => {
       this.handlePersonalMessage(message)
     })
-    console.log('✅ 개인 구독 성공:', { roomId: rid, userId: uid })
+    // console.log('✅ 개인 구독 성공:', { roomId: rid, userId: uid })
   }
 
   enterLobby(roomId) {
@@ -48,7 +48,7 @@ class LobbyService {
     this.currentRoomId = rid
 
     const userId = getSessionUserId()
-    console.log('🚪 로비 입장:', { roomId: rid, userId })
+    // console.log('🚪 로비 입장:', { roomId: rid, userId })
 
 
     // ✅ gameService에 roomId 저장
@@ -80,7 +80,7 @@ class LobbyService {
   handleRoomMessage(message) {
     const { type, data } = message || {}
     const store = useAppStore.getState()
-    console.log('전체:', message)
+    // console.log('전체:', message)
 
     // ✅ 게임 관련 브로드캐스트는 gameService로 위임 (GAME_OVER 포함)
     if (type === 'GAME_PHASE' || type === 'PLAYER_DEATH' || type === 'GAME_OVER' || type === 'JUDGMENT') {
@@ -125,7 +125,7 @@ class LobbyService {
 
   handlePersonalMessage(message) {
     const { type } = message || {}
-    console.log('개인:', message)
+    // console.log('개인:', message)
 
     // ✅ 게임 개인 메시지는 gameService에서 처리 (VIDEO_VIEW 추가)
     if (type === 'GAME_START' || type === 'ALIEN_PICK' || type === 'VIDEO_VIEW') {
@@ -146,7 +146,7 @@ class LobbyService {
         break
 
       default:
-        console.log('📬 (Lobby) ignore personal:', message)
+        // console.log('📬 (Lobby) ignore personal:', message)
         break
     }
   }

@@ -246,7 +246,7 @@ export default function MypageForm() {
       await userService.updateNickname(draftNickname);
       setProfileData((prev) => ({ ...prev, nickname: draftNickname }));
       setIsEditingNickname(false);
-      console.log("닉네임이 변경되었습니다.");
+      // console.log("닉네임이 변경되었습니다.");
     } catch (error) {
       console.error("닉네임 변경 실패:", error);
       alert("닉네임 변경에 실패했습니다.");
@@ -325,7 +325,7 @@ export default function MypageForm() {
           onSubmit={async (data) => {
             try {
               await userService.changePassword(data.password);
-              console.log("비밀번호가 변경되었습니다.");
+              // console.log("비밀번호가 변경되었습니다.");
               closeChangePwdModal();
             } catch (error) {
               console.error("비밀번호 변경 실패:", error);
@@ -343,7 +343,7 @@ export default function MypageForm() {
           onConfirm={async () => {
             try {
               await userService.withdrawUser();
-              console.log(`회원탈퇴가 완료되었습니다.`);
+              // console.log(`회원탈퇴가 완료되었습니다.`);
 
               // 토큰 제거 및 로그인 페이지로 이동
               sessionStorage.removeItem("access_token");

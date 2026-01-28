@@ -50,8 +50,8 @@ export const DeviceSettingModal = ({ isOpen, onClose, onComplete }) => {
           setSelectedAudioDevice(audioInputs[0].deviceId);
         }
         
-        console.log('📹 비디오 기기:', videoInputs);
-        console.log('🎤 오디오 기기:', audioInputs);
+        // console.log('📹 비디오 기기:', videoInputs);
+        // console.log('🎤 오디오 기기:', audioInputs);
       } catch (error) {
         console.error('❌ 기기 목록 가져오기 실패:', error);
       }
@@ -75,7 +75,7 @@ export const DeviceSettingModal = ({ isOpen, onClose, onComplete }) => {
           
           videoStreamRef.current = stream;
           videoRef.current.srcObject = stream;
-          console.log('📹 카메라 시작');
+          // console.log('📹 카메라 시작');
         } catch (error) {
           console.error('❌ 카메라 접근 실패:', error);
           alert('카메라 접근 권한이 필요합니다.');
@@ -89,7 +89,7 @@ export const DeviceSettingModal = ({ isOpen, onClose, onComplete }) => {
           if (videoRef.current) {
             videoRef.current.srcObject = null;
           }
-          console.log('📹 카메라 중지');
+          // console.log('📹 카메라 중지');
         }
       }
     };
@@ -138,7 +138,7 @@ export const DeviceSettingModal = ({ isOpen, onClose, onComplete }) => {
           };
 
           updateLevel();
-          console.log('🎤 오디오 시작');
+          // console.log('🎤 오디오 시작');
         } catch (error) {
           console.error('❌ 마이크 접근 실패:', error);
           alert('마이크 접근 권한이 필요합니다.');
@@ -158,7 +158,7 @@ export const DeviceSettingModal = ({ isOpen, onClose, onComplete }) => {
           audioStreamRef.current = null;
         }
         setAudioLevel(0);
-        console.log('🎤 오디오 중지');
+        // console.log('🎤 오디오 중지');
       }
     };
 

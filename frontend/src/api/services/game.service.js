@@ -146,7 +146,7 @@ class GameService {
 
     const key = `${rid}-${d}`
     if (this.subscribedJudgeDays.has(key)) {
-      console.log('[gameService] subscribeJudgeResult: already subscribed', { roomId: rid, day: d })
+      // console.log('[gameService] subscribeJudgeResult: already subscribed', { roomId: rid, day: d })
       return true
     }
 
@@ -157,7 +157,7 @@ class GameService {
       this.handleJudgeResult(message)
     })
 
-    console.log('[gameService] subscribeJudgeResult: subscribed', { roomId: rid, day: d })
+    // console.log('[gameService] subscribeJudgeResult: subscribed', { roomId: rid, day: d })
     return true
   }
 
@@ -184,7 +184,7 @@ class GameService {
     try {
       // ✅ 1. WebSocket PUB (제출 완료 알림, timeout 체크용)
       socketService.publish(`/app/game/defense/success/${rid}/${d}`, {})
-      console.log('[gameService] submitDefense: PUB success', { roomId: rid, day: d })
+      // console.log('[gameService] submitDefense: PUB success', { roomId: rid, day: d })
 
       // ✅ 2. HTTP POST (실제 변론 내용 저장)
       const token = sessionStorage.getItem('access_token')
@@ -205,7 +205,8 @@ class GameService {
       }
 
       const result = await response.json()
-      console.log('[gameService] submitDefense: POST success', result)
+      // console.log('[gameService] submitDefense: POST success', result)
+
 
       return { success: true, data: result }
     } catch (error) {
@@ -223,25 +224,25 @@ class GameService {
 
     switch (type) {
       case 'JUDGMENT': {
-        console.log('⚖️ [gameService] JUDGMENT 수신:', data)
+        // console.log('⚖️ [gameService] JUDGMENT 수신:', data)
 
         // ✅ 1. store에 판결 결과 저장
         store.setJudgeResult?.(data)
-        console.log('📦 [gameService] judgeResult 저장 완료')
+        // console.log('📦 [gameService] judgeResult 저장 완료')
 
         // ✅ 2. judgment 스테이지로 전환
         store.setStage('judgment')
-        console.log('🎬 [gameService] stage → judgment로 전환')
+        // console.log('🎬 [gameService] stage → judgment로 전환')
 
         // ✅ 3. 15초 후 다음 스테이지로 이동
         setTimeout(() => {
           const s = useAppStore.getState()
           const next = s.pendingStage || 'night'
-          console.log(`🚀 AI 연출 종료 -> ${next}로 이동`)
+          // console.log(`🚀 AI 연출 종료 -> ${next}로 이동`)
           s.setStage(next)
           s.setPendingStage(null)
           s.setJudgeResult?.(null)
-        }, 5000)
+        }, 15000)
 
         return
       }
@@ -351,7 +352,7 @@ class GameService {
           const turn = Number(data?.turn ?? 0)
           if (Number.isFinite(turn) && turn >= 1) {
             store.setCurrentTurn?.(turn)
-            console.log('🎬 GAME_PHASE: DAY turn updated:', turn)
+            // console.log('🎬 GAME_PHASE: DAY turn updated:', turn)
           }
         }
 
@@ -389,7 +390,7 @@ class GameService {
           store.currentStage === 'ai' || // ⭐ phase 상관없이 ai 스테이지면 일단 대기!
           store.isIntroRoleShowing
         ) {
-          console.log(`⏳ [Wait] ${store.currentStage} 연출 중. ${nextStage}를 pending에 보관.`)
+          // console.log(`⏳ [Wait] ${store.currentStage} 연출 중. ${nextStage}를 pending에 보관.`)
           store.setPendingStage?.(nextStage)
           return
         }
@@ -410,7 +411,7 @@ class GameService {
    * topic: /topic/rooms/{roomId}/judge/{day}
    */
   handleJudgeResult(message) {
-    console.log('[gameService] handleJudgeResult:', message)
+    // console.log('[gameService] handleJudgeResult:', message)
 
     // ✅ window event로 ResultAi에 전달
     window.dispatchEvent(

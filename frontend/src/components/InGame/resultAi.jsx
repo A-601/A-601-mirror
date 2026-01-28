@@ -11,10 +11,10 @@ export default function ResultAi() {
   // ✅ judgeResult가 변경되면 5초 후 summary 표시
   useEffect(() => {
     if (judgeResult?.eliminatedUser) {
-      console.log('📍 ResultAi: judgeResult 받음', judgeResult)
+      // console.log('📍 ResultAi: judgeResult 받음', judgeResult)
       setShowSummary(false) // 먼저 숨김
       const timer = setTimeout(() => {
-        console.log('⏰ 5초 경과, summary 표시')
+        // console.log('⏰ 5초 경과, summary 표시')
         setShowSummary(true)
       }, 5000)
 

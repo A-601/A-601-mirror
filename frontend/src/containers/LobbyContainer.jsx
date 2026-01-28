@@ -71,7 +71,7 @@ function DeadPublishGuard() {
     room.localParticipant.setMicrophoneEnabled(false).catch(() => {})
     room.localParticipant.setScreenShareEnabled?.(false)?.catch?.(() => {})
 
-    console.log('[DeadPublishGuard] me is dead -> stop publishing A/V')
+    // console.log('[DeadPublishGuard] me is dead -> stop publishing A/V')
   }, [room, isMeDead])
 
   return null
@@ -212,7 +212,7 @@ export default function LobbyContainer() {
       roomId,
       password: jp,
       onConnected: () => {
-        console.log('✅ (LobbyContainer) WebSocket 연결 성공')
+        // console.log('✅ (LobbyContainer) WebSocket 연결 성공')
         lobbyService.enterLobby(roomId)
       },
       onError: (e) => {

@@ -23,25 +23,25 @@ export const useLiveKit = (liveKitUrl, liveKitToken) => {
     const setupRoomListeners = (room) => {
        
         room.on(RoomEvent.SignalConnected, () => {
-            console.log('📡 Signal Connected');
+            // console.log('📡 Signal Connected');
 
             setTimeout(() => {
             if (room.engine) {
-                console.log('🔧 Setting up engine listeners');
+                // console.log('🔧 Setting up engine listeners');
                 
                 room.engine.on('connectionstatechange', (state) => {
-                    console.log('🔌 Connection State:', state);
+                    // console.log('🔌 Connection State:', state);
                 });
 
                 room.engine.on('iceconnectionstatechange', (state) => {
-                    console.log('🧊 ICE Connection State:', state);
+                    // console.log('🧊 ICE Connection State:', state);
                 });
 
                 room.engine.on('icecandidateerror', (event) => {
                     console.error('❌ ICE Candidate Error:', event);
                 });
             } else {
-                console.log('⚠️ Engine still not available');
+                // console.log('⚠️ Engine still not available');
             }
         }, 100);
 
@@ -49,81 +49,81 @@ export const useLiveKit = (liveKitUrl, liveKitToken) => {
 
         
         room.on(RoomEvent.Connected, () => {
-            console.log('✅ Room Connected');
+            // console.log('✅ Room Connected');
         });
 
         
         room.engine?.on('connectionstatechange', (state) => {
-            console.log('🔌 Connection State:', state);
+            // console.log('🔌 Connection State:', state);
         });
 
         room.engine?.on('iceconnectionstatechange', (state) => {
-            console.log('🧊 ICE Connection State:', state);
+            // console.log('🧊 ICE Connection State:', state);
         });
 
         room.engin?.on('icecandidateerror', (event) => {
-            console.error('❌ ICE Candidate Error:', event);
+            // console.error('❌ ICE Candidate Error:', event);
         });
 
         // 참가자 입장
         room.on(RoomEvent.ParticipantConnected, (participant) => {
-            console.log('👤 Participant joined:', participant.identity)
+            // console.log('👤 Participant joined:', participant.identity)
             updateParticipants(room)
         })
         
         // 참가자 퇴장
         room.on(RoomEvent.ParticipantDisconnected, (participant) => {
-            console.log(' Participant left:', participant.identity)
+            // console.log(' Participant left:', participant.identity)
             updateParticipants(room)
         })
         
         // 트랙 발행됨 (누군가 마이크 켬)
         room.on(RoomEvent.TrackPublished, (publication, participant) => {
-            console.log(` ${participant.identity} published ${publication.kind} track`)
+            // console.log(` ${participant.identity} published ${publication.kind} track`)
         })
         
         // 트랙 구독 (다른 사람 오디오 수신)
         room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
             if (track.kind === Track.Kind.Audio) {
-                console.log(`🎤 Audio track from ${participant.identity}`)
+                // console.log(`🎤 Audio track from ${participant.identity}`)
                 // 오디오는 자동으로 재생됨 (PlayerCard에서 attach)
             }
         })
         
         // 트랙 구독 해제
         room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
-            console.log(` ${participant.identity} unsubscribed ${track.kind}`)
+            // console.log(` ${participant.identity} unsubscribed ${track.kind}`)
         })
         
         // 트랙 음소거 상태 변경
         room.on(RoomEvent.TrackMuted, (publication, participant) => {
-            console.log(` ${participant.identity} muted ${publication.kind}`)
+            // console.log(` ${participant.identity} muted ${publication.kind}`)
         })
         
         room.on(RoomEvent.TrackUnmuted, (publication, participant) => {
-            console.log(` ${participant.identity} unmuted ${publication.kind}`)
+            // console.log(` ${participant.identity} unmuted ${publication.kind}`)
         })
         
         // 연결 끊김
         room.on(RoomEvent.Disconnected, (reason) => {
-            console.log(' Disconnected from room:', reason)
+            // console.log(' Disconnected from room:', reason)
             setConnected(false)
         })
         
         // 재연결 시도
         room.on(RoomEvent.Reconnecting, () => {
-            console.log(' Reconnecting to room...')
+            // console.log(' Reconnecting to room...')
         })
         
         // 재연결 성공
         room.on(RoomEvent.Reconnected, () => {
-            console.log(' Reconnected to room')
+            // console.log(' Reconnected to room')
             setConnected(true)
         })
         
         // 연결 품질 변경 (네트워크 상태)
         room.on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
-            console.log(` Connection quality for ${participant.identity}: ${quality}`)
+            // console.log(` Connection quality for ${participant.identity}: ${quality}`)
         })
     }
 
@@ -143,13 +143,13 @@ export const useLiveKit = (liveKitUrl, liveKitToken) => {
       })
     
       setParticipants(participantsMap)
-      console.log(`👥 Total participants: ${participantsMap.size}`)
+    //   console.log(`👥 Total participants: ${participantsMap.size}`)
     }
 
     useEffect(() => {
         // URL이나 토큰이 없으면 연결하지 않음
         if (!liveKitUrl || !liveKitToken) {
-            console.log('⚠️ LiveKit URL 또는 Token이 없습니다.')
+            // console.log('⚠️ LiveKit URL 또는 Token이 없습니다.')
             return
         }
 
@@ -157,7 +157,7 @@ export const useLiveKit = (liveKitUrl, liveKitToken) => {
         
         const connectToLiveKit = async () => {
             try {
-                console.log('🔌 Connecting to LiveKit:', liveKitUrl)
+                // console.log('🔌 Connecting to LiveKit:', liveKitUrl)
                 
                 // LiveKit Room 생성
                 const room = new Room({
@@ -221,16 +221,16 @@ export const useLiveKit = (liveKitUrl, liveKitToken) => {
         await room.connect(liveKitUrl, liveKitToken)
 
         if (!isMounted) {
-        console.log('⚠️ Component unmounted, disconnecting')
+        // console.log('⚠️ Component unmounted, disconnecting')
         room.disconnect()
         return
         }
 
-        console.log('✅ LiveKit Connected')
+        // console.log('✅ LiveKit Connected')
 
         // 마이크 활성화 (카메라는 사용 안 함)
         await room.localParticipant.setMicrophoneEnabled(true)
-        console.log('🎤 Microphone enabled')
+        // console.log('🎤 Microphone enabled')
 
         // Zustand에 저장
         setRoom(room)
@@ -242,7 +242,7 @@ export const useLiveKit = (liveKitUrl, liveKitToken) => {
 
       } catch (err) {
         if (!isMounted) {
-        console.log('⚠️ Component unmounted during connection')
+        // console.log('⚠️ Component unmounted during connection')
         return
         }
 
@@ -258,7 +258,7 @@ export const useLiveKit = (liveKitUrl, liveKitToken) => {
     return () => {
         isMounted=false
         if (roomRef.current) {
-            console.log('🔌 Disconnecting from LiveKit')
+            // console.log('🔌 Disconnecting from LiveKit')
             roomRef.current.disconnect()
             roomRef.current = null
         }
@@ -273,7 +273,7 @@ export const useLiveKit = (liveKitUrl, liveKitToken) => {
       const newState = !isAudioEnabled
       await room.localParticipant.setMicrophoneEnabled(newState)
       setAudioEnabled(newState)
-      console.log(`🎤 Microphone ${newState ? 'enabled' : 'disabled'}`)
+    //   console.log(`🎤 Microphone ${newState ? 'enabled' : 'disabled'}`)
     }
   }
 

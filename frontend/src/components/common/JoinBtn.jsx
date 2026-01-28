@@ -77,17 +77,17 @@ const JoinBtn = memo(({ roomId, title, status = 'WAITING', isPrivate = false }) 
         // 3) WebSocket 연결
         const accessToken = sessionStorage.getItem('access_token')
 
-        console.log('🔑 연결 정보:', {
-          accessToken: accessToken ? '있음' : '❌ 없음',
-          roomId: res.roomId,
-        })
+        // console.log('🔑 연결 정보:', {
+        //   accessToken: accessToken ? '있음' : '❌ 없음',
+        //   roomId: res.roomId,
+        // })
 
         socketService.connect({
           accessToken,
           roomId: res.roomId,
           password,
           onConnected: () => {
-            console.log('✅ WebSocket 연결 성공!')
+            // console.log('✅ WebSocket 연결 성공!')
 
             //  userId를 넘겨 개인 topic도 구독되도록
             lobbyService.enterLobby(res.roomId, userId)
