@@ -1,0 +1,16 @@
+package com.project.dto.game;
+
+import com.project.domain.type.MessageType;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Getter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class GameStatusResponse {
+    private MessageType type; // MessageType.GAME_STATUS
+    private GameStatusData data;
+}

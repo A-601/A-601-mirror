@@ -1,4 +1,4 @@
-package com.project.dto.socket;
+package com.project.dto.game;
 
 import com.project.domain.type.MessageType;
 import lombok.AllArgsConstructor;
