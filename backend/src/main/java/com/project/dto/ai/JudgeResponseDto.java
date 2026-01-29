@@ -13,7 +13,7 @@ import java.util.List;
 @AllArgsConstructor
 public class JudgeResponseDto {
 
-    private String eliminatedUserNickname;
+    private String executionUser;
     private Double confidence;
     private List<String> summary;
 }
