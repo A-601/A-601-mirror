@@ -16,5 +16,5 @@ public enum MessageType {
     ACTION_FAILED,
     ROOM_ENTER,
     ROOM_EXIT,
-    AIRESULT
+    AI_RESULT
 }

@@ -185,15 +185,15 @@ public class AiJudgeService {
                 return;
             }
 
-            String eliminatedNickname = response.getEliminatedUserNickname();
+            String executionUser = response.getExecutionUser();
             log.info("📥 [AiJudge] AI 서버 응답 수신 - target: {}, confidence: {}",
-                    eliminatedNickname, response.getConfidence());
+                    executionUser, response.getConfidence());
 
             // 6. 결과 유효성 검증 (닉네임으로 대상 찾기)
             RoomPlayer targetPlayer = null;
             // 닉네임으로 유저 찾기 (순회)
             for (RoomPlayer p : players.values()) {
-                if (p.getNickname().equals(eliminatedNickname)) {
+                if (p.getNickname().equals(executionUser)) {
                     targetPlayer = p;
                     break;
                 }
@@ -202,7 +202,7 @@ public class AiJudgeService {
             // 지목된 대상이 없거나, 이미 죽은 상태라면 무효 처리
             if (targetPlayer == null || !targetPlayer.isAlive()) {
                 log.error("❌ [AiJudge] 유효하지 않은 대상 지목 - Nickname: {} (존재: {}, 생존: {})",
-                        eliminatedNickname,
+                        executionUser,
                         targetPlayer != null,
                         false);
                 sendBroadcast("유효하지 않은 대상이 지목되었습니다.", roomId, day, "INVALID_TARGET");
@@ -219,20 +219,20 @@ public class AiJudgeService {
             // "executionUser" : "고요한 연구원"
             // "summary" : [ ... ]
             // }
-                // Build AIRESULT message using AiResultMessageDto and send as top-level fields
-                AiResultMessageDto resultDto = AiResultMessageDto.builder()
+            // Build AIRESULT message using AiResultMessageDto and send as top-level fields
+            AiResultMessageDto resultDto = AiResultMessageDto.builder()
                     .executionUser(targetPlayer.getNickname())
                     .summary(response.getSummary())
                     .build();
 
-                AiResultEnvelopeDto envelopeDto = AiResultEnvelopeDto.builder()
-                    .type(MessageType.AIRESULT)
+            AiResultEnvelopeDto envelopeDto = AiResultEnvelopeDto.builder()
+                    .type(MessageType.AI_RESULT)
                     .executionUser(resultDto.getExecutionUser())
                     .summary(resultDto.getSummary())
                     .build();
 
-                // Use RoomBroadcastService to send AIRESULT
-                roomBroadcastService.broadcastAiResult(roomId, envelopeDto);
+            // Use RoomBroadcastService to send AIRESULT
+            roomBroadcastService.broadcastAiResult(roomId, envelopeDto);
 
             log.info("✅ [AiJudge] 판결 완료 및 전송 - Target: {}", targetPlayer.getNickname());
 
@@ -298,7 +298,7 @@ public class AiJudgeService {
 
                 if (response != null) {
                     log.info("✅ [AiJudge] AI 서버 응답 성공 - target: {}, confidence: {}",
-                            response.getEliminatedUserNickname(),
+                            response.getExecutionUser(),
                             response.getConfidence());
                     return response;
                 } else {

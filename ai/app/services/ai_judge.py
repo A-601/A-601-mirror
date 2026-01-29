@@ -66,7 +66,7 @@ class AIJudgeService:
 
                      "# Output JSON Schema\n"
                      "{\n"
-                     '  "eliminatedUserNickname": string,\n'
+                     '  "executionUser": string,\n'
                      '  "confidence": number,\n'
                      '  "summary": [\n'
                      '    "판결 근거 요약 문장 1 (행동 중심)",\n'
@@ -88,7 +88,7 @@ class AIJudgeService:
         except json.JSONDecodeError:
             # 파싱 실패 시 기본 에러 응답 구성
             return {
-                "eliminatedUserNickname": "",
+                "executionUser": "",
                 "confidence": 0.0,
                 "summary": ["AI 판결 생성 중 오류가 발생했습니다. (JSON Parsing Failed)"]
             }
