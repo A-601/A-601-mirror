@@ -15,5 +15,6 @@ public enum MessageType {
     HOST_CHANGED,
     ACTION_FAILED,
     ROOM_ENTER,
-    ROOM_EXIT
+    ROOM_EXIT,
+    AIRESULT
 }
