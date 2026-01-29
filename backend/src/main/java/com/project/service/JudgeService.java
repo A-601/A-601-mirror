@@ -37,7 +37,7 @@ public class JudgeService {
         log.info("🎤 AI 변론 제출 완료 알림 - roomId: {}, day: {}, userId: {}", roomId, day, userId);
 
         // userId 유효성 검증
-        Integer userIdInt;
+        int userIdInt;
         try {
             userIdInt = Integer.parseInt(userId);
         } catch (NumberFormatException e) {
@@ -142,7 +142,7 @@ public class JudgeService {
 
         try {
             // 3. userId를 Integer로 변환
-            Integer userIdInt;
+            int userIdInt;
             try {
                 userIdInt = Integer.parseInt(userId);
             } catch (NumberFormatException e) {
