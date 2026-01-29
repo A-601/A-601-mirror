@@ -1,7 +1,6 @@
 package com.project.repository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.project.dto.ai.JudgePleaDto;
 import com.project.dto.ai.JudgeResponseDto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -10,7 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collections;
+
 import java.util.List;
 import java.util.Set;
 
@@ -58,13 +57,13 @@ public class RedisJudgeRepository {
     /**
      * 해당 라운드의 모든 변론 조회
      */
-    public List<JudgePleaDto> getPleas(String roomId, Integer day) {
+    public java.util.Map<Integer, String> getPleas(String roomId, Integer day) {
         String userSetKey = String.format(KEY_PLEA_USERS, roomId, day);
 
         // 1. 유저 ID 목록 조회
         Set<Object> userIdsObj = redisTemplate.opsForSet().members(userSetKey);
         if (userIdsObj == null || userIdsObj.isEmpty()) {
-            return Collections.emptyList();
+            return java.util.Collections.emptyMap();
         }
 
         List<Integer> userIds = userIdsObj.stream()
@@ -81,15 +80,12 @@ public class RedisJudgeRepository {
         // 3. 일괄 조회 (MGET)
         List<Object> messages = redisTemplate.opsForValue().multiGet(keys);
 
-        List<JudgePleaDto> result = new ArrayList<>();
+        java.util.Map<Integer, String> result = new java.util.HashMap<>();
         if (messages != null) {
             for (int i = 0; i < messages.size(); i++) {
                 Object msgObj = messages.get(i);
                 if (msgObj != null) {
-                    result.add(JudgePleaDto.builder()
-                            .userId(userIds.get(i))
-                            .message(msgObj.toString())
-                            .build());
+                    result.put(userIds.get(i), msgObj.toString());
                 }
             }
         }
