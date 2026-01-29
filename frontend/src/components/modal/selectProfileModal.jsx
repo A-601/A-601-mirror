@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import { CheckOutlined, CloseOutlined } from "@ant-design/icons";
+import { useEffect, useState } from "react";
 
 const assetUrls = import.meta.glob("/src/assets/*.webp", {
   eager: true,
@@ -11,7 +11,7 @@ const profileImages = Array.from({ length: 8 }, (_, i) => {
   const key = `/src/assets/${id}.webp`;
   return {
     id,
-    src: assetUrls[key], // 배포에서도 동작하는 실제 URL
+    src: assetUrls[key],
     name: `Profile ${id}`,
   };
 });
@@ -19,9 +19,8 @@ const profileImages = Array.from({ length: 8 }, (_, i) => {
 export default function SelectProfileModal({ isOpen, onSelect, onClose }) {
   const [selectedId, setSelectedId] = useState(null);
 
-  // 모달 오픈 시, 이미지 preload + decode 완료된 것만 표시
-  const [readyMap, setReadyMap] = useState(() => ({})); // { [id]: true }
-  const [errorMap, setErrorMap] = useState(() => ({})); // { [id]: true }
+  const [readyMap, setReadyMap] = useState(() => ({}));
+  const [errorMap, setErrorMap] = useState(() => ({}));
 
   useEffect(() => {
     if (!isOpen) return;
@@ -113,7 +112,7 @@ export default function SelectProfileModal({ isOpen, onSelect, onClose }) {
                   </div>
                 )}
 
-                {/* ✅ 준비 완료된 경우에만 img 렌더 */}
+                {/* 준비 완료된 경우에만 img 렌더 */}
                 {ready && !errored && (
                   <img
                     src={img.src}
