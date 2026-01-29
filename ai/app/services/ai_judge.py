@@ -14,9 +14,8 @@ class AIJudgeService:
         AI 판사에게 사건 내용을 전달하고 판결을 요청
         """
         import json
-        
         # 변론 내용 포맷팅
-        pleas_text = "\n".join([f"- userId {p.userId}: {p.message}" for p in pleas])
+        pleas_text = "\n".join([f"- {p.nickname}: {p.message}" for p in pleas])
         user_content = f"RoomId: {room_id}\nDay: {day}\n\n[변론 목록]\n{pleas_text}"
 
         response = self.client.chat.completions.create(
@@ -32,7 +31,7 @@ class AIJudgeService:
 
                      "# Input Format Info\n"
                      "- 입력 데이터는 다음과 같은 형식으로 제공됩니다:\n"
-                     "  [userId: 숫자 | 발언 내용: \"문자열\"]\n\n"
+                     "  [닉네임: \"발언 내용\"]\n\n"
 
                      "# Core Principles\n"
                      "1. 증거 우선주의: 단순 주장보다 구체적 근거(누가, 언제, 무엇을)와 논리적 일관성을 최우선으로 평가한다.\n"
@@ -56,18 +55,18 @@ class AIJudgeService:
                      "- 출력은 반드시 **JSON 형식**으로만 작성하시오.\n"
                      "- JSON 외의 어떤 텍스트도 출력하지 마시오. (설명/판결문/서술 금지)\n"
                      "- 코드 블록(```)으로 감싸지 말고 Raw JSON만 출력하시오.\n"
-                     "- 특정 플레이어를 지칭할 때는 **userId(숫자)** 만 사용하시오.\n"
+                     "- 특정 플레이어를 지칭할 때는 **닉네임(문자열)** 만 사용하시오.\n"
                      "- summary 작성 시 주의사항:\n"
                      "  - 문체는 **엄격하고 단호한 판결문 어조**를 사용하시오.\n"
-                     "  - 청자는 탈락자로 선정된 대상(**'당신'**)입니다.\n"
-                     "  - **1문장**: 구체적인 의심 행동이나 발언을 직접적으로 지적하시오. (예: \"당신은 확인된 사실이 없다는 이유로 의도적으로 논의를 지연시켰습니다.\")\n"
+                     "  - 청자는 탈락자를 포함한 모든 게임참가자입니다.\n"
+                     "  - **1문장**: 구체적인 의심 행동이나 발언을 직접적으로 지적하시오. (예: \"해당 유저는 확인된 사실이 없다는 이유로 의도적으로 논의를 지연시켰습니다.\")\n"
                      "  - **2문장**: 그 행동이 우주선 안전에 미치는 악영향을 해석하시오. (예: \"이는 외계인 세력에게 유리한 환경을 조성하는 위협적인 적대 행위로 간주됩니다.\")\n"
-                     "  - **3문장**: **반드시 다음 문장으로 고정하시오**: \"이에 본 시스템은 당신의 소명이 불충분하다고 판단해, 즉각적으로 추방 조치하겠습니다.\"\n"
+                     "  - **3문장**: **반드시 다음 문장으로 고정하시오**: \"이에 본 시스템은 해당 유저의 소명이 불충분하다고 판단해, 즉각적으로 추방 조치하겠습니다.\"\n"
                      "- confidence는 0.0 ~ 1.0 사이의 실수이며, 0.9 이상은 명백한 자백이나 결정적 모순이 있을 때만 부여하시오.\n\n"
 
                      "# Output JSON Schema\n"
                      "{\n"
-                     '  "eliminatedUserId": number,\n'
+                     '  "eliminatedUserNickname": string,\n'
                      '  "confidence": number,\n'
                      '  "summary": [\n'
                      '    "판결 근거 요약 문장 1 (행동 중심)",\n'
@@ -89,7 +88,7 @@ class AIJudgeService:
         except json.JSONDecodeError:
             # 파싱 실패 시 기본 에러 응답 구성
             return {
-                "eliminatedUserId": -1,
+                "eliminatedUserNickname": "",
                 "confidence": 0.0,
                 "summary": ["AI 판결 생성 중 오류가 발생했습니다. (JSON Parsing Failed)"]
             }
