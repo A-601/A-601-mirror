@@ -1,4 +1,4 @@
-package com.project.dto.socket;
+package com.project.dto.action;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;

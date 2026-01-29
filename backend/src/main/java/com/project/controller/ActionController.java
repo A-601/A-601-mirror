@@ -1,6 +1,6 @@
 package com.project.controller;
 
-import com.project.dto.socket.TargetRequest;
+import com.project.dto.action.TargetRequest;
 import com.project.service.ActionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

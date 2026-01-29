@@ -145,7 +145,7 @@ EOF
                     docker ps -a --format "{{.Names}}" | grep -E "backend|frontend|ai" | xargs -r docker rm -f
                     
                     # 기존 컨테이너 중 배포 대상만 재시작
-                    docker-compose -f docker-compose.prod.yml --env-file .env up -d --build backend frontend ai
+                    docker-compose -f docker-compose.prod.yml --env-file .env up -d --build backend frontend ai portainer 
                     
                     echo "🧹 이미지 정리..."
                     docker image prune -f

@@ -5,10 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.project.domain.redis.RoomPlayer;
 import com.project.domain.type.DeathReason;
 import com.project.domain.type.MessageType;
-import com.project.dto.ai.JudgePleaDto;
-import com.project.dto.ai.JudgeRequestDto;
-import com.project.dto.ai.JudgeResponseDto;
-import com.project.dto.socket.PlayerDeathResponse;
+import com.project.dto.ai.*;
+import com.project.dto.game.PlayerDeathData;
+import com.project.dto.game.PlayerDeathResponse;
 import com.project.repository.RedisJudgeRepository;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -129,9 +129,6 @@ public class AiJudgeService {
     /**
      * 실제 AI 서버 호출 및 결과 처리
      */
-    /**
-     * 실제 AI 서버 호출 및 결과 처리
-     */
     private void requestJudgement(String roomId, Integer day) {
         log.info("🚀 [AiJudge] 판결 요청 시작 - roomId: {}, day: {}", roomId, day);
 
@@ -153,7 +150,7 @@ public class AiJudgeService {
             }
 
             // 3. DTO 변환 (UserId -> Nickname)
-            java.util.List<JudgePleaDto> pleas = new java.util.ArrayList<>();
+            List<JudgePleaDto> pleas = new ArrayList<>();
             for (Map.Entry<Integer, String> entry : rawPleas.entrySet()) {
                 Integer uid = entry.getKey();
                 String msg = entry.getValue();
@@ -207,7 +204,7 @@ public class AiJudgeService {
                 log.error("❌ [AiJudge] 유효하지 않은 대상 지목 - Nickname: {} (존재: {}, 생존: {})",
                         eliminatedNickname,
                         targetPlayer != null,
-                        targetPlayer != null && targetPlayer.isAlive());
+                        false);
                 sendBroadcast("유효하지 않은 대상이 지목되었습니다.", roomId, day, "INVALID_TARGET");
                 return;
             }
@@ -222,14 +219,20 @@ public class AiJudgeService {
             // "executionUser" : "고요한 연구원"
             // "summary" : [ ... ]
             // }
-            Map<String, Object> payload = new HashMap<>();
-            payload.put("type", "AIRESULT");
-            payload.put("executionUser", targetPlayer.getNickname());
-            payload.put("summary", response.getSummary());
+                // Build AIRESULT message using AiResultMessageDto and send as top-level fields
+                AiResultMessageDto resultDto = AiResultMessageDto.builder()
+                    .executionUser(targetPlayer.getNickname())
+                    .summary(response.getSummary())
+                    .build();
 
-            // 수정된 토픽: /topic/room/{roomId}
-            String roomTopic = "/topic/room/" + roomId;
-            messagingTemplate.convertAndSend(roomTopic, payload);
+                AiResultEnvelopeDto envelopeDto = AiResultEnvelopeDto.builder()
+                    .type(MessageType.AIRESULT)
+                    .executionUser(resultDto.getExecutionUser())
+                    .summary(resultDto.getSummary())
+                    .build();
+
+                // Use RoomBroadcastService to send AIRESULT
+                roomBroadcastService.broadcastAiResult(roomId, envelopeDto);
 
             log.info("✅ [AiJudge] 판결 완료 및 전송 - Target: {}", targetPlayer.getNickname());
 
@@ -239,7 +242,7 @@ public class AiJudgeService {
             redisRoomRepository.addPlayer(roomId, targetPlayer);
 
             // 타겟 제거 로직 브로드캐스트 (PlayerDeath)
-            PlayerDeathResponse.PlayerDeathData deathData = PlayerDeathResponse.PlayerDeathData.builder()
+            PlayerDeathData deathData = PlayerDeathData.builder()
                     .userId(targetPlayer.getUserId())
                     .reason(DeathReason.EXECUTION)
                     .scenario("AI 판결문에 따라 처형되었습니다.")
