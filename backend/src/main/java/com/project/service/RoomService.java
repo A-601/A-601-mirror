@@ -153,7 +153,21 @@ public class RoomService {
              if (request.getMaxUsers() != ROOM_CAPACITY_6 && request.getMaxUsers() != ROOM_CAPACITY_8) {
                  throw new IllegalArgumentException("방 인원은 " + ROOM_CAPACITY_6 + "명 또는 " + ROOM_CAPACITY_8 + "명만 가능합니다.");
              }
-             targetRoom.setMaxUsers(request.getMaxUsers());
+            int currentMax = targetRoom.getMaxUsers();
+            int newMax = request.getMaxUsers();
+
+            // 현재 6명인 방을 8명으로 늘리는 경우: 허용하고 상태를 WAITING으로 변경
+            if (currentMax == ROOM_CAPACITY_6 && newMax == ROOM_CAPACITY_8) {
+                targetRoom.setMaxUsers(newMax);
+                targetRoom.setStatus(RoomStatus.WAITING);
+            }
+            // 현재 8명인 방을 6명으로 줄이는 경우: 허용하지 않음
+            else if (currentMax == ROOM_CAPACITY_8 && newMax == ROOM_CAPACITY_6) {
+                throw new IllegalArgumentException("참가자 수를 줄일 수 없습니다. (현재 8명이며 6명으로 축소 불가)");
+            } else {
+                // 그 외에는 단순 적용
+                targetRoom.setMaxUsers(newMax);
+            }
          }
          if (request.getIsPrivate() != null) {
              if (request.getIsPrivate()) targetRoom.setPassword(request.getPin());
