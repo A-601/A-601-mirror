@@ -1,3 +1,5 @@
+// src/pages/Lobby/LobbyShell.jsx
+
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -5,6 +7,7 @@ import {
 } from "@livekit/components-react";
 import "@livekit/components-styles";
 
+import { RoomEvent } from "livekit-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -57,7 +60,7 @@ function DeviceSettingGate({ isOpen, onClose }) {
   );
 }
 
-// ✅ 내가 죽으면 A/V 송신 차단
+// 내가 죽으면 A/V 송신 차단 (기존 유지)
 function DeadPublishGuard() {
   const room = useRoomContext();
   const myUserId = useAppStore((s) => s.myUserId);
@@ -81,11 +84,96 @@ function DeadPublishGuard() {
   return null;
 }
 
+function RemoteAudioSubscriptionGate({ canHearRemoteAudio }) {
+  const room = useRoomContext();
+
+  useEffect(() => {
+    if (!room) return;
+
+    const setAudioSubscribedForParticipant = (p) => {
+      if (!p?.audioTrackPublications) return;
+      for (const pub of p.audioTrackPublications.values()) {
+        try {
+          // 핵심: 구독 자체를 on/off
+          pub.setSubscribed(Boolean(canHearRemoteAudio));
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    const applyToAllRemoteParticipants = () => {
+      for (const p of room.remoteParticipants.values()) {
+        setAudioSubscribedForParticipant(p);
+      }
+    };
+
+    // 즉시 반영
+    applyToAllRemoteParticipants();
+
+    // 이후 참가자/트랙 변경에도 현재 정책 반영
+    const onParticipantConnected = (p) => {
+      setAudioSubscribedForParticipant(p);
+    };
+
+    const onTrackPublished = (pub, p) => {
+      // pub.kind === 'audio' 인 경우만 빠르게 처리
+      if (pub?.kind === "audio") {
+        try {
+          pub.setSubscribed(Boolean(canHearRemoteAudio));
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      // 안전망: 오디오 외에도 참가자 전체 적용(메타/타이밍 이슈 방지)
+      setAudioSubscribedForParticipant(p);
+    };
+
+    const onTrackSubscribed = (_track, pub, p) => {
+      // 어떤 이유로든 audio가 구독되면 정책 재적용(레이스 방지)
+      if (pub?.kind === "audio") {
+        try {
+          pub.setSubscribed(Boolean(canHearRemoteAudio));
+        } catch {
+          // ignore
+        }
+      } else {
+        setAudioSubscribedForParticipant(p);
+      }
+    };
+
+    room.on(RoomEvent.ParticipantConnected, onParticipantConnected);
+    room.on(RoomEvent.TrackPublished, onTrackPublished);
+    room.on(RoomEvent.TrackSubscribed, onTrackSubscribed);
+
+    return () => {
+      room.off(RoomEvent.ParticipantConnected, onParticipantConnected);
+      room.off(RoomEvent.TrackPublished, onTrackPublished);
+      room.off(RoomEvent.TrackSubscribed, onTrackSubscribed);
+    };
+  }, [room, canHearRemoteAudio]);
+
+  return null;
+}
+
 export default function LobbyShell() {
   const navigate = useNavigate();
   const { roomId: roomIdFromUrl } = useParams();
 
   const kickout = useLobbyKickout();
+
+  // 현재 스테이지
+  const currentStage = useAppStore((s) => s.currentStage);
+
+  // lobby/morning/night 에서만 원격 오디오 허용
+  const canHearRemoteAudio = useMemo(() => {
+    return (
+      currentStage === "lobby" ||
+      currentStage === "morning" ||
+      currentStage === "night"
+    );
+  }, [currentStage]);
 
   // roomSlice
   const roomIdFromStore = useRoomStore((s) => s.roomId);
@@ -144,7 +232,7 @@ export default function LobbyShell() {
     if (userId) setMyUserId(userId);
   }, [setMyUserId]);
 
-  // ✅✅ 공통: “끊김/오류 발생 시 튀겨내기” 이벤트들
+  // 공통: “끊김/오류 발생 시 튀겨내기”
   useEffect(() => {
     const onLeave = () => {
       resetLobby();
@@ -163,7 +251,7 @@ export default function LobbyShell() {
     };
   }, [resetLobby, clearJoinInfo, navigate, kickout]);
 
-  // ✅ socket 레벨 disconnect를 감지해서 튀겨내기
+  // socket 레벨 disconnect 감지해서 튀겨내기
   useEffect(() => {
     const onWsClose = () => kickout("ws disconnected");
     window.addEventListener("ws-disconnected", onWsClose);
@@ -253,7 +341,7 @@ export default function LobbyShell() {
     });
   }, [roomId, joinPassword, roomMeta, kickout]);
 
-  // 6) LiveKit 정보 없으면 튀기기
+  // 6) LiveKit 정보 없으면 로딩
   useEffect(() => {
     if (!serverUrl || !token) return;
   }, [serverUrl, token]);
@@ -292,11 +380,16 @@ export default function LobbyShell() {
         data-lk-theme="default"
         style={{ height: "100%", background: "transparent" }}
         onDisconnected={() => {
-          // ✅ LiveKit 끊김도 바로 튀겨내기
           kickout("livekit disconnected");
         }}
       >
+        {/* 렌더러는 항상 유지 */}
         <RoomAudioRenderer />
+
+        {/* stage별로 원격 오디오 "구독" 자체를 ON/OFF (밀린 음성 재생 방지) */}
+        <RemoteAudioSubscriptionGate canHearRemoteAudio={canHearRemoteAudio} />
+
+        {/* 죽으면 내 송신 A/V 차단 (기존 유지) */}
         <DeadPublishGuard />
 
         <StageRouter roomId={roomId} />
