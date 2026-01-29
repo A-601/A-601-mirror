@@ -1,65 +1,65 @@
 // src/components/common/lobbyBackground.jsx
-import { useLayoutEffect, useMemo, useState } from 'react'
-import Galaxy from './Galaxy'
+import { useLayoutEffect, useMemo, useState } from "react";
+import Galaxy from "./Galaxy";
 
-import morningBg from '../../assets/morningBackground.webp'
-import alienBg from '../../assets/alienBackground.webp'
-import humanBg from '../../assets/humanBackground.webp'
-import sysBg from '../../assets/systemBackground.webp'
-import camBg from '../../assets/camBackground.webp'
+import alienBg from "../../assets/alienBackground.webp";
+import camBg from "../../assets/camBackground.webp";
+import humanBg from "../../assets/humanBackground.webp";
+import morningBg from "../../assets/morningBackground.webp";
+import sysBg from "../../assets/systemBackground.webp";
 
-const DESIGN_WIDTH = 1280
-const DESIGN_HEIGHT = 760
+const DESIGN_WIDTH = 1280;
+const DESIGN_HEIGHT = 760;
 
-export default function LobbyStageBackground({ stage = 'lobby', children }) {
-  const [scale, setScale] = useState(1)
+export default function LobbyStageBackground({ stage = "lobby", children }) {
+  const [scale, setScale] = useState(1);
 
   const updateScale = () => {
     // visualViewport가 있으면 그 값을 우선 (미세한 뷰포트 변화를 더 정확히 반영)
-    const vw = window.visualViewport?.width ?? window.innerWidth
-    const vh = window.visualViewport?.height ?? window.innerHeight
-    setScale(Math.min(vw / DESIGN_WIDTH, vh / DESIGN_HEIGHT))
-  }
+    const vw = window.visualViewport?.width ?? window.innerWidth;
+    const vh = window.visualViewport?.height ?? window.innerHeight;
+    setScale(Math.min(vw / DESIGN_WIDTH, vh / DESIGN_HEIGHT));
+  };
 
   // ✅ 첫 렌더 직전에 계산 + 뷰포트 미세 변화까지 추적
   useLayoutEffect(() => {
-    updateScale()
+    updateScale();
 
     // 1) 일반 resize
-    window.addEventListener('resize', updateScale)
+    window.addEventListener("resize", updateScale);
 
     // 2) visualViewport resize/scroll (크롬에서 주소창/viewport 확정 타이밍 이슈 대응)
-    const vv = window.visualViewport
-    vv?.addEventListener('resize', updateScale)
-    vv?.addEventListener('scroll', updateScale)
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", updateScale);
+    vv?.addEventListener("scroll", updateScale);
 
     // 3) mount 직후 레이아웃 확정 타이밍에 한두 번 더 재계산 (DevTools 토글과 유사한 효과)
     const raf1 = requestAnimationFrame(() => {
-      updateScale()
-      const raf2 = requestAnimationFrame(() => updateScale())
+      updateScale();
+      const raf2 = requestAnimationFrame(() => updateScale());
       // cleanup에 raf2 포함하려면 변수로 빼도 됨
       // 여기서는 간단히 캡처
-      return () => cancelAnimationFrame(raf2)
-    })
+      return () => cancelAnimationFrame(raf2);
+    });
 
     return () => {
-      cancelAnimationFrame(raf1)
-      window.removeEventListener('resize', updateScale)
-      vv?.removeEventListener('resize', updateScale)
-      vv?.removeEventListener('scroll', updateScale)
-    }
-  }, [])
+      cancelAnimationFrame(raf1);
+      window.removeEventListener("resize", updateScale);
+      vv?.removeEventListener("resize", updateScale);
+      vv?.removeEventListener("scroll", updateScale);
+    };
+  }, []);
 
   const bgImage = useMemo(() => {
-    if (stage === 'morning') return morningBg
-    if (stage === 'night_alien') return alienBg
-    if (stage === 'night_human') return humanBg
-    if (stage === 'night_system') return sysBg
-    if (stage === 'night_camera') return camBg
-    return null
-  }, [stage])
+    if (stage === "morning") return morningBg;
+    if (stage === "night_alien") return alienBg;
+    if (stage === "night_human") return humanBg;
+    if (stage === "night_system") return sysBg;
+    if (stage === "night_camera") return camBg;
+    return null;
+  }, [stage]);
 
-  const useImageBg = Boolean(bgImage)
+  const useImageBg = Boolean(bgImage);
 
   return (
     <div className="fixed inset-0 bg-black overflow-hidden">
@@ -67,12 +67,12 @@ export default function LobbyStageBackground({ stage = 'lobby', children }) {
         <div
           className="absolute inset-0 z-0"
           style={{
-            width: '100vw',
-            height: '100vh',
+            width: "100vw",
+            height: "100vh",
             backgroundImage: `url(${bgImage})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            backgroundRepeat: 'no-repeat',
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            backgroundRepeat: "no-repeat",
           }}
         />
       ) : (
@@ -100,7 +100,7 @@ export default function LobbyStageBackground({ stage = 'lobby', children }) {
             width: DESIGN_WIDTH,
             height: DESIGN_HEIGHT,
             transform: `scale(${scale})`,
-            transformOrigin: 'center center',
+            transformOrigin: "center center",
           }}
         >
           <div className="relative w-full h-full">
@@ -110,5 +110,5 @@ export default function LobbyStageBackground({ stage = 'lobby', children }) {
         </div>
       </div>
     </div>
-  )
+  );
 }
