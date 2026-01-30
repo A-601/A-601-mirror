@@ -2,7 +2,6 @@ package com.project.common.websocket;
 
 import com.project.common.auth.CustomUserDetails;
 import com.project.common.auth.JwtProvider;
-import com.project.service.ActionService;
 import com.project.service.CustomUserDetailsService;
 import com.project.service.RoomService;
 import lombok.extern.slf4j.Slf4j;
