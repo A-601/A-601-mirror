@@ -138,10 +138,8 @@ public class StompHandler implements ChannelInterceptor {
                 if (sessionUserId != null) {
                     if (sessionUserId.equals(targetUserId)) {
                          log.info("✅ Personal Subscription Verified - User: {}, Room: {}", sessionUserId, roomId);
-                         // Note: We don't need to update accessToken anymore as we use userId for topics
                     } else {
                          log.warn("⚠️ Personal Subscription Mismatch - SessionUser: {}, TargetUser: {}", sessionUserId, targetUserId);
-                         // Optional: throw exception to deny subscription?
                     }
                 }
             }

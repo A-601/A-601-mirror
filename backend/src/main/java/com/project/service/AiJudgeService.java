@@ -5,10 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.project.domain.redis.RoomPlayer;
 import com.project.domain.type.DeathReason;
 import com.project.domain.type.MessageType;
-import com.project.dto.ai.JudgePleaDto;
-import com.project.dto.ai.JudgeRequestDto;
-import com.project.dto.ai.JudgeResponseDto;
-import com.project.dto.socket.PlayerDeathResponse;
+import com.project.dto.ai.*;
+import com.project.dto.game.PlayerDeathData;
+import com.project.dto.game.PlayerDeathResponse;
 import com.project.repository.RedisJudgeRepository;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,34 +133,50 @@ public class AiJudgeService {
         log.info("🚀 [AiJudge] 판결 요청 시작 - roomId: {}, day: {}", roomId, day);
 
         try {
-            // 1. 변론 데이터 수집
-            List<JudgePleaDto> pleas = redisJudgeRepository.getPleas(roomId, day);
-
-            log.info("📋 [AiJudge] 수집된 변론 - 총 {}건", pleas.size());
-            for (JudgePleaDto plea : pleas) {
-                log.info("  - userId: {}, message: '{}'", plea.getUserId(),
-                        plea.getMessage() != null && plea.getMessage().length() > 50
-                                ? plea.getMessage().substring(0, 50) + "..."
-                                : plea.getMessage());
+            // 1. 유저 정보 조회 (닉네임 매핑용)
+            Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
+            if (players == null || players.isEmpty()) {
+                log.error("❌ [AiJudge] 방 참가자 정보 없음 - roomId: {}", roomId);
+                sendBroadcast("참가자 정보를 찾을 수 없습니다.", roomId, day, "NO_PLAYER_DATA");
+                return;
             }
 
-            if (pleas.isEmpty()) {
+            // 2. 변론 데이터 수집 (Redis: userId -> message Map)
+            Map<Integer, String> rawPleas = redisJudgeRepository.getPleas(roomId, day);
+            if (rawPleas.isEmpty()) {
                 log.error("❌ [AiJudge] 변론 데이터 없음! 판결 불가.");
                 sendBroadcast("변론 데이터가 없습니다.", roomId, day, "NO_PLEA_DATA");
                 return;
             }
 
-            // 2. 요청 DTO 생성
+            // 3. DTO 변환 (UserId -> Nickname)
+            List<JudgePleaDto> pleas = new ArrayList<>();
+            for (Map.Entry<Integer, String> entry : rawPleas.entrySet()) {
+                Integer uid = entry.getKey();
+                String msg = entry.getValue();
+                String uidStr = String.valueOf(uid);
+
+                RoomPlayer player = players.get(uidStr);
+                if (player != null) {
+                    pleas.add(JudgePleaDto.builder()
+                            .nickname(player.getNickname())
+                            .message(msg)
+                            .build());
+                } else {
+                    log.warn("⚠️ [AiJudge] 변론 제출자 정보 없음 - userId: {}", uid);
+                }
+            }
+
+            log.info("📋 [AiJudge] AI 전송용 변론 목록 구성 완료 - {}명", pleas.size());
+
+            // 4. 요청 DTO 생성
             JudgeRequestDto requestDto = JudgeRequestDto.builder()
                     .roomId(roomId)
                     .day(day)
                     .pleas(pleas)
                     .build();
 
-            log.info("📤 [AiJudge] AI 서버 요청 준비 완료 - roomId: {}, day: {}, pleas: {}건",
-                    roomId, day, pleas.size());
-
-            // 3. AI 서버 호출 (Retry 로직 포함)
+            // 5. AI 서버 호출 (Retry 로직 포함)
             JudgeResponseDto response = callAiServerWithRetry(requestDto);
 
             if (response == null) {
@@ -169,65 +185,65 @@ public class AiJudgeService {
                 return;
             }
 
-            log.info("📥 [AiJudge] AI 서버 응답 수신 - eliminatedUserId: {}, confidence: {}",
-                    response.getEliminatedUserId(), response.getConfidence());
+            String executionUser = response.getExecutionUser();
+            log.info("📥 [AiJudge] AI 서버 응답 수신 - target: {}, confidence: {}",
+                    executionUser, response.getConfidence());
 
-            // 4. 결과 유효성 검증 (생존 유저 지목 여부)
-            Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
-            String eliminatedUserIdStr = String.valueOf(response.getEliminatedUserId());
-
+            // 6. 결과 유효성 검증 (닉네임으로 대상 찾기)
             RoomPlayer targetPlayer = null;
-            if (players != null) {
-                targetPlayer = players.get(eliminatedUserIdStr);
+            // 닉네임으로 유저 찾기 (순회)
+            for (RoomPlayer p : players.values()) {
+                if (p.getNickname().equals(executionUser)) {
+                    targetPlayer = p;
+                    break;
+                }
             }
 
             // 지목된 대상이 없거나, 이미 죽은 상태라면 무효 처리
             if (targetPlayer == null || !targetPlayer.isAlive()) {
-                log.error("❌ [AiJudge] 유효하지 않은 대상 지목 - ID: {} (존재: {}, 생존: {})",
-                        eliminatedUserIdStr,
+                log.error("❌ [AiJudge] 유효하지 않은 대상 지목 - Nickname: {} (존재: {}, 생존: {})",
+                        executionUser,
                         targetPlayer != null,
                         false);
                 sendBroadcast("유효하지 않은 대상이 지목되었습니다.", roomId, day, "INVALID_TARGET");
                 return;
             }
 
-            // 5. 결과 저장 (Broadcast 전에 저장 필수)
+            // 7. 결과 저장
             redisJudgeRepository.saveResult(roomId, day, response);
             log.info("💾 [AiJudge] 판결 결과 Redis 저장 완료");
 
-            // 6. 결과 브로드캐스트 (DONE)
-            Map<String, Object> data = new HashMap<>();
-            data.put("status", "DONE");
-            data.put("roomId", roomId);
-            data.put("day", day);
+            // 8. 결과 브로드캐스트 (AIRESULT Spec 반영)
+            // {
+            // "type" : "AIRESULT"
+            // "executionUser" : "고요한 연구원"
+            // "summary" : [ ... ]
+            // }
+            // Build AIRESULT message using AiResultMessageDto and send as top-level fields
+            AiResultMessageDto resultDto = AiResultMessageDto.builder()
+                    .executionUser(targetPlayer.getNickname())
+                    .summary(response.getSummary())
+                    .build();
 
-            // eliminatedUser 객체 생성
-            Map<String, Object> eliminatedUser = new HashMap<>();
-            eliminatedUser.put("userId", response.getEliminatedUserId());
-            eliminatedUser.put("nickname", targetPlayer.getNickname());
-            data.put("eliminatedUser", eliminatedUser);
+            AiResultEnvelopeDto envelopeDto = AiResultEnvelopeDto.builder()
+                    .type(MessageType.AI_RESULT)
+                    .executionUser(resultDto.getExecutionUser())
+                    .summary(resultDto.getSummary())
+                    .build();
 
-            data.put("confidence", response.getConfidence());
-            data.put("summary", response.getSummary());
+            // Use RoomBroadcastService to send AIRESULT
+            roomBroadcastService.broadcastAiResult(roomId, envelopeDto);
 
-            data.put("issuedAt", java.time.ZonedDateTime.now()
-                    .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+            log.info("✅ [AiJudge] 판결 완료 및 전송 - Target: {}", targetPlayer.getNickname());
 
-            // 공통 포맷으로 포장 { type: "JUDGMENT", data: { ... } }
-            Map<String, Object> payload = new HashMap<>();
-            payload.put("type", "JUDGMENT");
-            payload.put("data", data);
+            // 9. 처형 로직 수행 (기존 로직 유지)
+            // Redis에 사망 업데이트 반영 (isAlive = false)
+            targetPlayer.setAlive(false);
+            redisRoomRepository.addPlayer(roomId, targetPlayer);
 
-            // 수정된 토픽: /topic/room/{roomId}
-            String roomTopic = "/topic/room/" + roomId;
-            messagingTemplate.convertAndSend(roomTopic, payload);
-
-            log.info("✅ [AiJudge] 판결 완료 및 전송 - Target: {}({})", targetPlayer.getNickname(),
-                    response.getEliminatedUserId());
-
-            // 타겟 제거 로직 브로드캐스트
-            PlayerDeathResponse.PlayerDeathData deathData = PlayerDeathResponse.PlayerDeathData.builder()
-                    .userId(eliminatedUserIdStr)
+            // 타겟 제거 로직 브로드캐스트 (PlayerDeath)
+            PlayerDeathData deathData = PlayerDeathData.builder()
+                    .userId(targetPlayer.getUserId())
                     .reason(DeathReason.EXECUTION)
                     .scenario("AI 판결문에 따라 처형되었습니다.")
                     .build();
@@ -236,11 +252,6 @@ public class AiJudgeService {
                     .type(MessageType.PLAYER_DEATH)
                     .data(deathData)
                     .build());
-
-            // Redis에 사망 업데이트 반영 (isAlive = false)
-            RoomPlayer roomPlayer = redisRoomRepository.getPlayer(roomId, eliminatedUserIdStr);
-            roomPlayer.setAlive(false);
-            redisRoomRepository.addPlayer(roomId, roomPlayer);
 
         } catch (Exception e) {
             log.error("💥 [AiJudge] 판결 생성 중 치명적 오류", e);
@@ -277,22 +288,18 @@ public class AiJudgeService {
             try {
                 log.info("🔄 [AiJudge] AI 서버 호출 시도 {}/{}", i + 1, maxRetries + 1);
 
-                // ✅ 여기만 수정!
-                org.springframework.http.ResponseEntity<JudgeResponseDto> responseEntity =
-                        restTemplate.exchange(
-                                url,
-                                org.springframework.http.HttpMethod.POST,
-                                entity,
-                                JudgeResponseDto.class
-                        );
+                org.springframework.http.ResponseEntity<JudgeResponseDto> responseEntity = restTemplate.exchange(
+                        url,
+                        org.springframework.http.HttpMethod.POST,
+                        entity,
+                        JudgeResponseDto.class);
 
                 JudgeResponseDto response = responseEntity.getBody();
 
                 if (response != null) {
-                    log.info("✅ [AiJudge] AI 서버 응답 성공 - eliminatedUserId: {}, confidence: {}, summary: {}",
-                            response.getEliminatedUserId(),
-                            response.getConfidence(),
-                            response.getSummary() != null ? response.getSummary().size() + "개 항목" : "null");
+                    log.info("✅ [AiJudge] AI 서버 응답 성공 - target: {}, confidence: {}",
+                            response.getExecutionUser(),
+                            response.getConfidence());
                     return response;
                 } else {
                     log.warn("⚠️ [AiJudge] AI 서버 응답이 null");
@@ -351,6 +358,9 @@ public class AiJudgeService {
     }
 
     private void sendBroadcast(String message, String roomId, Integer day, String errorCode) {
+        // 에러 상황에서도 포맷을 맞춰주는 것이 좋음 (Spec에는 없지만 클라이언트 파싱 에러 방지)
+        // 일단 기존 에러 포맷 유지하되, 타입은 AIRESULT_ERROR 등으로 할수도 있지만
+        // 유저 요청에 따라 기존 FAILED 포맷 사용
         Map<String, Object> data = new HashMap<>();
         data.put("status", "FAILED");
         data.put("roomId", roomId);
@@ -363,10 +373,9 @@ public class AiJudgeService {
                 .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
 
         Map<String, Object> payload = new HashMap<>();
-        payload.put("type", "JUDGMENT");
+        payload.put("type", "JUDGMENT_ERROR"); // 명확히 에러임을 표시
         payload.put("data", data);
 
-        // 수정된 토픽: /topic/room/{roomId}
         String roomTopic = "/topic/room/" + roomId;
         messagingTemplate.convertAndSend(roomTopic, payload);
     }
@@ -378,5 +387,13 @@ public class AiJudgeService {
         return players.values().stream()
                 .filter(RoomPlayer::isAlive)
                 .count();
+    }
+
+    /**
+     * 게임 종료 시 Redis 데이터 정리 위임
+     */
+    public void clearGameData(String roomId, int maxDay) {
+        log.info("🧹 [AiJudge] 게임 종료 - Redis 데이터 정리 시작 (roomId: {}, maxDay: {})", roomId, maxDay);
+        redisJudgeRepository.clearData(roomId, maxDay);
     }
 }

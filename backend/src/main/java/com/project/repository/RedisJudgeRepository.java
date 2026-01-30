@@ -1,7 +1,6 @@
 package com.project.repository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.project.dto.ai.JudgePleaDto;
 import com.project.dto.ai.JudgeResponseDto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -10,7 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collections;
+
 import java.util.List;
 import java.util.Set;
 
@@ -46,25 +45,23 @@ public class RedisJudgeRepository {
         // 1. Plea 저장 (SET NX) - 이미 제출했으면 무시
         Boolean isNew = redisTemplate.opsForValue().setIfAbsent(pleaKey, message, TTL_PLEA);
 
-        // 2. 새로운 제출인 경우에만 UserSet에 추가
-        if (Boolean.TRUE.equals(isNew)) {
-            redisTemplate.opsForSet().add(userSetKey, userId);
-            redisTemplate.expire(userSetKey, TTL_PLEA);
-            return true;
-        }
-        return false;
+        // 2. 무조건 UserSet에 추가 (재시도 및 정합성 보장)
+        redisTemplate.opsForSet().add(userSetKey, userId);
+        redisTemplate.expire(userSetKey, TTL_PLEA);
+
+        return Boolean.TRUE.equals(isNew);
     }
 
     /**
      * 해당 라운드의 모든 변론 조회
      */
-    public List<JudgePleaDto> getPleas(String roomId, Integer day) {
+    public java.util.Map<Integer, String> getPleas(String roomId, Integer day) {
         String userSetKey = String.format(KEY_PLEA_USERS, roomId, day);
 
         // 1. 유저 ID 목록 조회
         Set<Object> userIdsObj = redisTemplate.opsForSet().members(userSetKey);
         if (userIdsObj == null || userIdsObj.isEmpty()) {
-            return Collections.emptyList();
+            return java.util.Collections.emptyMap();
         }
 
         List<Integer> userIds = userIdsObj.stream()
@@ -81,15 +78,12 @@ public class RedisJudgeRepository {
         // 3. 일괄 조회 (MGET)
         List<Object> messages = redisTemplate.opsForValue().multiGet(keys);
 
-        List<JudgePleaDto> result = new ArrayList<>();
+        java.util.Map<Integer, String> result = new java.util.HashMap<>();
         if (messages != null) {
             for (int i = 0; i < messages.size(); i++) {
                 Object msgObj = messages.get(i);
                 if (msgObj != null) {
-                    result.add(JudgePleaDto.builder()
-                            .userId(userIds.get(i))
-                            .message(msgObj.toString())
-                            .build());
+                    result.put(userIds.get(i), msgObj.toString());
                 }
             }
         }
@@ -143,4 +137,35 @@ public class RedisJudgeRepository {
         redisTemplate.delete(lockKey);
         log.debug("🔓 [Redis] 락 해제 - key: {}", lockKey);
     }
+
+    /**
+     * 게임 종료 시 해당 방의 모든 판결 데이터 삭제
+     */
+    public void clearData(String roomId, int maxDay) {
+        List<String> keysToDelete = new ArrayList<>();
+
+        for (int day = 1; day <= maxDay; day++) {
+            // 1. 해당 날짜의 제출자 목록 조회
+            String userSetKey = String.format(KEY_PLEA_USERS, roomId, day);
+            Set<Object> userIds = redisTemplate.opsForSet().members(userSetKey);
+
+            if (userIds != null) {
+                for (Object userIdObj : userIds) {
+                    Integer userId = Integer.parseInt(userIdObj.toString());
+                    keysToDelete.add(String.format(KEY_PLEA, roomId, day, userId));
+                }
+            }
+
+            // 2. 집합 키, 락 키, 결과 키 삭제 목록 추가
+            keysToDelete.add(userSetKey);
+            keysToDelete.add(String.format(KEY_LOCK, roomId, day));
+            keysToDelete.add(String.format(KEY_RESULT, roomId, day));
+        }
+
+        if (!keysToDelete.isEmpty()) {
+            redisTemplate.delete(keysToDelete);
+            log.info("🧹 [Redis] 게임 종료 데이터 정리 완료 - roomId: {}, keys: {}", roomId, keysToDelete.size());
+        }
+    }
+
 }

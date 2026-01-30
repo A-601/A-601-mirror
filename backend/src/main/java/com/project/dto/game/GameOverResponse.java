@@ -1,4 +1,4 @@
-package com.project.dto.socket;
+package com.project.dto.game;
 
 import com.project.domain.type.MessageType;
 import lombok.AllArgsConstructor;
@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class VideoViewResponse {
-    private MessageType type; // MessageType.VIDEO_VIEW
-    private boolean isAlien;
+public class GameOverResponse {
+    private MessageType type; // MessageType.GAME_OVER
+    private GameOverData data;
 }

@@ -7,7 +7,7 @@ router = APIRouter(prefix="/api/games", tags=["judge"])
 from typing import List
 
 class Plea(BaseModel):
-    userId: int
+    nickname: str
     message: str
 
 class JudgeRequest(BaseModel):
@@ -16,7 +16,7 @@ class JudgeRequest(BaseModel):
     pleas: List[Plea]
 
 class JudgeResponse(BaseModel):
-    eliminatedUserId: int
+    executionUser: str
     confidence: float
     summary: List[str]
 
