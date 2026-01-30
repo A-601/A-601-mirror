@@ -8,25 +8,22 @@ export default function VideoChatLayout({
   selectedUserId,
   onSelectUser,
 
-  // ✅ ALIEN_PICK 하이라이트용
-  alienPickedTargetId = null, // "Player5"
-  alienPickedTargetUserId = null, // "5"
+  // ✅ ALIEN_PICK 하이라이트용(기존)
+  alienPickedTargetId = null,
+  alienPickedTargetUserId = null,
+
+  // ✅✅ 추가: 타겟별 pending/confirmed 상태 맵
+  alienPickStatusByTargetUserId = null,
 
   // ✅ CCTV 결과 표시용
   cctvTargetId = null,
   cctvTargetUserId = null,
-  cctvResultAlien = null, // true/false/null
+  cctvResultAlien = null,
 
-  // ✅ SYSTEM_ENGINEER 1회 사용 후 등: 상호작용 잠금(타일 클릭 등)
   disableUserInteraction = false,
-
-  // ✅✅ 사망자 등 "채팅 송신"만 막고 싶을 때
   isChatDisabled = false,
 
-  // ✅✅ 동료 외계인 표시용 (백엔드 userId, 예: "6")
   allyAlienUserId = null,
-
-  // ✅✅ 추가: SYSTEM_ENGINEER 선택 대상(userId) 파란 glow 표시용
   securityTargetUserId = null,
 
   chatMessages,
@@ -65,16 +62,16 @@ export default function VideoChatLayout({
             maxPlayers={maxPlayers}
             selectedUserId={selectedUserId}
             onSelectUser={onSelectUser}
+            // ✅ 기존 유지
             alienPickedTargetId={alienPickedTargetId}
             alienPickedTargetUserId={alienPickedTargetUserId}
+            // ✅✅ 신규 전달
+            alienPickStatusByTargetUserId={alienPickStatusByTargetUserId}
             disableUserInteraction={disableUserInteraction}
-            // ✅ CCTV 결과 표시
             cctvTargetId={cctvTargetId}
             cctvTargetUserId={cctvTargetUserId}
             cctvResultAlien={cctvResultAlien}
-            // ✅ 동료 외계인 표시 (backend userId)
             allyAlienUserId={allyAlienUserId}
-            // ✅✅ 추가 전달
             securityTargetUserId={securityTargetUserId}
           />
           {childrenBottom}

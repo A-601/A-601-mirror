@@ -68,8 +68,13 @@ export default function NightStage() {
 
   const [isOverlayVisible, setIsOverlayVisible] = useState(true);
 
+  // (기존 유지: 단일 하이라이트 호환)
   const [alienPickedIdentity, setAlienPickedIdentity] = useState(null);
   const [alienPickedUserId, setAlienPickedUserId] = useState(null);
+
+  // ✅✅ 추가: 외계인 2명 이상 대응 (누른 외계인 userId별 pick 상태 저장)
+  // { [pickerUserId]: { targetUserId, confirmed } }
+  const [alienPickByUser, setAlienPickByUser] = useState({});
 
   // ✅ VIDEO_ENGINEER: 1회 사용 잠금 (성공 후에만 true)
   const [hasUsedCctv, setHasUsedCctv] = useState(false);
@@ -78,22 +83,55 @@ export default function NightStage() {
   const [cctvTargetUserId, setCctvTargetUserId] = useState(null);
   const [cctvResultAlien, setCctvResultAlien] = useState(null);
 
-  // ✅ ALIEN_PICK 수신
+  // ✅ ALIEN_PICK 수신 (confirmed=false도 반영)
   useEffect(() => {
     const onAlienPick = (e) => {
-      const raw = String(e?.detail?.targetUserId ?? "").trim();
-      if (!raw) return;
+      const rawTarget = String(e?.detail?.targetUserId ?? "").trim();
+      if (!rawTarget) return;
 
-      const uid = normalizeToUserId(raw);
-      const identity = normalizeToIdentity(raw);
+      const pickerUserId = String(e?.detail?.userId ?? "").trim(); // ✅ 누른 외계인
+      const confirmed = Boolean(e?.detail?.confirmed ?? false);
 
+      const uid = normalizeToUserId(rawTarget);
+      const identity = normalizeToIdentity(rawTarget);
+
+      // (기존 호환 유지) 마지막으로 들어온 pick을 단일 값으로도 저장
       setAlienPickedIdentity(identity || null);
       setAlienPickedUserId(uid || null);
+
+      // ✅✅ 핵심: 외계인별 선택 상태 저장
+      if (pickerUserId) {
+        const targetUserId =
+          String(uid || "").trim() || String(rawTarget).trim();
+        if (!targetUserId) return;
+
+        setAlienPickByUser((prev) => ({
+          ...(prev || {}),
+          [pickerUserId]: { targetUserId, confirmed },
+        }));
+      }
     };
 
     window.addEventListener("ALIEN_PICK", onAlienPick);
     return () => window.removeEventListener("ALIEN_PICK", onAlienPick);
   }, [normalizeToUserId, normalizeToIdentity]);
+
+  // ✅ “타겟별” pending/confirmed 집계 맵
+  // { [targetUserId]: { hasPending, hasConfirmed } }
+  const alienPickStatusByTargetUserId = useMemo(() => {
+    const out = {};
+
+    Object.values(alienPickByUser || {}).forEach((pick) => {
+      const tid = String(pick?.targetUserId ?? "").trim();
+      if (!tid) return;
+
+      if (!out[tid]) out[tid] = { hasPending: false, hasConfirmed: false };
+      if (pick.confirmed) out[tid].hasConfirmed = true;
+      else out[tid].hasPending = true;
+    });
+
+    return out;
+  }, [alienPickByUser]);
 
   // ✅ VIDEO_VIEW 수신 (service가 targetUserId까지 detail에 넣어줘야 안정)
   useEffect(() => {
@@ -101,7 +139,6 @@ export default function NightStage() {
       const alien = Boolean(e?.detail?.alien ?? false);
       const tid = String(e?.detail?.targetUserId ?? "").trim();
 
-      // 타겟을 같이 받으면 무조건 “그 타일”에 결과를 덮을 수 있음
       if (tid) {
         setCctvTargetUserId(tid);
         setCctvTargetIdentity(normalizeToIdentity(tid) || tid);
@@ -119,7 +156,6 @@ export default function NightStage() {
       const msg = String(e?.detail?.message ?? "").trim();
       if (!msg) return;
 
-      // 서버가 "이미 CCTV를 사용했습니다" 라고 주면 프론트도 확실히 잠금
       if (msg.includes("CCTV") || msg.includes("이미")) {
         setHasUsedCctv(true);
       }
@@ -129,8 +165,6 @@ export default function NightStage() {
     return () => window.removeEventListener("ACTION_FAILED", onFailed);
   }, []);
 
-  // ✅ role 바뀔 때 CCTV 사용 여부는 매 NIGHT마다 초기화하는 게 일반적이지만,
-  // 여기선 role change 기준으로만 리셋(밤 진입 시점 리셋은 gameService에서 key로 막고 있음)
   useEffect(() => {
     if (roleType !== "VIDEO_ENGINEER") setHasUsedCctv(false);
   }, [roleType]);
@@ -176,21 +210,18 @@ export default function NightStage() {
     return () => clearTimeout(t);
   }, [overlay, roleType]);
 
-  // ✅ 상호작용 잠금: "죽었을 때" + "VIDEO_ENGINEER가 실제로 1회 사용 완료했을 때"만
   const isInteractionLocked = useMemo(() => {
     if (isMeDead) return true;
     if (roleType === "VIDEO_ENGINEER" && hasUsedCctv) return true;
     return false;
   }, [isMeDead, roleType, hasUsedCctv]);
 
-  // ✅✅ 추가: SYSTEM_ENGINEER는 “선택하면” 타일 클릭 잠금(기존 잠금 로직은 보존)
   const isInteractionLockedFinal = useMemo(() => {
     if (isInteractionLocked) return true;
     if (roleType === "SYSTEM_ENGINEER" && Boolean(selectedUserId)) return true;
     return false;
   }, [isInteractionLocked, roleType, selectedUserId]);
 
-  // ✅ TargetCursor 표시 여부도 동일 기준
   const shouldEnableTargetCursor = useMemo(() => {
     if (isInteractionLockedFinal) return false;
     return ["ALIEN", "SYSTEM_ENGINEER", "VIDEO_ENGINEER"].includes(roleType);
@@ -222,13 +253,11 @@ export default function NightStage() {
         return;
       }
 
-      // ✅ SYSTEM_ENGINEER: 기존대로 호출 유지(요청은 “선택 표시 + 잠금”)
       if (roleType === "SYSTEM_ENGINEER") {
         gameService.securityPick(rid, targetUserId);
         return;
       }
 
-      // ✅ VIDEO_ENGINEER: 성공 시에만 잠금
       if (roleType === "VIDEO_ENGINEER") {
         const targetIdentity =
           normalizeToIdentity(targetUserId) || clickedIdentity;
@@ -252,7 +281,6 @@ export default function NightStage() {
     ],
   );
 
-  // ✅✅ 추가: SYSTEM_ENGINEER 선택한 대상(blue glow) 표시용 userId
   const securityTargetUserId = useMemo(() => {
     if (roleType !== "SYSTEM_ENGINEER") return null;
     const v = String(selectedUserId ?? "").trim();
@@ -330,13 +358,15 @@ export default function NightStage() {
           height="calc(100vh - 120px)"
           padding={16}
           floatingControls={floatingControls}
+          // ✅ (기존 호환용) 단일 pick도 유지
           alienPickedTargetId={alienPickedIdentity || alienPickedUserId || null}
           alienPickedTargetUserId={alienPickedUserId || null}
+          // ✅✅ (신규) 타겟별 pending/confirmed 상태 맵
+          alienPickStatusByTargetUserId={alienPickStatusByTargetUserId}
           cctvTargetId={cctvTargetIdentity || cctvTargetUserId || null}
           cctvTargetUserId={cctvTargetUserId || null}
           cctvResultAlien={cctvResultAlien}
           disableUserInteraction={isInteractionLockedFinal}
-          // ✅✅ 추가 전달
           securityTargetUserId={securityTargetUserId}
           childrenBottom={
             <div className="w-full flex justify-center pt-4 pb-6">

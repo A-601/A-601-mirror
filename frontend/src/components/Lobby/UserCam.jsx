@@ -29,15 +29,14 @@ const useStyles = createStyles(() => ({
     },
   },
 
-  // 추가: 클릭(pressed) 효과 - 기존 로직 불변, UI만
   pressed: {
-    transform: "scale(0.96) translateY(2px)", // 더 많이 눌리는 느낌
+    transform: "scale(0.96) translateY(2px)",
     filter: "brightness(0.85) saturate(1.35) contrast(1.1)",
     boxShadow:
       "0 0 0 1px rgba(255,255,255,0.10), " +
-      "0 10px 30px rgba(0,0,0,0.55), " + // 깊은 그림자
-      "0 0 85px rgba(255, 0, 0, 0.45), " + // 바깥 글로우 강화
-      "inset 0 0 40px rgba(255,255,255,0.10)", // 안쪽 라이트
+      "0 10px 30px rgba(0,0,0,0.55), " +
+      "0 0 85px rgba(255, 0, 0, 0.45), " +
+      "inset 0 0 40px rgba(255,255,255,0.10)",
     transition:
       "transform 120ms ease, filter 120ms ease, box-shadow 120ms ease",
   },
@@ -57,13 +56,12 @@ const useStyles = createStyles(() => ({
     boxShadow: "0 4px 20px rgba(0, 191, 255, 0.7)",
   },
 
-  // SYSTEM_ENGINEER 선택 타겟(진한 파란 glow)
   securityPicked: {
-    border: "4px solid rgba(0, 110, 255, 1)", // 더 진한 블루
+    border: "4px solid rgba(0, 110, 255, 1)",
     boxShadow:
-      "0 0 26px rgba(0, 110, 255, 0.95), " + // 1차 글로우(작고 진하게)
-      "0 0 90px rgba(0, 110, 255, 0.85), " + // 2차 글로우(크고 강하게)
-      "inset 0 0 140px rgba(0, 110, 255, 0.38)", // 내부 발광 강화
+      "0 0 26px rgba(0, 110, 255, 0.95), " +
+      "0 0 90px rgba(0, 110, 255, 0.85), " +
+      "inset 0 0 140px rgba(0, 110, 255, 0.38)",
     transform: "scale(1.015)",
     filter: "saturate(1.2) contrast(1.05)",
   },
@@ -84,6 +82,7 @@ const useStyles = createStyles(() => ({
     },
   },
 
+  // ✅ pending(confirmed=false): 보라 shadow만 (기존과 동일하게 사용)
   alienPicked: {
     border: "4px solid #a855f7",
     boxShadow:
@@ -91,7 +90,15 @@ const useStyles = createStyles(() => ({
     transform: "scale(1.01)",
   },
 
-  // ✅✅ 동료 외계인 표시(기존 기능 손대지 않고 “추가”만)
+  // ✅ confirmed=true: shadow 강화(테두리 유지) + fill은 렌더에서 overlay로
+  alienPickedConfirmed: {
+    border: "4px solid rgba(168, 85, 247, 1)",
+    boxShadow:
+      "0 0 85px rgba(168, 85, 247, 0.9), inset 0 0 140px rgba(168, 85, 247, 0.22)",
+    transform: "scale(1.012)",
+    filter: "saturate(1.08) contrast(1.02)",
+  },
+
   allyAlien: {
     border: "3px solid rgba(0, 191, 255, 0.9)",
     boxShadow:
@@ -130,29 +137,29 @@ const UserCam = memo(
 
     isSelected,
     isReady = false,
+
+    // ✅ 기존 호환
     isAlienPicked = false,
+
+    // ✅✅ 신규: pending/confirmed 분리
+    isAlienPickPending = false,
+    isAlienPickConfirmed = false,
 
     disableCursor = false,
     onClick,
 
-    // ✅ CCTV 결과 표시용
     showCctvResult = false,
     cctvIsAlien = false,
 
-    // ✅✅ 동료 외계인 표시용
     isAllyAlien = false,
-
-    // ✅✅ 추가: SYSTEM_ENGINEER 선택 하이라이트
     isSecurityPicked = false,
   }) => {
     const { styles, cx } = useStyles();
 
-    // ✅✅ FIX: hook은 컴포넌트 내부에서 호출해야 함
     const userList = useAppStore((s) => s.userList);
 
     const videoRef = useRef(null);
 
-    // ✅✅ 추가: 클릭(pressed) 상태
     const [isPressed, setIsPressed] = useState(false);
     const pressedTimerRef = useRef(null);
 
@@ -171,17 +178,14 @@ const UserCam = memo(
     const isLocal = participant?.isLocal ?? false;
     const nickname = participant?.identity || "알 수 없음";
 
-    /* ===== profile image (GAME_STATUS.userList.image 기반) ===== */
     const profileImageId = useMemo(() => {
-      const identity = String(participant?.identity ?? "").trim(); // "Player1"
+      const identity = String(participant?.identity ?? "").trim();
       if (!identity) return 1;
 
-      // 1) 현재 서버 구조: nickName === identity
       let u = (userList || []).find(
         (x) => String(x?.nickName ?? "").trim() === identity,
       );
 
-      // 2) 안전망: 혹시 identity가 userId로 오는 케이스 대비
       if (!u) {
         u = (userList || []).find(
           (x) => String(x?.userId ?? "").trim() === identity,
@@ -195,13 +199,11 @@ const UserCam = memo(
 
     const profileImageSrc = getProfileImageById(profileImageId);
 
-    /* ===== CCTV result image ===== */
     const cctvResultSrc = useMemo(
       () => (showCctvResult ? getCctvResultImage(cctvIsAlien) : null),
       [showCctvResult, cctvIsAlien],
     );
 
-    // ✅✅ pressed 타이머 정리(언마운트 안전)
     useEffect(() => {
       return () => {
         if (pressedTimerRef.current) {
@@ -214,7 +216,6 @@ const UserCam = memo(
     const handleClick = useCallback(() => {
       if (disableCursor) return;
 
-      // ✅✅ "클릭한 듯" 효과: 기존 onClick 호출 전에 짧게 눌림 애니메이션
       setIsPressed(true);
       if (pressedTimerRef.current) clearTimeout(pressedTimerRef.current);
       pressedTimerRef.current = setTimeout(() => {
@@ -224,9 +225,6 @@ const UserCam = memo(
       onClick?.();
     }, [disableCursor, onClick]);
 
-    /* =========================
-     * Video attach / detach
-     * ========================= */
     useEffect(() => {
       if (!participant || !videoRef.current) return;
 
@@ -240,7 +238,6 @@ const UserCam = memo(
         } catch {}
       };
 
-      // ✅ CCTV 결과 표시 중 → 카메라 완전히 제거
       if (showCctvResult) {
         detachVideo();
         return () => detachVideo();
@@ -268,6 +265,12 @@ const UserCam = memo(
 
     if (!participant) return null;
 
+    // ✅✅ 최종 상태: 신규 prop 우선, 없으면 legacy로 pending 처리
+    const finalConfirmed = Boolean(isAlienPickConfirmed);
+    const finalPending =
+      Boolean(isAlienPickPending) ||
+      (!finalConfirmed && Boolean(isAlienPicked));
+
     return (
       <Card
         className={cx(
@@ -276,13 +279,16 @@ const UserCam = memo(
           disableCursor && styles.disabled,
           isReady && styles.ready,
           isSelected && styles.selected,
-          // ✅✅ 추가(기존 로직 유지): SYSTEM_ENGINEER 선택 glow
           isSecurityPicked && styles.securityPicked,
-          // ✅✅ 추가(기존 로직 유지): 클릭 pressed 효과
           !disableCursor && isPressed && styles.pressed,
           isSpeaking && styles.speaking,
-          isAlienPicked && styles.alienPicked,
-          // ✅ 동료 외계인 표시(기존 기능 보존)
+
+          // ✅ pending shadow
+          finalPending && styles.alienPicked,
+
+          // ✅ confirmed shadow 강화
+          finalConfirmed && styles.alienPickedConfirmed,
+
           isAllyAlien && styles.allyAlien,
         )}
         styles={{
@@ -296,9 +302,6 @@ const UserCam = memo(
         onClick={handleClick}
         hoverable={!disableCursor}
       >
-        {/* =========================
-         * Video / Image Area
-         * ========================= */}
         <div
           style={{
             flex: 1,
@@ -307,7 +310,19 @@ const UserCam = memo(
             background: "linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)",
           }}
         >
-          {/* ✅ CCTV 결과 이미지 (최우선) */}
+          {/* ✅✅ confirmed=true 일 때: 화면 보라색 fill overlay */}
+          {finalConfirmed && !showCctvResult && (
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                background: "rgba(168, 85, 247, 0.22)",
+                zIndex: 4,
+                pointerEvents: "none",
+              }}
+            />
+          )}
+
           {showCctvResult && cctvResultSrc && (
             <img
               src={cctvResultSrc}
@@ -323,7 +338,6 @@ const UserCam = memo(
             />
           )}
 
-          {/* ✅ 정상 비디오 */}
           {!showCctvResult && !isVideoMuted && (
             <video
               ref={videoRef}
@@ -342,7 +356,6 @@ const UserCam = memo(
             />
           )}
 
-          {/* ✅ 비디오 꺼짐 → 프로필 */}
           {!showCctvResult && isVideoMuted && (
             <div
               style={{
@@ -369,7 +382,6 @@ const UserCam = memo(
             </div>
           )}
 
-          {/* 카메라 상태 아이콘 */}
           {!showCctvResult && (
             <div
               style={{
@@ -394,7 +406,6 @@ const UserCam = memo(
             </div>
           )}
 
-          {/* 로컬 표시 */}
           {isLocal && (
             <div
               style={{
@@ -414,7 +425,6 @@ const UserCam = memo(
             </div>
           )}
 
-          {/* READY */}
           {isReady && (
             <div
               style={{
@@ -435,7 +445,6 @@ const UserCam = memo(
             </div>
           )}
 
-          {/* ✅✅ 동료 외계인 배지 (기존 UI에 영향 최소: bottom-right) */}
           {isAllyAlien && !showCctvResult && (
             <div
               style={{
@@ -458,7 +467,6 @@ const UserCam = memo(
             </div>
           )}
 
-          {/* 선택 완료 */}
           {disableCursor && (
             <div
               style={{
@@ -478,13 +486,9 @@ const UserCam = memo(
             </div>
           )}
 
-          {/* (선택) 마이크 음소거 표시 - 필요하면 여기 UI 추가 가능 */}
-          {/* isAudioMuted 값은 그대로 살아있음 */}
+          {/* isAudioMuted 값은 살아있음(필요하면 UI 추가 가능) */}
         </div>
 
-        {/* =========================
-         * Footer
-         * ========================= */}
         <div
           style={{
             padding: "8px 12px",
