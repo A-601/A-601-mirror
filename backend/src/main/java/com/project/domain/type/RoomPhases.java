@@ -4,5 +4,6 @@ public enum RoomPhases {
     DAY,
     NIGHT,
     DEFENSE,
-    JUDGMENT
+    JUDGMENT,
+    ALIENKILL
 }

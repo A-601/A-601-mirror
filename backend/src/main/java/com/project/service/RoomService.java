@@ -132,53 +132,55 @@ public class RoomService {
 
     public RoomCreateResponse updateRoom(RoomUpdateRequest request, User user) {
         // user id를 기준으로 해당 방을 찾음. 
-         String roomId = null;
-         RoomInfo targetRoom = null;
-         for (String id : redisRoomRepository.getAllRoomIds()) {
-             RoomInfo info = redisRoomRepository.getRoomInfo(id);
-             if (info != null && info.getHostId().equals(String.valueOf(user.getId()))) {
-                 roomId = id; targetRoom = info; break;
-             }
-         }
-
-         // 해당 방 정보를 찾음
-         if (targetRoom == null) throw new IllegalArgumentException("해당 방 정보가 redis에 존재하지 않습니다.");
-         if (request.getTitle() != null && !request.getTitle().equals(targetRoom.getTitle())) {
-             if (redisRoomRepository.isTitleExists(request.getTitle())) throw new IllegalArgumentException("방 제목이 이미 존재합니다.");
-             redisRoomRepository.removeTitle(targetRoom.getTitle());
-             targetRoom.setTitle(request.getTitle());
-             redisRoomRepository.addTitle(request.getTitle());
-         }
-         if (request.getMaxUsers() > 0) {
-             if (request.getMaxUsers() != ROOM_CAPACITY_6 && request.getMaxUsers() != ROOM_CAPACITY_8) {
-                 throw new IllegalArgumentException("방 인원은 " + ROOM_CAPACITY_6 + "명 또는 " + ROOM_CAPACITY_8 + "명만 가능합니다.");
-             }
-            int currentMax = targetRoom.getMaxUsers();
-            int newMax = request.getMaxUsers();
-
-            // 현재 6명인 방을 8명으로 늘리는 경우: 허용하고 상태를 WAITING으로 변경
-            if (currentMax == ROOM_CAPACITY_6 && newMax == ROOM_CAPACITY_8) {
-                targetRoom.setMaxUsers(newMax);
-                targetRoom.setStatus(RoomStatus.WAITING);
+        String roomId = null;
+        RoomInfo targetRoom = null;
+        for (String id : redisRoomRepository.getAllRoomIds()) {
+            RoomInfo info = redisRoomRepository.getRoomInfo(id);
+            if (info != null && info.getHostId().equals(String.valueOf(user.getId()))) {
+                roomId = id; targetRoom = info; break;
             }
-            // 현재 8명인 방을 6명으로 줄이는 경우: 허용하지 않음
-            else if (currentMax == ROOM_CAPACITY_8 && newMax == ROOM_CAPACITY_6) {
-                throw new IllegalArgumentException("참가자 수를 줄일 수 없습니다. (현재 8명이며 6명으로 축소 불가)");
-            } else {
-                // 그 외에는 단순 적용
-                targetRoom.setMaxUsers(newMax);
+        }
+
+        // 해당 방 정보를 찾음
+        if (targetRoom == null) throw new IllegalArgumentException("해당 방 정보가 redis에 존재하지 않습니다.");
+        if (request.getTitle() != null && !request.getTitle().equals(targetRoom.getTitle())) {
+            if (redisRoomRepository.isTitleExists(request.getTitle())) throw new IllegalArgumentException("방 제목이 이미 존재합니다.");
+            redisRoomRepository.removeTitle(targetRoom.getTitle());
+            targetRoom.setTitle(request.getTitle());
+            redisRoomRepository.addTitle(request.getTitle());
+        }
+        if (request.getMaxUsers() > 0) {
+            if (request.getMaxUsers() != ROOM_CAPACITY_6 && request.getMaxUsers() != ROOM_CAPACITY_8) {
+                throw new IllegalArgumentException("방 인원은 " + ROOM_CAPACITY_6 + "명 또는 " + ROOM_CAPACITY_8 + "명만 가능합니다.");
             }
-         }
-         if (request.getIsPrivate() != null) {
-             if (request.getIsPrivate()) targetRoom.setPassword(request.getPin());
-             else targetRoom.setPassword(null);
-         }
-         redisRoomRepository.saveRoomInfo(roomId, targetRoom);
-         
-         // 방 설정 변경사항 브로드캐스트 (제목, 인원수 등 업데이트 된 정보 전송)
-         roomBroadcastService.updateGameStatus(roomId);
-         
-         return RoomCreateResponse.builder().roomId(roomId).title(targetRoom.getTitle()).build();
+        int currentMax = targetRoom.getMaxUsers();
+        int newMax = request.getMaxUsers();
+        Map<String, RoomPlayer> currentPlayersMap = redisRoomRepository.getAllPlayers(roomId);
+        int currentUsers = currentPlayersMap == null ? 0 : currentPlayersMap.size();
+
+        // 현재 6명인 방을 8명으로 늘리는 경우: 허용하고 상태를 WAITING으로 변경
+        if (currentMax == ROOM_CAPACITY_6 && newMax == ROOM_CAPACITY_8) {
+            targetRoom.setMaxUsers(newMax);
+            targetRoom.setStatus(RoomStatus.WAITING);
+        }
+        // 현재 실제 참가자 수가 요청한 인원보다 많은 경우: 허용하지 않음
+        else if (currentUsers > newMax) {
+            throw new IllegalArgumentException("참가자 수를 줄일 수 없습니다. (현재 " + currentUsers + "명이며 " + newMax + "명으로 축소 불가)");
+        } else {
+            // 그 외에는 단순 적용
+            targetRoom.setMaxUsers(newMax);
+        }
+        }
+        if (request.getIsPrivate() != null) {
+            if (request.getIsPrivate()) targetRoom.setPassword(request.getPin());
+            else targetRoom.setPassword(null);
+        }
+        redisRoomRepository.saveRoomInfo(roomId, targetRoom);
+        
+        // 방 설정 변경사항 브로드캐스트 (제목, 인원수 등 업데이트 된 정보 전송)
+        roomBroadcastService.updateGameStatus(roomId);
+        
+        return RoomCreateResponse.builder().roomId(roomId).title(targetRoom.getTitle()).build();
     }
 
     public RoomCheckJoinResponse checkJoin(String roomId) {
