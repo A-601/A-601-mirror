@@ -60,11 +60,21 @@ function DeviceSettingGate({ isOpen, onClose }) {
   );
 }
 
-// 내가 죽으면 A/V 송신 차단 (기존 유지)
+/**
+ * ✅✅ DeadPublishGuard (기존 기능 유지 + 추가 기능)
+ * - 내가 죽으면 내 A/V 송신 차단 (기존 유지)
+ * - 모든 게임이 끝나고 로비로 돌아오면(= stage 'lobby' 또는 isGameStarted=false)
+ *   카메라/마이크를 다시 켬
+ */
 function DeadPublishGuard() {
   const room = useRoomContext();
+
   const myUserId = useAppStore((s) => s.myUserId);
   const deadUserIds = useAppStore((s) => s.deadUserIds);
+
+  // ✅ 추가: 스테이지/게임상태로 "로비 복귀"를 감지
+  const currentStage = useAppStore((s) => s.currentStage);
+  const isGameStarted = useAppStore((s) => s.isGameStarted);
 
   const isMeDead = useMemo(() => {
     const me = String(myUserId ?? "").trim();
@@ -74,12 +84,31 @@ function DeadPublishGuard() {
 
   useEffect(() => {
     if (!room?.localParticipant) return;
-    if (!isMeDead) return;
 
-    room.localParticipant.setCameraEnabled(false).catch(() => {});
-    room.localParticipant.setMicrophoneEnabled(false).catch(() => {});
-    room.localParticipant.setScreenShareEnabled?.(false)?.catch?.(() => {});
-  }, [room, isMeDead]);
+    const lp = room.localParticipant;
+
+    // ✅ 1) 내가 죽었으면 강제로 송신 OFF (기존 유지)
+    if (isMeDead) {
+      lp.setCameraEnabled(false).catch(() => {});
+      lp.setMicrophoneEnabled(false).catch(() => {});
+      lp.setScreenShareEnabled?.(false)?.catch?.(() => {});
+      return;
+    }
+
+    /**
+     * ✅ 2) 게임 종료 후 로비 복귀 시 A/V 복구
+     * - stage가 lobby로 돌아오거나
+     * - gameStarted가 false로 내려가면
+     *   => 카메라/마이크 ON
+     *
+     * (둘 다 걸어두면 stage/flag 업데이트 순서 레이스에도 안전)
+     */
+    const shouldRestore = currentStage === "lobby" || isGameStarted === false;
+    if (!shouldRestore) return;
+
+    lp.setCameraEnabled(true).catch(() => {});
+    lp.setMicrophoneEnabled(true).catch(() => {});
+  }, [room, isMeDead, currentStage, isGameStarted]);
 
   return null;
 }
@@ -389,7 +418,7 @@ export default function LobbyShell() {
         {/* stage별로 원격 오디오 "구독" 자체를 ON/OFF (밀린 음성 재생 방지) */}
         <RemoteAudioSubscriptionGate canHearRemoteAudio={canHearRemoteAudio} />
 
-        {/* 죽으면 내 송신 A/V 차단 (기존 유지) */}
+        {/* ✅ 죽으면 내 송신 A/V 차단 + 로비 복귀 시 A/V 복구 */}
         <DeadPublishGuard />
 
         <StageRouter roomId={roomId} />

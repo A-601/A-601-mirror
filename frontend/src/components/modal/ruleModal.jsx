@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
+import { useEffect, useMemo, useState } from "react";
 
 // ✅ assets/rule-1.webp ~ rule-13.webp
 // Vite 환경이면 아래처럼 new URL로 안전하게 가져올 수 있어요.
 const buildRuleImages = () =>
-  Array.from({ length: 13 }, (_, i) =>
-    new URL(`../../assets/rule-${i+1}.webp`, import.meta.url).href
+  Array.from(
+    { length: 13 },
+    (_, i) => new URL(`../../assets/rule_${i + 1}.webp`, import.meta.url).href,
   );
 
 export default function RuleModal({ isOpen, onClose }) {
@@ -92,9 +93,9 @@ export default function RuleModal({ isOpen, onClose }) {
           </div>
 
           {/* (선택) 페이지 인디케이터 */}
-          <div className="absolute bottom-[112px] left-0 right-0 flex items-center justify-center text-white/80 text-[16px]">
+          {/* <div className="absolute bottom-[112px] left-0 right-0 flex items-center justify-center text-white/80 text-[16px]">
             {currentIndex + 1} / {total}
-          </div>
+          </div> */}
         </div>
       </div>
     </div>
