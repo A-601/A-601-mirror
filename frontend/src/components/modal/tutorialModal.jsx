@@ -1,50 +1,50 @@
-import ModalSquare from '../../components/mypage/modalSquare'
+import { useEffect } from "react";
+import ModalSquare from "../../components/mypage/modalSquare";
+import { pauseBgmWithMemory, resumeBgmIfWasPlaying } from "../../utils/bgm";
 
 export default function TutorialModal({ isOpen, onClose }) {
-    if (!isOpen) return null
+  useEffect(() => {
+    if (isOpen) pauseBgmWithMemory();
+    else resumeBgmIfWasPlaying();
+  }, [isOpen]);
 
-    const videoId = "3qdfKrNc8qw"
-    const playlistId = "RD3qdfKrNc8qw"
+  if (!isOpen) return null;
 
-    const buttonStyle = `
-        w-[200px] h-[55px] rounded-[10px]
-        border border-[#ff1c1c]
-        text-white text-[28px] font-bold
-        bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
-        shadow-[0_0_25px_rgba(255,0,0,0.5)]
-        transition-all hover:scale-105 hover:brightness-125 active:scale-95
-    `
+  const videoId = "XYAlAvIkv60";
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
-        <ModalSquare>
-            <div className="w-full flex flex-col items-center gap-[30px]">
+  const buttonStyle = `
+    w-[200px] h-[55px] rounded-[10px]
+    border border-[#ff1c1c]
+    text-white text-[28px] font-bold
+    bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
+    shadow-[0_0_25px_rgba(255,0,0,0.5)]
+    transition-all hover:scale-105 hover:brightness-125 active:scale-95
+  `;
 
-            {/* 유튜브 영상 */}
-            <div
-                className="relative w-full overflow-hidden rounded-xl bg-black"
-                style={{ paddingTop: "56.25%" }}
-            >
-                <iframe
-                className="absolute inset-0 h-full w-full"
-                src={`https://www.youtube.com/embed/${videoId}?list=${playlistId}&autoplay=1&mute=1&playsinline=1&rel=0`}
-                title="Tutorial video"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                />
-            </div>
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
+      <ModalSquare className="p-0 overflow-hidden rounded-[32px]">
+        <div className="w-full h-full flex flex-col">
+          <div
+            className="relative w-full overflow-hidden bg-black !mt-2"
+            style={{ paddingTop: "56.25%" }}
+          >
+            <iframe
+              className="absolute inset-0 w-full h-full"
+              src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=0&playsinline=1&rel=0`}
+              title="Tutorial video"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
 
-            {/* 넘어가기 버튼 */}
-            <button
-                type="button"
-                className={`${buttonStyle} mt-[45px]`}
-                onClick={onClose}
-            >
-                넘어가기
+          <div className="flex-1 flex items-center justify-center py-6">
+            <button type="button" className={buttonStyle} onClick={onClose}>
+              넘어가기
             </button>
-
-            </div>
-        </ModalSquare>
+          </div>
         </div>
-    )
+      </ModalSquare>
+    </div>
+  );
 }

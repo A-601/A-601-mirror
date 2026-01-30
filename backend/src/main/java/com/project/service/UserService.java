@@ -156,7 +156,7 @@ public class UserService {
 
         // 2. 기존 회원 조회
         return userRepository.findByProviderAndProviderId("GOOGLE", payload.getSub())
-                .map(user -> handleGoogleLoginExistingUser(user))
+                .map(this::handleGoogleLoginExistingUser)
                 // 3. 신규 회원 가입
                 .orElseGet(() -> signupGoogleUser(payload));
     }
@@ -206,7 +206,6 @@ public class UserService {
                 break;
             } catch (DataIntegrityViolationException e) {
                 // nickname UNIQUE 충돌 가능성 (재시도)
-                continue;
             }
         }
 
@@ -286,8 +285,6 @@ public class UserService {
 
     @Transactional
     public void logout(String accessToken) {
-        // 1. Verify Token (handled by Filter, but good to double check or extract
-        // claims)
         // Extract userId and expiration
         Long userId = jwtProvider.getUserId(accessToken);
         long remainingTime = jwtProvider.getRemainingTime(accessToken);

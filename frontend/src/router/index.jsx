@@ -1,96 +1,83 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom';
-import PrivateRoute from './PrivateRoute';
-import PublicRoute from './PublicRoute';
-import Login from '../pages/Login/Login';
-import Signup from '../pages/Login/Signup';
-import FindId from '../pages/Login/FindID';
-import FindPwd from '../pages/Login/FindPwd';
-import MyPage from '../pages/MyProfile/MyProfile';
-import GameMain from '../pages/Mainpage/GameMain'
-import LobbyUITest from '../pages/Lobby/LobbyUITest';
-import LobbyMain from '../pages/Lobby/LobbyMain';
+import { createBrowserRouter, Navigate } from "react-router-dom";
+import LobbyMain from "../pages/Lobby/LobbyMain";
+import FindId from "../pages/Login/FindID";
+import FindPwd from "../pages/Login/FindPwd";
+import Login from "../pages/Login/Login";
+import Signup from "../pages/Login/Signup";
+import GameMain from "../pages/Mainpage/GameMain";
+import MyPage from "../pages/MyProfile/MyProfile";
+import PrivateRoute from "./PrivateRoute";
+import PublicRoute from "./PublicRoute";
 /**
  * 라우터 설정
  */
 export const router = createBrowserRouter([
   {
-    path: '/',
+    path: "/",
     element: <Navigate to="/login" replace />,
   },
 
   {
-    path: '*',
+    path: "*",
     element: <Navigate to="/login" replace />,
   },
 
   {
-    path: '/login',
+    path: "/login",
     element: (
       <PublicRoute>
-        <Login/>
+        <Login />
       </PublicRoute>
     ),
   },
   {
-    path: '/signup',
+    path: "/signup",
     element: (
       <PublicRoute>
-        <Signup/>
+        <Signup />
       </PublicRoute>
     ),
   },
   {
-    path: '/findid',
+    path: "/findid",
     element: (
       <PublicRoute>
-        <FindId/>
+        <FindId />
       </PublicRoute>
     ),
   },
   {
-    path: '/findpwd',
+    path: "/findpwd",
     element: (
       <PublicRoute>
-        <FindPwd/>
+        <FindPwd />
       </PublicRoute>
     ),
   },
   {
-    path: '/mypage',
+    path: "/mypage",
     element: (
       <PrivateRoute>
-        <MyPage/>
+        <MyPage />
       </PrivateRoute>
     ),
   },
-    {
-    path: '/main',
-    element: (
-      <PrivateRoute>
-        <GameMain/>
-      </PrivateRoute>
-    ),
-  },
-
   {
-    path: '/lobby',
+    path: "/main",
     element: (
       <PrivateRoute>
-        <LobbyUITest/>
+        <GameMain />
       </PrivateRoute>
     ),
   },
-   { path: '/lobby/:roomId', 
-    element: <PrivateRoute><LobbyMain /></PrivateRoute> 
+  {
+    path: "/lobby/:roomId",
+    element: (
+      <PrivateRoute>
+        <LobbyMain />
+      </PrivateRoute>
+    ),
   },
-
-])
-
-
-
-
-
-
-
+]);
 
 export default router;

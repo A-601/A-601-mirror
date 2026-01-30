@@ -1,17 +1,17 @@
 // src/components/Login/MypageForm.jsx
-import { useMemo, useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { userService } from "../../api/services/user.service";
 
 import aiImg from "../../assets/ai.webp";
 
-import SelectProfileModal from "../../components/modal/selectProfileModal";
-import ChangePwdModal from "../../components/modal/changePwdModal";
-import UserExitModal from "../../components/modal/userExitModal";
 import { useNavigate } from "react-router-dom";
+import ChangePwdModal from "../../components/modal/changePwdModal";
+import SelectProfileModal from "../../components/modal/selectProfileModal";
+import UserExitModal from "../../components/modal/userExitModal";
 
 function usePreloadImages(urls, enabled = true) {
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState([]); 
+  const [failed, setFailed] = useState([]);
 
   useEffect(() => {
     if (!enabled) {
@@ -64,8 +64,6 @@ function usePreloadImages(urls, enabled = true) {
         if (r.status === "fulfilled") {
           if (!r.value?.ok) failedUrls.push(r.value?.url);
         } else {
-          // promise reject
-          // 여기서는 어떤 url이었는지 알기 어려우니 넘어가도 됨
         }
       }
 
@@ -100,13 +98,12 @@ export default function MypageForm() {
   const [isEditingNickname, setIsEditingNickname] = useState(false);
   const [draftNickname, setDraftNickname] = useState("");
 
-  const goToMain= ()=>{
-    navigate("/main")
-  }
+  const goToMain = () => {
+    navigate("/main");
+  };
 
   useEffect(() => {
     fetchProfile();
-
   }, []);
 
   // 프로필 조회
@@ -160,25 +157,19 @@ export default function MypageForm() {
         id: i + 1,
         src: getProfileImageById(i + 1),
       })),
-    []
+    [],
   );
-
 
   const statAlienSrc = useMemo(() => getProfileImageById(2), []);
   const statHumanSrc = useMemo(() => getProfileImageById(3), []);
 
   const preloadTargets = useMemo(() => {
-    // 필요하면 profileImages 전체를 preload 대상에 넣을 수도 있음(모달 열 때 깜빡임 제거)
-    // 여기서는 "마이페이지 화면에 보이는 것 + 모달 8개"까지 한 번에 처리
     const modalAll = profileImages.map((p) => p.src);
     return [profileImageSrc, aiImg, statAlienSrc, statHumanSrc, ...modalAll];
   }, [profileImageSrc, profileImages, statAlienSrc, statHumanSrc]);
 
   // 프로필 데이터가 준비된 뒤에 이미지 preload 시작
-  const { ready: imagesReady } = usePreloadImages(
-    preloadTargets,
-    !isLoading
-  );
+  const { ready: imagesReady } = usePreloadImages(preloadTargets, !isLoading);
 
   const inputWidthStyle = "w-[520px]";
   const inputBgStyle =
@@ -246,7 +237,6 @@ export default function MypageForm() {
       await userService.updateNickname(draftNickname);
       setProfileData((prev) => ({ ...prev, nickname: draftNickname }));
       setIsEditingNickname(false);
-      // console.log("닉네임이 변경되었습니다.");
     } catch (error) {
       console.error("닉네임 변경 실패:", error);
       alert("닉네임 변경에 실패했습니다.");
@@ -325,7 +315,6 @@ export default function MypageForm() {
           onSubmit={async (data) => {
             try {
               await userService.changePassword(data.password);
-              // console.log("비밀번호가 변경되었습니다.");
               closeChangePwdModal();
             } catch (error) {
               console.error("비밀번호 변경 실패:", error);
@@ -343,7 +332,6 @@ export default function MypageForm() {
           onConfirm={async () => {
             try {
               await userService.withdrawUser();
-              // console.log(`회원탈퇴가 완료되었습니다.`);
 
               // 토큰 제거 및 로그인 페이지로 이동
               sessionStorage.removeItem("access_token");
@@ -440,9 +428,9 @@ export default function MypageForm() {
           돌아가기
         </button>
       </div>
-      
+
       <div className="flex items-center justify-center w-full !-mt-2">
-        <button 
+        <button
           onClick={onWithdraw}
           className="
             text-white/40 text-[14px] font-normal

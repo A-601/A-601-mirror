@@ -1,27 +1,29 @@
 package com.project.service;
 
+import com.project.domain.redis.RoomAction;
 import com.project.domain.redis.RoomInfo;
+import com.project.domain.type.DeathReason;
 import com.project.domain.type.MessageType;
 import com.project.domain.type.RoomPhases;
 import com.project.domain.type.RoomStatus;
-import com.project.dto.game.GamePhaseMessageDto;
-import com.project.dto.socket.GameOverResponse;
+import com.project.dto.game.*;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+
 import com.project.domain.redis.RoomPlayer;
 import com.project.domain.type.RoleStatus;
+import com.project.domain.type.UserStatus;
 import java.util.concurrent.ConcurrentHashMap;
 import java.time.Instant;
 import java.util.stream.Collectors;
+
+import static java.util.Objects.requireNonNull;
 
 @Slf4j
 @Service
@@ -30,41 +32,25 @@ public class GamePhaseService {
 
     private final RedisRoomRepository redisRoomRepository;
     private final SimpMessageSendingOperations messagingTemplate;
-    private final org.springframework.scheduling.TaskScheduler taskScheduler; // TaskScheduler 추가
-    private final AiJudgeService aiJudgeService; // AiJudgeService 추가
+    private final org.springframework.scheduling.TaskScheduler taskScheduler;
+    private final AiJudgeService aiJudgeService;
     private final LiveKitService liveKitService;
     private final RoomBroadcastService roomBroadcastService;
 
-    @Autowired
-    @Lazy
-    private ActionService actionService;
+    // 각 방의 게임 상태 추적 (GamePhaseData 사용)
+    private final Map<String, GamePhaseData> phaseStates = new ConcurrentHashMap<>();
 
+    // 판결 스케줄 태스크 추적 (Zombie Task 방지)
+    private final Map<String, java.util.concurrent.ScheduledFuture<?>> judgmentTasks = new ConcurrentHashMap<>();
 
-    // 각 방의 게임 상태 추적
-    private final Map<String, GamePhaseState> phaseStates = new ConcurrentHashMap<>();
+    // Helper: remaining time based on stored timerEnd
+    private long getRemainingTime(GamePhaseData data) {
+        long now = System.currentTimeMillis();
+        return Math.max(0, data.getTimerEnd() - now);
+    }
 
-    // 게임 페이즈 상태 클래스
-    public static class GamePhaseState {
-        public RoomPhases phase; // DAY, NIGHT, DEFENSE
-        public int turn;
-        public long phaseStartTime;
-        public long phaseDuration; // 밀리초 단위
-
-        public GamePhaseState(RoomPhases phase, int turn, long duration) {
-            this.phase = phase;
-            this.turn = turn;
-            this.phaseStartTime = System.currentTimeMillis();
-            this.phaseDuration = duration;
-        }
-
-        public long getRemainingTime() {
-            long elapsed = System.currentTimeMillis() - phaseStartTime;
-            return Math.max(0, phaseDuration - elapsed);
-        }
-
-        public boolean isPhaseEnded() {
-            return getRemainingTime() <= 0;
-        }
+    private boolean isPhaseEnded(GamePhaseData data) {
+        return getRemainingTime(data) <= 0;
     }
 
     /**
@@ -72,7 +58,21 @@ public class GamePhaseService {
      */
     public void initializeGamePhase(String roomId) {
         // 5초 주기로 페이즈 변경 (테스트용)
-        GamePhaseState state = new GamePhaseState(RoomPhases.DAY, 1, 60000);
+        long duration = 60000;
+        long now = System.currentTimeMillis();
+        int userCount = 0;
+        Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
+        if (players != null)
+            userCount = players.size();
+
+        GamePhaseData state = GamePhaseData.builder()
+                .phase(RoomPhases.DAY)
+                .currentTurn(1)
+                .currentUsers(userCount)
+                .timerEnd(now + duration)
+                .duration(duration)
+                .build();
+
         phaseStates.put(roomId, state);
 
         // Redis RoomInfo 업데이트
@@ -80,8 +80,8 @@ public class GamePhaseService {
 
         broadcastPhaseUpdate(roomId, state);
         // Apply LiveKit permissions for initial phase
-        applyLiveKitPermissionsForPhase(roomId, state.phase);
-        log.info("Game phase initialized for room {}: {}", roomId, state.phase);
+        applyLiveKitPermissionsForPhase(roomId, state.getPhase());
+        log.info("Game phase initialized for room {}: {}", roomId, state.getPhase());
     }
 
     /**
@@ -90,11 +90,11 @@ public class GamePhaseService {
      */
     public void changePhase(String roomId) {
         // 게임 승리 조건 확인.
-        if(checkAndProcessWinCondition(roomId)) {
+        if (checkAndProcessWinCondition(roomId)) {
             return;
         }
 
-        GamePhaseState state = phaseStates.get(roomId);
+        GamePhaseData state = getPhaseState(roomId);
         if (state == null) {
             log.warn("Game phase state not found for room {}", roomId);
             return;
@@ -103,37 +103,50 @@ public class GamePhaseService {
         RoomPhases nextPhase;
         long duration;
 
-        if (RoomPhases.DAY.equals(state.phase)) { // 변론 시간 
+        int currentTurn = state.getCurrentTurn();
+        if (RoomPhases.DAY.equals(state.getPhase())) { // 변론 시간
             nextPhase = RoomPhases.DEFENSE;
-            duration = 20000; 
-        } else if (RoomPhases.DEFENSE.equals(state.phase)) { // 판결 시간
+            duration = 20000;
+        } else if (RoomPhases.DEFENSE.equals(state.getPhase())) { // 판결 시간
             nextPhase = RoomPhases.JUDGMENT;
             duration = 10000;
-        } else if (RoomPhases.JUDGMENT.equals(state.phase)) {  // 밤 시간 설정
+        } else if (RoomPhases.JUDGMENT.equals(state.getPhase())) { // 밤 시간 설정
             nextPhase = RoomPhases.NIGHT;
             duration = 60000;
-        } else { // 낮 시간 설정
+        } else if (RoomPhases.NIGHT.equals(state.getPhase())) { // NIGHT 종료 -> ALIENKILL 짧은 페이즈
+            nextPhase = RoomPhases.ALIENKILL;
+            duration = 5000; // 10초
+        } else { // ALIENKILL 또는 기타에서 낮으로 전환
             nextPhase = RoomPhases.DAY;
-            state.turn++; // DAY로 돌아올 때 턴 증가
-            duration = 60000; // 5분
+            currentTurn++; // DAY로 돌아올 때 턴 증가
+            duration = 60000; // 1분
         }
 
-        state.phase = nextPhase;
-        state.phaseStartTime = System.currentTimeMillis();
-        // 수정: 위 조건문에서 설정한 duration을 그대로 사용하도록 변경
-        state.phaseDuration = duration;
+        long now = System.currentTimeMillis();
+        Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
+        int userCount = players == null ? 0 : players.size();
+
+        GamePhaseData newState = GamePhaseData.builder()
+                .phase(nextPhase)
+                .currentTurn(currentTurn)
+                .currentUsers(userCount)
+                .timerEnd(now + duration)
+                .duration(duration)
+                .build();
+
+        // 시간 업데이트 
+        phaseStates.put(roomId, newState);
 
         // Redis RoomInfo 업데이트
-        updateRoomInfoPhase(roomId, state);
+        updateRoomInfoPhase(roomId, newState);
 
-        broadcastPhaseUpdate(roomId, state);
-        // Apply LiveKit permissions whenever phase changes (only DAY/NIGHT matter)
-        applyLiveKitPermissionsForPhase(roomId, state.phase);
-        log.info("Phase changed in room {}: {} (Turn {})", roomId, nextPhase, state.turn);
+        broadcastPhaseUpdate(roomId, newState);
+        applyLiveKitPermissionsForPhase(roomId, newState.getPhase());
+        log.info("Phase changed in room {}: {} (Turn {})", roomId, nextPhase, newState.getCurrentTurn());
 
         // [AI Judge] 변론 페이즈 시작 시 데드라인 트리거 예약
         if (RoomPhases.DEFENSE.equals(nextPhase)) {
-            scheduleJudgement(roomId, state.turn, state.phaseDuration);
+            scheduleJudgement(roomId, newState.getCurrentTurn(), newState.getDuration());
         }
     }
 
@@ -143,17 +156,34 @@ public class GamePhaseService {
     private void scheduleJudgement(String roomId, int day, long delayMs) {
         log.info("📅 [AiJudge] 판결 데드라인 예약 - roomId: {}, day: {}, after: {}ms", roomId, day, delayMs);
 
-        taskScheduler.schedule(() -> {
+        // 기존 예약 취소 (안전장치)
+        cancelJudgmentTask(roomId);
+
+        java.util.concurrent.ScheduledFuture<?> future = taskScheduler.schedule(() -> {
             try {
                 log.info("⏰ [AiJudge] 데드라인 도달! 판결 트리거 시도 - roomId: {}, day: {}", roomId, day);
                 aiJudgeService.tryTriggerJudgement(roomId, day);
             } catch (Exception e) {
                 log.error("💥 [AiJudge] 데드라인 트리거 실패", e);
+            } finally {
+                // 실행 완료 후 맵에서 제거
+                judgmentTasks.remove(roomId);
             }
         }, Instant.ofEpochMilli(System.currentTimeMillis() + delayMs));
 
-        if(checkAndProcessWinCondition(roomId)) {
-            return;
+        judgmentTasks.put(roomId, future);
+
+        checkAndProcessWinCondition(roomId);
+    }
+
+    /**
+     * 예약된 판결 작업 취소
+     */
+    private void cancelJudgmentTask(String roomId) {
+        java.util.concurrent.ScheduledFuture<?> future = judgmentTasks.remove(roomId);
+        if (future != null && !future.isDone()) {
+            future.cancel(false); // 실행 중인 작업은 중단하지 않음 (false)
+            log.info("⏹️ [AiJudge] 예약된 판결 작업 취소 - roomId: {}", roomId);
         }
     }
 
@@ -161,18 +191,29 @@ public class GamePhaseService {
      * 특수 이벤트(밀항자 발포 등)로 인해 즉시 NIGHT로 전환
      */
     public void skipToNight(String roomId) {
-        GamePhaseState state = phaseStates.get(roomId);
+        GamePhaseData state = getPhaseState(roomId);
         if (state == null)
             return;
 
-        state.phase = RoomPhases.NIGHT;
-        state.phaseStartTime = System.currentTimeMillis();
-        state.phaseDuration = 60000; // 60초
+        long duration = 60000;
+        long now = System.currentTimeMillis();
+        Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
+        int userCount = players == null ? 0 : players.size();
 
-        updateRoomInfoPhase(roomId, state);
-        broadcastPhaseUpdate(roomId, state);
-        // Apply LiveKit permissions for NIGHT
-        applyLiveKitPermissionsForPhase(roomId, state.phase);
+        GamePhaseData newState = GamePhaseData.builder()
+                .phase(RoomPhases.NIGHT)
+                .currentTurn(state.getCurrentTurn())
+                .currentUsers(userCount)
+                .timerEnd(now + duration)
+                .duration(duration)
+                .build();
+
+        phaseStates.put(roomId, newState);
+
+        updateRoomInfoPhase(roomId, newState);
+        broadcastPhaseUpdate(roomId, newState);
+
+        applyLiveKitPermissionsForPhase(roomId, newState.getPhase());
         log.info("Phase force-skipped to NIGHT in room {}", roomId);
     }
 
@@ -185,7 +226,7 @@ public class GamePhaseService {
             try {
                 skipToNight(roomId);
             } catch (Exception e) {
-                log.error("Failed to execute scheduled skipToNight for room {}", e);
+                log.error("Failed to execute scheduled skipToNight for room {}", e.getMessage());
             }
         }, Instant.ofEpochMilli(System.currentTimeMillis() + delayMs));
     }
@@ -193,30 +234,33 @@ public class GamePhaseService {
     /**
      * Redis RoomInfo의 phase, currentTurn, timerEndTime 업데이트
      */
-    private void updateRoomInfoPhase(String roomId, GamePhaseState state) {
+    private void updateRoomInfoPhase(String roomId, GamePhaseData state) {
         RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
         if (roomInfo != null) {
-            roomInfo.setPhase(state.phase);
-            roomInfo.setCurrentTurn(state.turn);
-            roomInfo.setTimerEndTime(state.phaseStartTime + state.phaseDuration);
+            roomInfo.setPhase(state.getPhase());
+            roomInfo.setCurrentTurn(state.getCurrentTurn());
+            roomInfo.setTimerEndTime(state.getTimerEnd());
             redisRoomRepository.updateRoomInfo(roomId, roomInfo);
             log.debug("Updated room phase - roomId: {}, phase: {}, turn: {}, timerEndTime: {}",
-                    roomId, state.phase, state.turn, roomInfo.getTimerEndTime());
+                    roomId, state.getPhase(), state.getCurrentTurn(), roomInfo.getTimerEndTime());
         }
     }
 
     /**
      * 페이즈 상태 브로드캐스트
      */
-    private void broadcastPhaseUpdate(String roomId, GamePhaseState state) {
-        int playerCount = redisRoomRepository.getAllPlayers(roomId).size();
+    private void broadcastPhaseUpdate(String roomId, GamePhaseData state) {
+        int playerCount = 0;
+        Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
+        if (players != null)
+            playerCount = players.size();
 
-        GamePhaseMessageDto.GamePhaseData data = GamePhaseMessageDto.GamePhaseData.builder()
-                .phase(state.phase)
-                .currentTurn(state.turn)
+        GamePhaseData data = GamePhaseData.builder()
+                .phase(state.getPhase())
+                .currentTurn(state.getCurrentTurn())
                 .currentUsers(playerCount)
-                .timerEnd(state.phaseStartTime + state.phaseDuration)
-                .duration(state.phaseDuration)
+                .timerEnd(state.getTimerEnd())
+                .duration(state.getDuration())
                 .build();
 
         GamePhaseMessageDto phaseMsg = GamePhaseMessageDto.builder()
@@ -227,16 +271,12 @@ public class GamePhaseService {
         messagingTemplate.convertAndSend("/topic/room/" + roomId, phaseMsg);
     }
 
-    /**
-     * Apply LiveKit pub/sub permissions for all players in a room according to rules:
-     * - Citizens (non-ALIEN): DAY -> pub:true, sub:true ; NIGHT -> pub:false, sub:false
-     * - Aliens: DAY/NIGHT -> pub:true, sub:true
-     * - Dead players: DAY/NIGHT -> pub:false, sub:true
-     */
+    // liveKit 화면 처리
     private void applyLiveKitPermissionsForPhase(String roomId, RoomPhases phase) {
         try {
             Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
-            if (players == null || players.isEmpty()) return;
+            if (players == null || players.isEmpty())
+                return;
 
             for (RoomPlayer p : players.values()) {
                 boolean canPublish;
@@ -260,8 +300,10 @@ public class GamePhaseService {
                 }
 
                 try {
-                    boolean ok = liveKitService.blockParticipantPubSub(roomId, p.getNickname(), canPublish, canSubscribe);
-                    // log.debug("Applied LiveKit perms for {} in room {} -> pub:{}, sub:{} result:{}", p.getUserId(), roomId, canPublish, canSubscribe, ok);
+                    boolean ok = liveKitService.blockParticipantPubSub(roomId, p.getNickname(), canPublish,
+                            canSubscribe);
+                    log.debug("Applied LiveKit perms for {} in room {} -> pub:{}, sub:{} result:{}", p.getUserId(),
+                            roomId, canPublish, canSubscribe, ok);
                 } catch (Exception e) {
                     log.error("Failed to apply LiveKit perms for player {} in room {}", p.getUserId(), roomId, e);
                 }
@@ -276,6 +318,7 @@ public class GamePhaseService {
      */
     public void endGamePhase(String roomId) {
         phaseStates.remove(roomId);
+        cancelJudgmentTask(roomId); // 예약된 판결 작업 취소
         log.info("Game phase ended for room {}", roomId);
     }
 
@@ -284,47 +327,61 @@ public class GamePhaseService {
      */
     @Scheduled(fixedRate = 1000)
     public void checkAndUpdatePhases() {
-        phaseStates.forEach((roomId, state) -> {
-            if (state.isPhaseEnded()) {
-                handlePhaseEnd(roomId, state);
-                changePhase(roomId);
-            } 
-        });
-    }
-
-    private void handlePhaseEnd(String roomId, GamePhaseState state) {
-        log.info("Phase ended: {} in Room {}", state.phase, roomId);
-
-        try {
-            switch (state.phase) {
-                case JUDGMENT:
-                    // judgeService.executeJudgment(roomId);
-                    break;
-                case NIGHT:
-                    actionService.processNightResults(roomId, state.turn);
-                    break;
-                default:
-                    break;
+        phaseStates.keySet().forEach(roomId -> {
+            try {
+                GamePhaseData state = getPhaseState(roomId);
+                if (state == null)
+                    return;
+                if (isPhaseEnded(state)) {
+                    if(RoomPhases.NIGHT.equals(state.getPhase())) {
+                        processNightResults(roomId, state.getCurrentTurn());
+                    }
+                    changePhase(roomId);
+                }
+            } catch (Exception e) {
+                log.error("Error checking/updating phase for room {}", roomId, e);
             }
-        } catch (Exception e) {
-            log.error("Error handling phase end for room {}", roomId, e);
-        }
+        });
     }
 
     /**
      * 현재 페이즈 조회
      */
-    public GamePhaseState getPhaseState(String roomId) {
-        return phaseStates.get(roomId);
+    public GamePhaseData getPhaseState(String roomId) {
+        // Prefer RoomInfo as the source of truth
+        RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
+        if (roomInfo == null) {
+            return phaseStates.get(roomId);
+        }
+
+        long now = System.currentTimeMillis();
+        long timerEnd = roomInfo.getTimerEndTime();
+        long remaining = Math.max(0, timerEnd - now);
+        Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
+        int userCount = players == null ? 0 : players.size();
+
+        GamePhaseData state = GamePhaseData.builder()
+                .phase(roomInfo.getPhase())
+                .currentTurn(roomInfo.getCurrentTurn())
+                .currentUsers(userCount)
+                .timerEnd(timerEnd)
+                .duration(remaining)
+                .build();
+
+        // keep cache in sync
+        phaseStates.put(roomId, state);
+        return state;
     }
 
     /**
      * 승리 조건을 검사하고 게임을 종료 처리합니다.
+     * 
      * @return 게임이 종료되었으면 true, 아니면 false
      */
     public boolean checkAndProcessWinCondition(String roomId) {
         Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
-        if (players == null || players.isEmpty()) return false;
+        if (players == null || players.isEmpty())
+            return false;
 
         long alienCount = players.values().stream()
                 .filter(p -> p.isAlive() && RoleStatus.ALIEN.name().equals(p.getRole()))
@@ -355,8 +412,8 @@ public class GamePhaseService {
             }
 
             // 1. Convert RoomPlayer -> GameOverData.GameOverUserDto
-            List<GameOverResponse.GameOverUserDto> resultUserList = players.values().stream()
-                    .map(p -> GameOverResponse.GameOverUserDto.builder()
+            List<GameOverUserDto> resultUserList = players.values().stream()
+                    .map(p -> GameOverUserDto.builder()
                             .userId(p.getUserId())
                             .nickName(p.getNickname())
                             .role(p.getRole()) // 실제 배정되었던 역할(Alien, Human...)
@@ -366,7 +423,7 @@ public class GamePhaseService {
             // 2. Broadcast Game Over (게임 종료 메시지 전송)
             GameOverResponse response = GameOverResponse.builder()
                     .type(MessageType.GAME_OVER)
-                    .data(GameOverResponse.GameOverData.builder()
+                    .data(GameOverData.builder()
                             .winnerTeam(winner)
                             .userList(resultUserList) // Populate with actual user list
                             .build())
@@ -375,11 +432,37 @@ public class GamePhaseService {
             // RoomBroadcastService에 broadcastGameOver 추가됨
             roomBroadcastService.broadcastGameOver(roomId, response);
 
+            // [AiJudge] 게임 종료 시 Redis 데이터 정리 (판결 충돌 방지)
+            int currentTurn = (roomInfo != null) ? roomInfo.getCurrentTurn() : 20;
+            aiJudgeService.clearGameData(roomId, currentTurn);
+
+            // --- 게임 결과 전송 완료: 이제 연결 끊긴(OFFLINE) 유저들을 방에서 정리합니다 ---
+            List<String> disconnectedIds = players.values().stream()
+                    .filter(p -> p.getStatus() == UserStatus.OFFLINE || p.getSocketSessionId() == null)
+                    .map(RoomPlayer::getUserId)
+                    .toList();
+
+            if (!disconnectedIds.isEmpty()) {
+                // leaveRoom 로직을 재사용하여 일관된 정리/호스트 위임/브로드캐스트 처리
+                for (String discId : disconnectedIds) {
+                    try {
+                        roomBroadcastService.removePlayerFromRoom(roomId, discId);
+                        log.info("게임 결과 후 연결 끊긴 사용자 처리(removePlayerFromRoom) - roomId: {}, removedUserId: {}", roomId,
+                                discId);
+                    } catch (Exception e) {
+                        log.warn("Failed to remove disconnected user - roomId: {}, userId: {}", roomId, discId, e);
+                    }
+                }
+
+                // 최신 플레이어 목록 갱신
+                players = redisRoomRepository.getAllPlayers(roomId);
+            }
+
             // 2. 타이머 종료
             endGamePhase(roomId);
 
-            // 3. 모든 유저 Ready 상태 해제 및 LiveKit 권한 복구(Unmute)
-            for (RoomPlayer p : players.values()) {
+            // 3. 모든 유저 Ready 상태 해제
+            for (RoomPlayer p : requireNonNull(players).values()) {
                 p.setReady(false);
                 p.setAlive(true); // 다음 게임을 위해 생존 상태 초기화
                 p.setRole(null); // 역할 초기화
@@ -387,22 +470,140 @@ public class GamePhaseService {
                 redisRoomRepository.addPlayer(roomId, p);
             }
 
-            // 4. Restore LiveKit permissions for all participants (publish/subscribe enabled)
+            // 4. LiveKit 권한 복구(Unmute)
             for (RoomPlayer p : players.values()) {
                 try {
                     boolean ok = liveKitService.blockParticipantPubSub(roomId, p.getNickname(), true, true);
-                    log.info("Restored LiveKit perms for {} in room {} -> pub:true, sub:true result:{}", p.getUserId(), roomId, ok);
+                    log.info("Restored LiveKit perms for {} in room {} -> pub:true, sub:true result:{}", p.getUserId(),
+                            roomId, ok);
                 } catch (Exception e) {
                     log.error("Failed to restore LiveKit perms for player {} in room {}", p.getUserId(), roomId, e);
                 }
             }
 
             // 5. Update Game Status (방 준비 상태 갱신 전송)
-            roomBroadcastService.updateGameStatus(roomId, RoomStatus.WAITING.name());
+            roomBroadcastService.updateGameStatus(roomId);
 
             return true;
         }
 
         return false;
+    }
+
+    /**
+     * 밤 페이즈 종료 후 결과 처리
+     * - 외계인 투표 집계 -> 타겟 선정
+     * - 엔지니어 방어 확인
+     * - 결과 적용 (사망/생존)
+     */
+    public void processNightResults(String roomId, int turn) {
+        RoomInfo roomInfo = redisRoomRepository.getRoomInfo(roomId);
+        if (roomInfo == null)
+            return;
+
+        Map<String, RoomAction> actions = redisRoomRepository.getActions(roomId, turn);
+        if (actions == null)
+            actions = new HashMap<>();
+
+        // 1. 외계인 타겟 선정 (간단한 합의 규칙)
+        Map<String, RoomPlayer> allPlayers = redisRoomRepository.getAllPlayers(roomId);
+        long aliveAlienCount = 0;
+        if (allPlayers != null) {
+            aliveAlienCount = allPlayers.values().stream()
+                    .filter(p -> p.isAlive() && RoleStatus.ALIEN.name().equals(p.getRole()))
+                    .count();
+        }
+
+        // 살아있는 외계인들의 액션만 취합
+        List<RoomAction> alienActions = actions.values().stream()
+                .filter(a -> RoleStatus.ALIEN.name().equals(a.getRole()) && a.getTargetUserId() != null)
+                .filter(a -> {
+                    if (allPlayers == null)
+                        return false;
+                    RoomPlayer ap = allPlayers.get(a.getUserId());
+                    return ap != null && ap.isAlive() && RoleStatus.ALIEN.name().equals(ap.getRole());
+                })
+                .toList();
+
+        String alienTargetId = null;
+        if (aliveAlienCount != 0 && !alienActions.isEmpty()) {
+            if (aliveAlienCount == 1) {
+                // 한 명 남은 외계인의 한 표가 유효
+                alienTargetId = alienActions.get(0).getTargetUserId();
+            } else {
+                // 여러 외계인: 모든 살아있는 외계인이 투표했고, 모두 같은 대상을 골랐을 때만 사망
+                String firstTarget = alienActions.get(0).getTargetUserId();
+                boolean unanimous = alienActions.size() == aliveAlienCount && alienActions.stream()
+                        .allMatch(a -> firstTarget.equals(a.getTargetUserId()));
+                if (unanimous)
+                    alienTargetId = firstTarget;
+            }
+        }
+
+        // 2. 시스템 엔지니어 방어 타겟 확인
+        String shieldTargetId = actions.values().stream()
+                .filter(a -> RoleStatus.SYSTEM_ENGINEER.name().equals(a.getRole()))
+                .map(RoomAction::getTargetUserId)
+                .findFirst()
+                .orElse(null);
+
+        // 3. 결과 판정
+        String victimId = null;
+        String scenario = "평화로운 밤이 지나갔습니다.";
+
+        if (alienTargetId != null) {
+            if (alienTargetId.equals(shieldTargetId)) {
+                scenario = "외계인의 습격이 있었으나, 누군가의 도움으로 생존했습니다.";
+                log.info("Shield success in room {} for user {}", roomId, alienTargetId);
+            } else {
+                victimId = alienTargetId;
+                scenario = "지난 밤, 외계인에게 습격당해 사망자가 발생했습니다.";
+            }
+        }
+
+        // 4. 사망 처리 및 브로드캐스트
+        if (victimId != null) {
+            RoomPlayer victim = redisRoomRepository.getPlayer(roomId, victimId);
+            if (victim != null && victim.isAlive()) {
+                victim.setAlive(false);
+                redisRoomRepository.addPlayer(roomId, victim); // 상태 저장
+
+                // Block LiveKit pub/sub for the victim
+                try {
+                    boolean ok = liveKitService.blockParticipantPubSub(roomId, victim.getNickname(), false, true);
+                    log.info("LiveKit block for night-victim {} in room {} => {}", victimId, roomId, ok);
+                } catch (Exception e) {
+                    log.error("Error blocking LiveKit participant for night victim {}", victimId, e);
+                }
+
+                PlayerDeathData deathData = PlayerDeathData.builder()
+                        .userId(victimId)
+                        .reason(DeathReason.ALIENKILL)
+                        .scenario(scenario)
+                        .build();
+
+                roomBroadcastService.broadcastPlayerDeath(roomId,
+                        PlayerDeathResponse.builder()
+                                .type(MessageType.PLAYER_DEATH)
+                                .data(deathData)
+                                .build());
+
+                // 승리 조건 체크
+                checkAndProcessWinCondition(roomId);
+            }
+        } else {
+            // 아무도 죽지 않았을 때도 알림 전송 (userId = null)
+            PlayerDeathData deathData = PlayerDeathData.builder()
+                    .userId(null)
+                    .reason(null)
+                    .scenario(scenario)
+                    .build();
+
+            roomBroadcastService.broadcastPlayerDeath(roomId,
+                    PlayerDeathResponse.builder()
+                            .type(MessageType.PLAYER_DEATH)
+                            .data(deathData)
+                            .build());
+        }
     }
 }
