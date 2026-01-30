@@ -8,6 +8,7 @@ import { createStyles } from "antd-style";
 import { Track } from "livekit-client";
 import { Video, VideoOff } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAppStore } from "../../store";
 
 /* =========================
  * Styles
@@ -28,7 +29,7 @@ const useStyles = createStyles(() => ({
     },
   },
 
-  // ✅✅ 추가: 클릭(pressed) 효과 - 기존 로직 불변, UI만
+  // 추가: 클릭(pressed) 효과 - 기존 로직 불변, UI만
   pressed: {
     transform: "scale(0.96) translateY(2px)", // 더 많이 눌리는 느낌
     filter: "brightness(0.85) saturate(1.35) contrast(1.1)",
@@ -146,6 +147,9 @@ const UserCam = memo(
   }) => {
     const { styles, cx } = useStyles();
 
+    // ✅✅ FIX: hook은 컴포넌트 내부에서 호출해야 함
+    const userList = useAppStore((s) => s.userList);
+
     const videoRef = useRef(null);
 
     // ✅✅ 추가: 클릭(pressed) 상태
@@ -167,18 +171,27 @@ const UserCam = memo(
     const isLocal = participant?.isLocal ?? false;
     const nickname = participant?.identity || "알 수 없음";
 
-    /* ===== profile image ===== */
+    /* ===== profile image (GAME_STATUS.userList.image 기반) ===== */
     const profileImageId = useMemo(() => {
-      if (participant?.metadata) {
-        try {
-          const metadata = JSON.parse(participant.metadata);
-          return metadata?.profile_image_id || 1;
-        } catch {
-          return 1;
-        }
+      const identity = String(participant?.identity ?? "").trim(); // "Player1"
+      if (!identity) return 1;
+
+      // 1) 현재 서버 구조: nickName === identity
+      let u = (userList || []).find(
+        (x) => String(x?.nickName ?? "").trim() === identity,
+      );
+
+      // 2) 안전망: 혹시 identity가 userId로 오는 케이스 대비
+      if (!u) {
+        u = (userList || []).find(
+          (x) => String(x?.userId ?? "").trim() === identity,
+        );
       }
+
+      const img = Number(u?.image);
+      if (Number.isFinite(img) && img >= 1 && img <= 8) return img;
       return 1;
-    }, [participant?.metadata]);
+    }, [participant?.identity, userList]);
 
     const profileImageSrc = getProfileImageById(profileImageId);
 
@@ -324,6 +337,7 @@ const UserCam = memo(
                 height: "100%",
                 objectFit: "cover",
                 backgroundColor: "#000",
+                transform: "scaleX(-1)",
               }}
             />
           )}

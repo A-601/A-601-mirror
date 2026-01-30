@@ -151,12 +151,12 @@ export default function NightStage() {
         shadow: "shadow-[0_0_40px_rgba(255,0,0,0.4)]",
       },
       SYSTEM_ENGINEER: {
-        text: "살릴 사람을 고르세요 (선택 후 밤 종료 시 적용)",
+        text: "살릴 사람을 고르세요 (선택 취소 불가)",
         borderColor: "border-blue-500",
         shadow: "shadow-[0_0_40px_rgba(0,120,255,0.4)]",
       },
       VIDEO_ENGINEER: {
-        text: "의심되는 사람을 고르세요 (1회)",
+        text: "의심되는 사람을 고르세요 (선택 취소 불가)",
         borderColor: "border-blue-500",
         shadow: "shadow-[0_0_40px_rgba(0,120,255,0.4)]",
       },

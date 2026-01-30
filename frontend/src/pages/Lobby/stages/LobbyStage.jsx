@@ -19,35 +19,32 @@ const toStr = (v) => String(v ?? "").trim();
 export default function LobbyStage({ roomId }) {
   const navigate = useNavigate();
 
-  // ✅✅ useParticipants는 (participants, myUserId(백엔드), roomInfo)로 쓰는 걸 전제로
-  const { participants, myUserId, roomInfo } = useParticipants();
+  const { participants, myUserId: myUserIdFromHook } = useParticipants();
 
+  // ✅ roomSlice
   const joinPassword = useRoomStore((s) => s.joinPassword);
+  const setJoinPassword = useRoomStore((s) => s.setJoinPassword); // ✅ 추가
 
+  // ✅ lobbySlice
   const userList = useAppStore((s) => s.userList);
   const myUserIdFromStore = useAppStore((s) => s.myUserId);
+  const roomInfoFromStore = useAppStore((s) => s.roomInfo);
 
-  const {
-    userIdToIdentity, // userId("1") -> "Player1"
-    normalizeToUserId, // identity/userId -> userId
-  } = useIdentityMapper(userList);
+  const { userIdToIdentity } = useIdentityMapper(userList);
 
-  // ✅ 내 userId 최종 (store 우선, 없으면 useParticipants fallback)
   const myUid = useMemo(() => {
-    const a = normalizeToUserId(myUserIdFromStore);
+    const a = toStr(myUserIdFromStore);
     if (a) return a;
-    const b = normalizeToUserId(myUserId);
+    const b = toStr(myUserIdFromHook);
     return b;
-  }, [myUserIdFromStore, myUserId, normalizeToUserId]);
+  }, [myUserIdFromStore, myUserIdFromHook]);
 
-  // ✅ LiveKit 채팅용 identity
   const myIdentity = useMemo(() => {
     const uid = toStr(myUid);
     if (!uid) return "";
     return toStr(userIdToIdentity(uid));
   }, [myUid, userIdToIdentity]);
 
-  // ✅ Chat hook는 LK identity 기반으로 통일
   const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
     currentUserId: myIdentity || "unknown",
   });
@@ -56,14 +53,16 @@ export default function LobbyStage({ roomId }) {
   const [isChatOpen, setIsChatOpen] = useState(true);
   const [isEditRoomModalOpen, setIsEditRoomModalOpen] = useState(false);
 
-  // ✅✅ 방장 판별: GAME_STATUS.hostId === my userId
-  const hostId = useMemo(() => toStr(roomInfo?.hostId), [roomInfo?.hostId]);
+  const hostId = useMemo(
+    () => toStr(roomInfoFromStore?.hostId),
+    [roomInfoFromStore?.hostId],
+  );
+
   const isHost = useMemo(() => {
     const me = toStr(myUid);
     return Boolean(hostId) && Boolean(me) && hostId === me;
   }, [hostId, myUid]);
 
-  // ✅ 내 준비 상태 (host면 Ready 의미 없음)
   const myInfo = useMemo(() => {
     const me = toStr(myUid);
     if (!me) return null;
@@ -71,17 +70,16 @@ export default function LobbyStage({ roomId }) {
   }, [userList, myUid]);
 
   const isReady = useMemo(() => {
-    if (isHost) return false; // ✅ 방장은 ready 개념 X
+    if (isHost) return false;
     return Boolean(myInfo?.isReady);
   }, [isHost, myInfo?.isReady]);
 
-  // ✅ allReady: (host 제외) 전원 ready + 인원 max 충족
   const allReady = useMemo(() => {
-    const hid = toStr(roomInfo?.hostId);
+    const hid = toStr(roomInfoFromStore?.hostId);
     const list = Array.isArray(userList) ? userList : [];
 
-    const max = Number(roomInfo?.maxUsers ?? 0);
-    const currentFromRoomInfo = Number(roomInfo?.currentUsers ?? 0);
+    const max = Number(roomInfoFromStore?.maxUsers ?? 0);
+    const currentFromRoomInfo = Number(roomInfoFromStore?.currentUsers ?? 0);
     const current =
       Number.isFinite(currentFromRoomInfo) && currentFromRoomInfo > 0
         ? currentFromRoomInfo
@@ -94,16 +92,28 @@ export default function LobbyStage({ roomId }) {
     if (nonHostUsers.length === 0) return false;
 
     return nonHostUsers.every((u) => Boolean(u?.isReady));
-  }, [roomInfo?.hostId, roomInfo?.maxUsers, roomInfo?.currentUsers, userList]);
+  }, [
+    roomInfoFromStore?.hostId,
+    roomInfoFromStore?.maxUsers,
+    roomInfoFromStore?.currentUsers,
+    userList,
+  ]);
 
-  const handleSelectUser = useCallback(
-    (userId) => setSelectedUserId(userId),
-    [],
-  );
+  // ✅✅ EditRoomModal 초기값: joinPassword로 공개/비공개 + pin 결정
+  const { initialIsPrivate, initialPin } = useMemo(() => {
+    const jp = toStr(joinPassword);
+    if (!jp) return { initialIsPrivate: false, initialPin: "" };
+    return { initialIsPrivate: true, initialPin: jp };
+  }, [joinPassword]);
+
+  const handleSelectUser = useCallback((userIdOrIdentity) => {
+    setSelectedUserId(userIdOrIdentity);
+  }, []);
+
   const handleToggleChat = useCallback(() => setIsChatOpen((p) => !p), []);
 
   const handleRoomSetting = useCallback(() => {
-    if (!isHost) return; // ✅ 방장만
+    if (!isHost) return;
     setIsEditRoomModalOpen(true);
   }, [isHost]);
 
@@ -114,36 +124,41 @@ export default function LobbyStage({ roomId }) {
 
   const handleSubmitEditRoom = useCallback(
     async ({ maxUsers, isPrivate, pin }) => {
-      // ✅ 방장만 가능
       if (!isHost) return;
 
       const payload = {
-        title: roomInfo.title,
+        title: roomInfoFromStore.title,
         maxUsers: Number.parseInt(String(maxUsers), 10),
         isPrivate: Boolean(isPrivate),
         pin: isPrivate ? String(pin ?? "") : "",
       };
 
+      // ✅ 서버 반영
       await lobbyManager.updateRoom(payload);
+
+      // ✅✅ 여기서 "세션에 남을 joinPassword"를 갱신 (persist(sessionStorage)에 의해 자동 저장)
+      // 공개면 '', 비공개면 pin
+      setJoinPassword(isPrivate ? String(pin ?? "") : "");
+
       setIsEditRoomModalOpen(false);
 
-      // 최신 룸정보 다시 로드
-      const jp = toStr(joinPassword);
+      // ✅ 방 정보 재조회할 때도 "최신 joinPassword"로
+      const jp = toStr(isPrivate ? pin : "");
       await lobbyManager.fetchRoomInfo(roomId, jp);
     },
-    [isHost, roomInfo.title, joinPassword, roomId],
+    [isHost, roomInfoFromStore.title, roomId, lobbyManager, setJoinPassword],
   );
 
   const handleReadyToggle = useCallback(() => {
     if (!roomId) return;
-    if (isHost) return; // ✅ 방장은 ready toggle 금지
+    if (isHost) return;
     lobbyService.toggleReady(roomId);
   }, [roomId, isHost]);
 
   const handleStartGame = useCallback(() => {
     if (!roomId) return;
-    if (!isHost) return; // ✅ 방장만 시작 가능
-    if (!allReady) return; // ✅ 전원 준비 + 인원 충족일 때만
+    if (!isHost) return;
+    if (!allReady) return;
     lobbyService.startGame(roomId);
   }, [roomId, isHost, allReady]);
 
@@ -161,22 +176,21 @@ export default function LobbyStage({ roomId }) {
   return (
     <>
       <LobbyHeader
-        title={roomInfo.title || "로비"}
-        currentUsers={roomInfo.currentUsers}
-        maxUsers={roomInfo.maxUsers}
+        title={roomInfoFromStore.title || "로비"}
+        currentUsers={roomInfoFromStore.currentUsers}
+        maxUsers={roomInfoFromStore.maxUsers}
         isHost={isHost}
       />
 
       <VideoChatLayout
         participants={participants}
-        maxPlayers={roomInfo.maxUsers}
+        maxPlayers={roomInfoFromStore.maxUsers}
         selectedUserId={selectedUserId}
         onSelectUser={handleSelectUser}
         chatMessages={lkMessages}
         isChatOpen={isChatOpen}
         onToggleChat={handleToggleChat}
         onSendMessage={sendMessage}
-        // ✅ 채팅 식별자는 LK identity로
         currentUserId={myIdentity || "unknown"}
         height="calc(100vh - 180px)"
         padding={16}
@@ -200,7 +214,10 @@ export default function LobbyStage({ roomId }) {
         isOpen={isEditRoomModalOpen}
         onClose={handleCloseEditRoomModal}
         onSubmit={handleSubmitEditRoom}
-        currentTitle={roomInfo.title}
+        currentTitle={roomInfoFromStore.title}
+        initialMaxUsers={roomInfoFromStore.maxUsers}
+        initialIsPrivate={initialIsPrivate}
+        initialPin={initialPin}
       />
     </>
   );
