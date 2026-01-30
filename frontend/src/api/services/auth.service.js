@@ -37,4 +37,9 @@ export const authService = {
     }
     return res.data.result;
   },
+
+  async getTutorialStatus() {
+    const res = await api.get(ENDPOINTS.USER.AUTH.TUTORIAL);
+    return res.data;
+  },
 };
