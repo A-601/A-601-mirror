@@ -388,4 +388,12 @@ public class AiJudgeService {
                 .filter(RoomPlayer::isAlive)
                 .count();
     }
+
+    /**
+     * 게임 종료 시 Redis 데이터 정리 위임
+     */
+    public void clearGameData(String roomId, int maxDay) {
+        log.info("🧹 [AiJudge] 게임 종료 - Redis 데이터 정리 시작 (roomId: {}, maxDay: {})", roomId, maxDay);
+        redisJudgeRepository.clearData(roomId, maxDay);
+    }
 }
