@@ -73,7 +73,6 @@ class GameService {
     if (!socketService.isConnected) return false;
 
     const destination = `/app/game/action/security/${rid}`;
-
     socketService.publish(destination, { targetUserId: tid });
     return true;
   }
@@ -85,7 +84,6 @@ class GameService {
     if (!socketService.isConnected) return false;
 
     const destination = `/app/game/action/cctv/${rid}`;
-
     socketService.publish(destination, { targetUserId: tid });
     return true;
   }
@@ -225,13 +223,6 @@ class GameService {
     const store = useAppStore.getState();
 
     switch (type) {
-      /**
-       * ✅ 규칙
-       * - GAME_PHASE(JUDGMENT)  → waiting
-       * - AI_RESULT             → judgment(ResultAi)
-       * - GAME_PHASE(NIGHT)     → night (이때 write/speak 초기화)
-       * - ✅ 추가: JUDGMENT가 아니면 judgeResult는 무조건 null (전날 결과 방지)
-       */
       case "GAME_PHASE": {
         if (store.currentStage === "ending") return;
 
@@ -259,7 +250,7 @@ class GameService {
           store.setCurrentTurn?.(turn);
         }
 
-        // ✅✅ 핵심: JUDGMENT가 아니면 이전 판결 데이터를 무조건 제거 (전날 ResultAi 잔상 방지)
+        // ✅✅ 핵심: JUDGMENT가 아니면 이전 판결 데이터를 무조건 제거
         if (phase !== "JUDGMENT") {
           store.setJudgeResult?.(null);
         }
@@ -271,6 +262,7 @@ class GameService {
             DEFENSE: "ai",
             NIGHT: "night",
             JUDGMENT: "waiting",
+            ALIENKILL: "result",
           };
           const next = preStageMap[phase];
           if (next) store.setPendingStage?.(next);
@@ -287,7 +279,6 @@ class GameService {
 
         // ✅ NIGHT → night (이때 write/speak 초기화)
         if (phase === "NIGHT") {
-          // 결과 타이머 정리
           this.clearNightResultTimer();
 
           // ✅ 방어 텍스트(세션) 초기화
@@ -301,9 +292,34 @@ class GameService {
           return;
         }
 
+        // ✅✅ (중요) DAY는 result/pirate 상태여도 즉시 morning으로 전환
+        // - 이전에 result 상태면 pending만 쌓여서 전환이 안 되는 문제가 있었음
+        // - clearNightResult를 먼저 해버리면 NightResultStage가 fallback 문구로 바뀜
+        if (phase === "DAY") {
+          this.clearNightResultTimer();
+
+          store.setPendingStage?.(null);
+          if (store.currentStage !== "morning") store.setStage("morning");
+
+          // stage 이동 후 정리
+          store.clearNightResult?.();
+          store.clearPirateResult?.();
+          return;
+        }
+
+        // ✅✅ 적용 규칙:
+        // GAME_PHASE(ALIENKILL) : stage="result"만 (타이머/대기 로직 X)
+        if (phase === "ALIENKILL") {
+          // 혹시 남아있는 result 타이머(기존 4초) 충돌 방지
+          this.clearNightResultTimer();
+
+          store.setPendingStage?.(null);
+          if (store.currentStage !== "result") store.setStage("result");
+          return;
+        }
+
         // ✅ DAY/DEFENSE 처리
         const phaseToStage = {
-          DAY: "morning",
           DEFENSE: "ai",
         };
         const nextStage = phaseToStage[phase];
@@ -326,10 +342,6 @@ class GameService {
         return;
       }
 
-      /**
-       * ✅ AI_RESULT
-       * - payload가 data 래핑이 아니라 "루트"에 executionUser/summary가 있음 케이스 대응
-       */
       case "AI_RESULT": {
         const payload =
           data && typeof data === "object"
@@ -349,12 +361,6 @@ class GameService {
         return;
       }
 
-      /**
-       * ✅ PLAYER_DEATH
-       * - EXECUTION("AI 판결문...") : 사망 처리만, 화면 변화 없음
-       * - PIRATEKILL : pirateResult (stage="pirate") 4초
-       * - 그 외 : nightResult (stage="result") 4초
-       */
       case "PLAYER_DEATH": {
         const scenario = String(data?.Scenario ?? "").trim();
         const reason = String(data?.reason ?? "").trim();
@@ -391,7 +397,19 @@ class GameService {
           return;
         }
 
-        // ✅ 일반 NightResult(ALIENKILL / null 등)
+        // ✅✅ 적용 규칙:
+        // PLAYER_DEATH(ALIENKILL) : 데이터만 store.setNightResult (stage 변경 X)
+        if (reason === "ALIENKILL") {
+          this.clearNightResultTimer(); // 혹시 이전 타이머가 남아있다면 충돌 방지
+          store.setNightResult?.({
+            scenario,
+            reason: "ALIENKILL",
+            userId: deadId || null,
+          });
+          return;
+        }
+
+        // ✅ 일반 NightResult(ALIENKILL 외) : 기존대로 result 4초 유지
         this.clearNightResultTimer();
         store.setNightResult?.({
           scenario,
