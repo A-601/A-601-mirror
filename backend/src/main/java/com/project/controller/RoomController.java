@@ -76,8 +76,9 @@ public class RoomController {
 
     @Operation(summary = "방 정보 조회")
     @GetMapping("/rooms/info/{roomId}")
-    public ResponseEntity<RoomDetailResponse> getRoomInfo(@PathVariable String roomId) {
-        return ResponseEntity.ok(roomService.getRoomInfo(roomId));
+    public ResponseEntity<RoomDetailResponse> getRoomInfo(@PathVariable String roomId,
+          @AuthenticationPrincipal CustomUserDetails userDetails) {
+        return ResponseEntity.ok(roomService.getRoomInfo(roomId, userDetails.getUser()));
     }
 
     @Operation(summary = "방 참가")

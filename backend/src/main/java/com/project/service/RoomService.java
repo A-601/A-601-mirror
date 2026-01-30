@@ -17,6 +17,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import com.project.repository.RedisRoomRepository;
+import org.springframework.security.access.AccessDeniedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -190,9 +191,15 @@ public class RoomService {
         return RoomCheckJoinResponse.builder().canJoin(curr < info.getMaxUsers() && RoomStatus.WAITING.equals(info.getStatus())).build();
     }
 
-    public RoomDetailResponse getRoomInfo(String roomId) {
+    public RoomDetailResponse getRoomInfo(String roomId, User user) {
         RoomInfo info = redisRoomRepository.getRoomInfo(roomId);
         if (info == null) throw new IllegalArgumentException("해당 방 정보가 redis에 존재하지 않습니다.");
+
+        // 요청한 userId가 해당 방의 참가자인지 확인
+        if (String.valueOf(user.getId()) == null || redisRoomRepository.getPlayer(roomId, String.valueOf(user.getId())) == null) {
+            throw new AccessDeniedException("해당 방의 참가자가 아니어서 정보를 조회할 수 없습니다.");
+        }
+
         return RoomDetailResponse.builder()
                 .title(info.getTitle())
                 .maxUsers(info.getMaxUsers())
