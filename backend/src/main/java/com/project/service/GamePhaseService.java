@@ -110,10 +110,13 @@ public class GamePhaseService {
         } else if (RoomPhases.JUDGMENT.equals(state.getPhase())) {  // 밤 시간 설정
             nextPhase = RoomPhases.NIGHT;
             duration = 60000;
-        } else { // 낮 시간 설정
+        } else if (RoomPhases.NIGHT.equals(state.getPhase())) { // NIGHT 종료 -> ALIENKILL 짧은 페이즈
+            nextPhase = RoomPhases.ALIENKILL;
+            duration = 5000; // 10초
+        } else { // ALIENKILL 또는 기타에서 낮으로 전환
             nextPhase = RoomPhases.DAY;
             currentTurn++; // DAY로 돌아올 때 턴 증가
-            duration = 60000; // 5분
+            duration = 60000; // 1분
         }
 
         long now = System.currentTimeMillis();
@@ -128,13 +131,13 @@ public class GamePhaseService {
             .duration(duration)
             .build();
 
+        // 시간 업데이트 
         phaseStates.put(roomId, newState);
 
         // Redis RoomInfo 업데이트
         updateRoomInfoPhase(roomId, newState);
 
         broadcastPhaseUpdate(roomId, newState);
-        // Apply LiveKit permissions whenever phase changes (only DAY/NIGHT matter)
         applyLiveKitPermissionsForPhase(roomId, newState.getPhase());
         log.info("Phase changed in room {}: {} (Turn {})", roomId, nextPhase, newState.getCurrentTurn());
 
@@ -301,32 +304,15 @@ public class GamePhaseService {
                 GamePhaseData state = getPhaseState(roomId);
                 if (state == null) return;
                 if (isPhaseEnded(state)) {
-                    handlePhaseEnd(roomId, state);
+                    if(RoomPhases.NIGHT.equals(state.getPhase())) {
+                        processNightResults(roomId, state.getCurrentTurn());
+                    }
                     changePhase(roomId);
                 }
             } catch (Exception e) {
                 log.error("Error checking/updating phase for room {}", roomId, e);
             }
         });
-    }
-
-    private void handlePhaseEnd(String roomId, GamePhaseData state) {
-        log.info("Phase ended: {} in Room {}", state.getPhase(), roomId);
-
-        try {
-            switch (state.getPhase()) {
-                case JUDGMENT:
-                    // judgeService.executeJudgment(roomId);
-                    break;
-                case NIGHT:
-                    processNightResults(roomId, state.getCurrentTurn());
-                    break;
-                default:
-                    break;
-            }
-        } catch (Exception e) {
-            log.error("Error handling phase end for room {}", roomId, e);
-        }
     }
 
     /**
