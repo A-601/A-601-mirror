@@ -1,6 +1,6 @@
 // src/components/common/Header.jsx
 import { LogoutOutlined } from "@ant-design/icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import closeImg from "../../assets/close.webp";
@@ -20,6 +20,23 @@ export default function Header() {
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   const rightIconSrc = useMemo(() => (isHover ? openImg : closeImg), [isHover]);
+
+  // 최초 로그인 시 튜토리얼 체크
+  useEffect(() => {
+    const checkTutorial = async () => {
+      try {
+        const tutorialStatus = await authService.getTutorialStatus();
+        // tutorialViewed가 false면 최초 로그인이므로 모달 표시
+        if (tutorialStatus && !tutorialStatus.tutorialViewed) {
+          setIsTutorialOpen(true);
+        }
+      } catch (error) {
+        console.error("튜토리얼 상태 조회 실패:", error);
+      }
+    };
+
+    checkTutorial();
+  }, []);
 
   const goMain = () => {
     if (location.pathname !== "/main") navigate("/main");
@@ -67,7 +84,7 @@ export default function Header() {
           <button
             type="button"
             onClick={goMain}
-            // onDoubleClick={openTutorial}
+            onDoubleClick={openTutorial}
             className="select-none pointer-events-auto !-ml-8"
             aria-label="Go to main"
             style={{

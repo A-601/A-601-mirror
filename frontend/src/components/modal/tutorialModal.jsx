@@ -3,8 +3,7 @@ import ModalSquare from '../../components/mypage/modalSquare'
 export default function TutorialModal({ isOpen, onClose }) {
     if (!isOpen) return null
 
-    const videoId = "3qdfKrNc8qw"
-    const playlistId = "RD3qdfKrNc8qw"
+    const videoId = "XYAlAvIkv60"
 
     const buttonStyle = `
         w-[200px] h-[55px] rounded-[10px]
@@ -17,34 +16,38 @@ export default function TutorialModal({ isOpen, onClose }) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
-        <ModalSquare>
-            <div className="w-full flex flex-col items-center gap-[30px]">
+            {/* ModalSquare 내부의 padding을 무시하기 위해 overflow-hidden 추가 */}
+            <ModalSquare className="p-0 overflow-hidden rounded-[32px]">
+            <div className="w-full h-full flex flex-col">
 
-            {/* 유튜브 영상 */}
-            <div
-                className="relative w-full overflow-hidden rounded-xl bg-black"
+                {/* 영상 */}
+                <div
+                className="relative w-full overflow-hidden bg-black !mt-2"
                 style={{ paddingTop: "56.25%" }}
-            >
+                >
                 <iframe
-                className="absolute inset-0 h-full w-full"
-                src={`https://www.youtube.com/embed/${videoId}?list=${playlistId}&autoplay=1&mute=1&playsinline=1&rel=0`}
-                title="Tutorial video"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
+                    className="absolute inset-0 w-full h-full"
+                    src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&playsinline=1&rel=0`}
+                    title="Tutorial video"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
                 />
-            </div>
+                </div>
 
-            {/* 넘어가기 버튼 */}
-            <button
-                type="button"
-                className={`${buttonStyle} mt-[45px]`}
-                onClick={onClose}
-            >
-                넘어가기
-            </button>
+                {/* 버튼 */}
+                <div className="flex-1 flex items-center justify-center py-6">
+                <button
+                    type="button"
+                    className={buttonStyle}
+                    onClick={onClose}
+                >
+                    넘어가기
+                </button>
+                </div>
 
             </div>
-        </ModalSquare>
+            </ModalSquare>
+
         </div>
     )
 }

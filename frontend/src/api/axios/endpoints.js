@@ -21,6 +21,7 @@ export const ENDPOINTS = {
       LOGIN: "/api/users/login",
       SOCIAL_LOGIN: "/api/users/oauth/google",
       LOGOUT: "/api/users/logout",
+      TUTORIAL: "/api/users/tutorial",
     },
     PROFILE: {
       GET_PROFILE: "/api/users/me",
