@@ -6,6 +6,9 @@ const W_AUDIO = "__A601_BGM_AUDIO__";
 const W_TRACK = "__A601_BGM_TRACK__";
 const W_ARMED = "__A601_BGM_ARMED__";
 
+// ✅ 추가: "모달 열릴 때 재생 중이었는지" 기억
+const W_WAS_PLAYING = "__A601_BGM_WAS_PLAYING__";
+
 function getAudio() {
   if (!window[W_AUDIO]) {
     const a = new Audio();
@@ -15,6 +18,7 @@ function getAudio() {
     window[W_AUDIO] = a;
     window[W_TRACK] = null;
     window[W_ARMED] = false;
+    window[W_WAS_PLAYING] = false; // ✅ init
   }
   return window[W_AUDIO];
 }
@@ -45,7 +49,6 @@ function armAutoplayRetry() {
 async function switchTrack(trackKey, url) {
   const a = getAudio();
 
-  // 이미 같은 트랙이면: 중복 재생/리셋 금지
   if (window[W_TRACK] === trackKey) {
     if (a.paused) {
       try {
@@ -58,7 +61,6 @@ async function switchTrack(trackKey, url) {
     return;
   }
 
-  // 트랙 전환: 기존 즉시 중지 후 src 교체
   try {
     a.pause();
   } catch (_) {}
@@ -89,4 +91,33 @@ export function stopBgm() {
   a.pause();
   a.currentTime = 0;
   window[W_TRACK] = null;
+}
+
+// ✅ 추가: 모달 열릴 때 "재생 중이었으면" 멈추고 기억
+export function pauseBgmWithMemory() {
+  const a = getAudio();
+  // current track이 있고, 실제로 재생 중이면 true
+  const wasPlaying = !!window[W_TRACK] && !a.paused;
+  window[W_WAS_PLAYING] = wasPlaying;
+
+  try {
+    a.pause();
+  } catch (_) {}
+}
+
+// ✅ 추가: 모달 닫힐 때 "열릴 때 재생 중이었으면" 재개
+export async function resumeBgmIfWasPlaying() {
+  const a = getAudio();
+
+  if (!window[W_WAS_PLAYING]) return;
+  if (!window[W_TRACK]) return; // 트랙 자체가 없으면 재개 불가
+
+  try {
+    if (a.paused) await a.play();
+  } catch (e) {
+    console.warn("BGM resume blocked:", e);
+    armAutoplayRetry();
+  } finally {
+    window[W_WAS_PLAYING] = false; // ✅ 1회성 플래그 정리
+  }
 }
