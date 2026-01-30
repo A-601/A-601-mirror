@@ -1,5 +1,5 @@
-// src/api/axios/index.js 
-import { api } from './instance'
-import { setupInterceptors } from './interceptors'
+// src/api/axios/index.js
+import { api } from "./instance";
+import { setupInterceptors } from "./interceptors";
 
-export default setupInterceptors(api)
+export default setupInterceptors(api);

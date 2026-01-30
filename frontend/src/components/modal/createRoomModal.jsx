@@ -1,184 +1,201 @@
-import { useState, useEffect } from "react"
-import { useNavigate } from "react-router-dom"
-import { mainManagers } from "../../hooks/main/mainManager"
-import { useRoomStore } from "../../store"
+// src/components/modal/createRoomModal.jsx
+import { message } from "antd";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+import { mainManagers, useJoinRoomFlow } from "../../hooks/main/mainManager";
+import { useRoomStore } from "../../store";
 
 export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
-  const navigate = useNavigate()
-  const setJoinInfo = useRoomStore((s) => s.setJoinInfo)
+  const navigate = useNavigate();
+  const setJoinInfo = useRoomStore((s) => s.setJoinInfo);
 
-  const [roomName, setRoomName] = useState("")
-  const [roomCapacity, setRoomCapacity] = useState(6)
-  const [isPrivate, setIsPrivate] = useState(false)
-  const [pin, setPin] = useState("")
+  const joinFlow = useJoinRoomFlow({
+    navigate,
+    messageApi: message,
+    setJoinInfo,
+  });
 
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [error, setError] = useState("")
+  const [roomName, setRoomName] = useState("");
+  const [roomCapacity, setRoomCapacity] = useState(6);
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [pin, setPin] = useState("");
 
-  const [titleCheckLoading, setTitleCheckLoading] = useState(false)
-  const [isTitleDuplicate, setIsTitleDuplicate] = useState(false)
-  const [titleCheckMsg, setTitleCheckMsg] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
-  const capacityOptions = [
-    { value: 6, label: "6" },
-    { value: 8, label: "8" },
-  ]
+  const [titleCheckLoading, setTitleCheckLoading] = useState(false);
+  const [isTitleDuplicate, setIsTitleDuplicate] = useState(false);
+  const [titleCheckMsg, setTitleCheckMsg] = useState("");
 
-  const resetTitleCheck = () => {
-    setTitleCheckLoading(false)
-    setIsTitleDuplicate(false)
-    setTitleCheckMsg("")
-  }
+  const capacityOptions = useMemo(
+    () => [
+      { value: 6, label: "6" },
+      { value: 8, label: "8" },
+    ],
+    [],
+  );
 
-  const handleClose = () => {
-    setRoomName("")
-    setRoomCapacity(6)
-    setIsPrivate(false)
-    setPin("")
-    setError("")
-    setIsSubmitting(false)
-    resetTitleCheck()
-    onClose?.()
-  }
+  const titleTrimmed = useMemo(() => String(roomName ?? "").trim(), [roomName]);
+  const isTitleTooShort = useMemo(
+    () => titleTrimmed.length > 0 && titleTrimmed.length < 2,
+    [titleTrimmed],
+  );
+
+  const resetTitleCheck = useCallback(() => {
+    setTitleCheckLoading(false);
+    setIsTitleDuplicate(false);
+    setTitleCheckMsg("");
+  }, []);
+
+  const handleClose = useCallback(() => {
+    setRoomName("");
+    setRoomCapacity(6);
+    setIsPrivate(false);
+    setPin("");
+    setError("");
+    setIsSubmitting(false);
+    resetTitleCheck();
+    onClose?.();
+  }, [onClose, resetTitleCheck]);
 
   // 방 이름 입력 시 중복 체크
   useEffect(() => {
-    if (!isOpen) return
+    if (!isOpen) return;
 
-    const t = String(roomName ?? "").trim()
+    const t = titleTrimmed;
 
     if (!t) {
-      resetTitleCheck()
-      return
+      resetTitleCheck();
+      return;
     }
 
     if (t.length < 2) {
-      setTitleCheckLoading(false)
-      setIsTitleDuplicate(false)
-      setTitleCheckMsg("방 이름을 2자 이상 입력해주세요.")
-      return
+      setTitleCheckLoading(false);
+      setIsTitleDuplicate(false);
+      setTitleCheckMsg("방 이름을 2자 이상 입력해주세요.");
+      return;
     }
 
-    setTitleCheckLoading(true)
-    setTitleCheckMsg("")
+    setTitleCheckLoading(true);
+    setTitleCheckMsg("");
 
     const timer = setTimeout(async () => {
       try {
-        const dup = await mainManagers.checkRoomTitleDuplicate(t)
-        setIsTitleDuplicate(dup)
-        setTitleCheckMsg(dup ? "이미 사용 중인 방 이름입니다." : "사용 가능한 방 이름입니다.")
+        const dup = await mainManagers.checkRoomTitleDuplicate(t);
+        setIsTitleDuplicate(dup);
+        setTitleCheckMsg(
+          dup ? "이미 사용 중인 방 이름입니다." : "사용 가능한 방 이름입니다.",
+        );
       } catch (err) {
-        setIsTitleDuplicate(false)
-        setTitleCheckMsg(err?.message || "방 이름 중복 확인에 실패했습니다.")
+        setIsTitleDuplicate(false);
+        setTitleCheckMsg(err?.message || "방 이름 중복 확인에 실패했습니다.");
       } finally {
-        setTitleCheckLoading(false)
+        setTitleCheckLoading(false);
       }
-    }, 500)
+    }, 500);
 
-    return () => clearTimeout(timer)
-  }, [roomName, isOpen])
+    return () => clearTimeout(timer);
+  }, [isOpen, titleTrimmed, resetTitleCheck]);
 
-  const buildPayloadStrict = () => {
-    const title = String(roomName ?? "").trim()
-    const maxUsers = Number.parseInt(String(roomCapacity), 10)
-    const privateFlag = Boolean(isPrivate)
-    const pinStr = String(pin ?? "").trim()
+  const buildPayloadStrict = useCallback(() => {
+    const title = titleTrimmed;
+    const maxUsers = Number.parseInt(String(roomCapacity), 10);
+    const privateFlag = Boolean(isPrivate);
+    const pinStr = String(pin ?? "").trim();
 
-    if (!title) throw new Error("방 제목(title)은 필수입니다.")
-    if (!Number.isInteger(maxUsers)) throw new Error("방 정원(maxUsers)은 정수여야 합니다.")
-    if (![6, 8].includes(maxUsers)) throw new Error("방 정원(maxUsers)은 6 또는 8이어야 합니다.")
+    if (!title) throw new Error("방 제목(title)은 필수입니다.");
+    if (title.length < 2) throw new Error("방 이름은 2자 이상 입력해주세요.");
+
+    if (!Number.isInteger(maxUsers))
+      throw new Error("방 정원(maxUsers)은 정수여야 합니다.");
+    if (![6, 8].includes(maxUsers))
+      throw new Error("방 정원(maxUsers)은 6 또는 8이어야 합니다.");
 
     if (privateFlag) {
-      if (!pinStr) throw new Error("비공개방(isPrivate=true)일 때 pin은 필수입니다.")
-      if (!/^\d{4}$/.test(pinStr)) throw new Error("PIN은 숫자 4자리로 입력해주세요.")
-      return { title, maxUsers, isPrivate: privateFlag, pin: pinStr }
+      if (!pinStr)
+        throw new Error("비공개방(isPrivate=true)일 때 pin은 필수입니다.");
+      if (!/^\d{4}$/.test(pinStr))
+        throw new Error("PIN은 숫자 4자리로 입력해주세요.");
+      return { title, maxUsers, isPrivate: privateFlag, pin: pinStr };
     }
 
-    return { title, maxUsers, isPrivate: privateFlag }
-  }
+    return { title, maxUsers, isPrivate: privateFlag };
+  }, [titleTrimmed, roomCapacity, isPrivate, pin]);
 
-  const autoJoinAfterCreate = async (roomId, passwordForJoin = "") => {
-    if (!roomId) throw new Error("생성된 roomId가 없습니다.")
+  const handleSubmit = useCallback(
+    async (e) => {
+      e.preventDefault();
+      setError("");
 
-    // 1) 참가 가능 여부 체크
-    const check = await mainManagers.checkCanJoin(roomId)
-    if (!check?.canJoin) throw new Error("현재 참가할 수 없는 방입니다.")
-
-    // 2) 참가 정보 요청
-    const res = await mainManagers.joinRoom({ roomId, password: passwordForJoin })
-
-    if (res?.message !== "참가 성공") {
-      throw new Error(res?.message || "참가할 수 없습니다.")
-    }
-
-    // 3) zustand 저장
-    setJoinInfo({
-      roomId: res.roomId,
-      liveKitUrl: res.liveKitUrl,
-      token: res.token,
-    })
-
-    // 4) 로비로 이동
-    navigate(`/lobby/${res.roomId}`)
-  }
-
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    setError("")
-
-    let payload
-    try {
-      payload = buildPayloadStrict()
-    } catch (err) {
-      setError(err?.message || "입력값이 올바르지 않습니다.")
-      return
-    }
-
-    setIsSubmitting(true)
-    try {
-      // 제출 직전 최종 중복 체크
-      const dup = await mainManagers.checkRoomTitleDuplicate(payload.title)
-      if (dup) {
-        setIsTitleDuplicate(true)
-        setTitleCheckMsg("이미 사용 중인 방 이름입니다.")
-        setError("이미 사용 중인 방 이름입니다.")
-        return
+      let payload;
+      try {
+        payload = buildPayloadStrict();
+      } catch (err) {
+        setError(err?.message || "입력값이 올바르지 않습니다.");
+        return;
       }
 
-      // 1) 방 생성
-      const created = await mainManagers.createRoom(payload)
+      setIsSubmitting(true);
+      try {
+        // 제출 직전 최종 중복 체크
+        const dup = await mainManagers.checkRoomTitleDuplicate(payload.title);
+        if (dup) {
+          setIsTitleDuplicate(true);
+          setTitleCheckMsg("이미 사용 중인 방 이름입니다.");
+          setError("이미 사용 중인 방 이름입니다.");
+          return;
+        }
 
-      // created에서 roomId 추출(백엔드 응답 형태에 맞게 방어적으로)
-      const createdRoomId =
-        created?.roomId ?? created?.result?.roomId ?? created?.data?.roomId ?? created?.id
+        // 1) 방 생성
+        const created = await mainManagers.createRoom(payload);
 
-        const passwordForJoin = payload.isPrivate ? payload.pin : ""
+        const createdRoomId =
+          created?.roomId ??
+          created?.result?.roomId ??
+          created?.data?.roomId ??
+          created?.id;
 
-      // 2) 생성 직후 로비 접속(JoinBtn 동일 플로우)
-      await autoJoinAfterCreate(createdRoomId, passwordForJoin)
+        if (!createdRoomId) throw new Error("생성된 roomId가 없습니다.");
 
-      // 3) 목록 갱신용 콜백은 필요하면 호출(로비로 이동하니 의미는 적지만 유지 가능)
-      onCreated?.(created)
+        // 2) 생성 직후 참가(공통 join flow 사용)
+        const passwordForJoin = payload.isPrivate ? payload.pin : "";
+        const joinRes = await joinFlow({
+          roomId: createdRoomId,
+          password: passwordForJoin,
+        });
 
-      // 4) 모달 닫기(이동 전에 닫아도 되고, 이동 후라도 상관 없음)
-      handleClose()
-    } catch (err) {
-      setError(err?.message || "방 생성 실패")
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
+        if (!joinRes?.ok) {
+          setError("방 생성 후 참가에 실패했습니다.");
+          return;
+        }
 
-  if (!isOpen) return null
+        onCreated?.(created);
+        handleClose();
+      } catch (err) {
+        setError(err?.message || "방 생성 실패");
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [buildPayloadStrict, joinFlow, onCreated, handleClose],
+  );
+
+  if (!isOpen) return null;
 
   const inputBgStyle =
-    "bg-[#0c0713]/60 backdrop-blur-sm rounded-[10px] border border-[#ff0000]/30 shadow-inner focus:border-[#ff0000]/60 focus:shadow-[0_0_10px_rgba(255,0,0,0.3)] outline-none transition-all"
-  const labelStyle = "w-[100px] font-normal text-white text-[22px] text-left"
-  const inputWidthStyle = "w-[380px]"
+    "bg-[#0c0713]/60 backdrop-blur-sm rounded-[10px] border border-[#ff0000]/30 shadow-inner focus:border-[#ff0000]/60 focus:shadow-[0_0_10px_rgba(255,0,0,0.3)] outline-none transition-all";
+  const labelStyle = "w-[100px] font-normal text-white text-[22px] text-left";
+  const inputWidthStyle = "w-[380px]";
   const buttonBaseStyle =
-    "w-[182px] h-[54px] rounded-[10px] border border-[#ff0000]/20 font-medium text-[22px] transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]"
+    "w-[182px] h-[54px] rounded-[10px] border border-[#ff0000]/20 font-medium text-[22px] transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]";
 
-  const submitDisabled = isSubmitting || titleCheckLoading || isTitleDuplicate
+  const submitDisabled =
+    isSubmitting ||
+    titleCheckLoading ||
+    isTitleDuplicate ||
+    !titleTrimmed ||
+    isTitleTooShort;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
@@ -186,7 +203,10 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
         className="relative bg-[#0c0713e6] rounded-[24px] border border-[#ff0000] shadow-[0px_0px_40px_rgba(83,7,14,0.6)] p-[40px] flex flex-col items-center justify-center"
         style={{ width: "700px", height: "600px" }}
       >
-        <form onSubmit={handleSubmit} className="flex flex-col gap-[18px] items-center w-full">
+        <form
+          onSubmit={handleSubmit}
+          className="flex flex-col gap-[18px] items-center w-full"
+        >
           {/* title */}
           <div className="flex items-center justify-center w-full gap-[20px]">
             <label className={labelStyle}>방 이름</label>
@@ -205,9 +225,9 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
               className={`w-[500px] text-left text-[14px] ${
                 titleCheckLoading
                   ? "text-[#ffffff66]"
-                  : isTitleDuplicate
-                  ? "text-[#ff6b6b]"
-                  : "text-[#7CFF7C]"
+                  : isTitleDuplicate || isTitleTooShort
+                    ? "text-[#ff6b6b]"
+                    : "text-[#7CFF7C]"
               }`}
             >
               {titleCheckLoading ? "중복 확인 중..." : titleCheckMsg}
@@ -241,7 +261,7 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
             <span className={labelStyle}>잠금</span>
             <div className="flex gap-[16px] w-[380px]">
               {["공개", "비공개"].map((type) => {
-                const selected = type === "비공개" ? isPrivate : !isPrivate
+                const selected = type === "비공개" ? isPrivate : !isPrivate;
                 return (
                   <button
                     key={type}
@@ -256,7 +276,7 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
                   >
                     {type}
                   </button>
-                )
+                );
               })}
             </div>
           </div>
@@ -280,7 +300,11 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
             />
           </div>
 
-          {!!error && <div className="w-full text-center text-[16px] text-[#ff6b6b]">{error}</div>}
+          {!!error && (
+            <div className="w-full text-center text-[16px] text-[#ff6b6b]}">
+              {error}
+            </div>
+          )}
 
           <div className="flex justify-center gap-[30px] mt-[10px]">
             <button
@@ -297,11 +321,15 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
               disabled={submitDisabled}
               className="w-[160px] h-[56px] rounded-[10px] border border-solid border-[#ff1c1c] bg-gradient-to-b from-[#ff0000] via-[#890309] to-[#0c0713] text-white text-[22px] font-medium shadow-[0px_0px_20px_#f87474] disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isSubmitting ? "생성중..." : titleCheckLoading ? "확인중..." : "생성완료"}
+              {isSubmitting
+                ? "생성중..."
+                : titleCheckLoading
+                  ? "확인중..."
+                  : "생성완료"}
             </button>
           </div>
         </form>
       </div>
     </div>
-  )
+  );
 }
