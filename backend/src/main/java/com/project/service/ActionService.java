@@ -238,29 +238,33 @@ public class ActionService {
         if (roomInfo == null || roomInfo.getPhase() == null || !RoomPhases.NIGHT.equals(roomInfo.getPhase())) return;
 
         int currentTurn = roomInfo.getCurrentTurn();
+        Map<String, RoomAction> actions = redisRoomRepository.getActions(roomId, currentTurn);
+        RoomAction prev = (actions == null) ? null : actions.get(userId);
+        boolean confirmed = false;
+        if (prev != null && prev.getTargetUserId() != null && prev.getTargetUserId().equals(targetUserId)) {
+            confirmed = true; 
+        }
 
-        // Save Action
         RoomAction action = RoomAction.builder()
-            .userId(userId)
-            .role(RoleStatus.ALIEN.name())
-            .targetUserId(targetUserId)
-            .build();
+                .userId(userId)
+                .role(RoleStatus.ALIEN.name())
+                .targetUserId(targetUserId)
+                .build();
         redisRoomRepository.saveAction(roomId, currentTurn, action);
 
-        // Notify All Aliens
         AlienPickResponse response = AlienPickResponse.builder()
                 .type(MessageType.ALIEN_PICK)
                 .data(AlienPickResponse.AlienPickData.builder()
                         .userId(userId)
                         .targetUserId(targetUserId)
-                        .confirmed(true)
+                        .confirmed(confirmed)
                         .build())
                 .build();
 
         Map<String, RoomPlayer> allPlayers = redisRoomRepository.getAllPlayers(roomId);
+        if (allPlayers == null) return;
         for (RoomPlayer p : allPlayers.values()) {
             if (RoleStatus.ALIEN.name().equals(p.getRole())) {
-                // 각 Alien의 개인 채널로 전송 (userId 기반)
                 roomBroadcastService.sendAlienPick(roomId, p.getUserId(), response);
             }
         }
