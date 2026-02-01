@@ -46,8 +46,8 @@ public class AiJudgeService {
                 roomId, day, userId, message);
 
         // 0. 변론 내용 검증
-        if (message == null) {
-            log.warn("⚠️ [AiJudge] 변론 내용이 null - 빈 문자열로 대체");
+        if (message == null || "변론 없음".equals(message.trim())) {
+            log.warn("⚠️ [AiJudge] 변론 내용이 없음/기본값 - 빈 문자열로 대체 (userId: {})", userId);
             message = "";
         }
 
@@ -76,6 +76,13 @@ public class AiJudgeService {
      * 판결 프로세스 트리거(중복 방지 포함)
      */
     public void tryTriggerJudgement(String roomId, Integer day) {
+        // 0. Grace Period: 네트워크 지연을 고려하여 1.5초 대기 후 집계 시작
+        try {
+            Thread.sleep(1500);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+
         // 1. 이미 결과가 있는지 확인 (멱등성)
         if (redisJudgeRepository.getResult(roomId, day) != null) {
             log.warn("⚠️ [AiJudge] 이미 판결 결과가 존재합니다. 트리거 중단. - roomId: {}, day: {}", roomId, day);
@@ -212,6 +219,7 @@ public class AiJudgeService {
             // 7. 결과 저장
             redisJudgeRepository.saveResult(roomId, day, response);
             log.info("💾 [AiJudge] 판결 결과 Redis 저장 완료");
+            log.info("📜 [AiJudge] 판결문 요약: {}", response.getSummary());
 
             // 8. 결과 브로드캐스트 (AIRESULT Spec 반영)
             // {
