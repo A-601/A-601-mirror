@@ -135,9 +135,30 @@ const LobbyVideoGrid = memo(
     const securityUid = String(securityTargetUserId ?? "").trim();
 
     const isMorning = theme === "morning" || theme === "blue";
+    const isNight = theme === "night" || theme === "purple";
+
+    // ✅ WAITING 박스 테두리/톤 변경 (morning / night / default-red)
     const emptyBorder = isMorning
-      ? "rgba(0,163,255,0.40)"
-      : "var(--color-red-dim)";
+      ? "rgba(255, 159, 28, 0.55)"
+      : isNight
+        ? "rgba(168,85,247,0.45)"
+        : "var(--color-red-dim)";
+
+    const emptyBg = isMorning
+      ? "rgba(255,255,255,0.55)"
+      : isNight
+        ? "rgba(10, 6, 18, 0.52)"
+        : "rgba(0,0,0,0.25)";
+
+    const emptyText = isMorning
+      ? "rgba(35,35,35,0.65)"
+      : isNight
+        ? "rgba(245,233,255,0.62)"
+        : "rgba(255,255,255,0.55)";
+
+    const emptyShadow = isNight
+      ? "0 0 18px rgba(76,29,149,0.20), inset 0 0 22px rgba(168,85,247,0.10)"
+      : "none";
 
     return (
       <div
@@ -209,7 +230,7 @@ const LobbyVideoGrid = memo(
               cctvIsAlien={Boolean(cctvResultAlien)}
               isAllyAlien={isAllyAlien}
               isSecurityPicked={isSecurityPicked}
-              theme={theme} // ✅ 추가
+              theme={theme} // ✅ morning/night 반영
             />
           );
         })}
@@ -219,16 +240,17 @@ const LobbyVideoGrid = memo(
             key={`empty-${idx}`}
             className="font-ui"
             style={{
-              background: "rgba(0, 0, 0, 0.25)",
+              background: emptyBg,
               borderRadius: 8,
-              border: `2px dashed ${emptyBorder}`, // ✅ 테마 반영
+              border: `2px dashed ${emptyBorder}`,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              color: "rgba(255,255,255,0.55)",
+              color: emptyText,
               fontSize: 14,
               letterSpacing: 0.4,
               fontFamily: '"Orbitron", "Noto Sans KR", sans-serif',
+              boxShadow: emptyShadow,
             }}
           >
             WAITING...

@@ -44,14 +44,17 @@ const ROLE_MAP = {
 
 const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-export default function Roll({ roleType = "HUMAN", onClose }) {
+export default function Roll({ roleType = "HUMAN", onClose, theme = "red" }) {
+  const isMorning = theme === "morning" || theme === "blue";
+  const isPurple = theme === "purple" || theme === "night" || theme === "dark";
+
   const role = useMemo(() => ROLE_MAP[roleType], [roleType]);
   if (!role) return null;
 
   const chosenImageRef = useRef(null);
   const chosenRoleRef = useRef(null);
 
-  // ✅ 역할 변경될 때만 랜덤 이미지 고정 (기존 기능 유지)
+  // ✅ 역할 변경될 때만 랜덤 이미지 고정
   if (chosenRoleRef.current !== roleType) {
     chosenRoleRef.current = roleType;
     chosenImageRef.current = pickRandom(role.images);
@@ -59,7 +62,7 @@ export default function Roll({ roleType = "HUMAN", onClose }) {
 
   const imageSrc = chosenImageRef.current;
 
-  // ✅ ESC 닫기 (기존 기능 유지)
+  // ✅ ESC 닫기
   useEffect(() => {
     if (!onClose) return;
 
@@ -72,7 +75,6 @@ export default function Roll({ roleType = "HUMAN", onClose }) {
 
   return (
     <>
-      {/* ✅ A-601 Terminal 스타일 (DeviceSettingModal과 톤 통일) */}
       <style>{`
         .a601-roll-overlay{
           position: fixed;
@@ -87,7 +89,13 @@ export default function Roll({ roleType = "HUMAN", onClose }) {
         .a601-roll-backdrop{
           position:absolute;
           inset:0;
-          background: rgba(0,0,0,0.78);
+          background: ${
+            isMorning
+              ? "rgba(0,0,0,0.55)"
+              : isPurple
+                ? "rgba(0,0,0,0.86)"
+                : "rgba(0,0,0,0.78)"
+          };
           backdrop-filter: blur(10px);
         }
 
@@ -98,12 +106,38 @@ export default function Roll({ roleType = "HUMAN", onClose }) {
           height: 601px;
           max-height: calc(100vh - 36px);
 
-          background: var(--color-panel-metal, #1a1010);
-          border: 4px solid #331111;
-          border-image: linear-gradient(to bottom right, #662222, #220505, #662222) 1;
-          box-shadow:
-            inset 0 0 50px rgba(0,0,0,0.8),
-            0 0 30px rgba(255,0,0,0.15);
+          background: ${
+            isMorning
+              ? "rgba(255,255,255,0.88)"
+              : isPurple
+                ? "rgba(12, 7, 19, 0.92)"
+                : "var(--color-panel-metal, #1a1010)"
+          };
+
+          border: 4px solid ${
+            isMorning
+              ? "rgba(255,159,28,0.55)"
+              : isPurple
+                ? "rgba(168, 85, 247, 0.55)"
+                : "#331111"
+          };
+
+          border-image: ${
+            isMorning
+              ? "linear-gradient(to bottom right, rgba(255,209,102,0.75), rgba(255,255,255,0.95), rgba(255,159,28,0.70)) 1"
+              : isPurple
+                ? "linear-gradient(to bottom right, rgba(168,85,247,0.75), rgba(255,255,255,0.08), rgba(88,28,135,0.85)) 1"
+                : "linear-gradient(to bottom right, #662222, #220505, #662222) 1"
+          };
+
+          box-shadow: ${
+            isMorning
+              ? "inset 0 0 40px rgba(0,0,0,0.06), 0 18px 42px rgba(0,0,0,0.16), 0 0 26px rgba(255,159,28,0.14)"
+              : isPurple
+                ? "inset 0 0 60px rgba(0,0,0,0.85), 0 18px 50px rgba(0,0,0,0.55), 0 0 34px rgba(168,85,247,0.16)"
+                : "inset 0 0 50px rgba(0,0,0,0.8), 0 0 30px rgba(255,0,0,0.15)"
+          };
+
           padding: 18px;
           display: flex;
           flex-direction: column;
@@ -116,9 +150,27 @@ export default function Roll({ roleType = "HUMAN", onClose }) {
           position: absolute;
           width: 15px;
           height: 15px;
-          background: #220505;
-          border: 2px solid #552222;
-          box-shadow: inset 2px 2px 5px rgba(0,0,0,0.8);
+
+          background: ${
+            isMorning
+              ? "rgba(255,255,255,0.95)"
+              : isPurple
+                ? "rgba(18, 10, 28, 0.95)"
+                : "#220505"
+          };
+
+          border: 2px solid ${
+            isMorning
+              ? "rgba(255,159,28,0.40)"
+              : isPurple
+                ? "rgba(168,85,247,0.35)"
+                : "#552222"
+          };
+
+          box-shadow: inset 2px 2px 5px ${
+            isMorning ? "rgba(0,0,0,0.12)" : "rgba(0,0,0,0.8)"
+          };
+
           top: 10px;
         }
         .a601-roll-terminal::before{ left: 10px; }
@@ -130,27 +182,71 @@ export default function Roll({ roleType = "HUMAN", onClose }) {
           align-items: flex-end;
           gap: 12px;
           padding-bottom: 10px;
-          border-bottom: 2px solid rgba(255,0,0,0.2);
+          border-bottom: 2px solid ${
+            isMorning
+              ? "rgba(255,159,28,0.22)"
+              : isPurple
+                ? "rgba(168,85,247,0.22)"
+                : "rgba(255,0,0,0.2)"
+          };
         }
 
         .a601-roll-title{
           margin:0;
           font-size: 1.35rem;
-          color: var(--color-neon-white, #fff0f0);
-          text-shadow: 0 0 15px rgba(255,0,0,0.75);
+          color: ${
+            isMorning
+              ? "#111"
+              : isPurple
+                ? "rgba(245,240,255,0.92)"
+                : "var(--color-neon-white, #fff0f0)"
+          };
+
+          text-shadow: ${
+            isMorning
+              ? "0 1px 0 rgba(255,255,255,0.55), 0 0 16px rgba(255,159,28,0.22), 0 0 26px rgba(255,209,102,0.18)"
+              : isPurple
+                ? "0 0 18px rgba(168,85,247,0.28), 0 0 44px rgba(88,28,135,0.18)"
+                : "0 0 15px rgba(255,0,0,0.75)"
+          };
+
           letter-spacing: 1px;
           font-family: "Orbitron","Noto Sans KR",sans-serif;
         }
 
         .a601-roll-close{
           padding: 10px 12px;
-          background: linear-gradient(to bottom, #331111, #110505);
-          border: 2px solid #552222;
-          border-bottom: 4px solid #000;
-          color: #fff;
+
+          background: ${
+            isMorning
+              ? "linear-gradient(to bottom, rgba(255,209,102,0.60), rgba(255,255,255,0.92))"
+              : isPurple
+                ? "linear-gradient(to bottom, rgba(40,18,60,0.95), rgba(10,5,20,0.95))"
+                : "linear-gradient(to bottom, #331111, #110505)"
+          };
+
+          border: 2px solid ${
+            isMorning
+              ? "rgba(255,159,28,0.55)"
+              : isPurple
+                ? "rgba(168,85,247,0.55)"
+                : "#552222"
+          };
+
+          border-bottom: 4px solid rgba(0,0,0, ${isMorning ? "0.22" : "1"});
+
+          color: ${isMorning ? "#111" : "rgba(245,240,255,0.92)"};
           font-size: 0.9rem;
           cursor: pointer;
-          box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+
+          box-shadow: ${
+            isMorning
+              ? "0 8px 16px rgba(0,0,0,0.12), 0 0 16px rgba(255,159,28,0.10)"
+              : isPurple
+                ? "0 10px 22px rgba(0,0,0,0.55), 0 0 22px rgba(168,85,247,0.12)"
+                : "0 5px 10px rgba(0,0,0,0.5)"
+          };
+
           transition: 0.1s;
           user-select:none;
           white-space:nowrap;
@@ -158,7 +254,13 @@ export default function Roll({ roleType = "HUMAN", onClose }) {
         .a601-roll-close:active{
           transform: translateY(4px);
           border-bottom-width: 2px;
-          box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+          box-shadow: ${
+            isMorning
+              ? "0 3px 8px rgba(0,0,0,0.12), 0 0 10px rgba(255,159,28,0.10)"
+              : isPurple
+                ? "0 6px 14px rgba(0,0,0,0.55), 0 0 14px rgba(168,85,247,0.10)"
+                : "0 2px 5px rgba(0,0,0,0.5)"
+          };
         }
 
         .a601-roll-body{
@@ -173,26 +275,33 @@ export default function Roll({ roleType = "HUMAN", onClose }) {
           display:flex;
           flex-direction:column;
           align-items:center;
-          gap: 10px;
-          padding-top: 6px;
         }
 
         .a601-roll-roleName{
-          color: #fff;
+          color: ${isMorning ? "#111" : "rgba(245,240,255,0.92)"};
           font-size: 40px;
           font-weight: 700;
           letter-spacing: 1px;
-          text-shadow: 0 0 14px rgba(255,0,0,0.35);
+
+          text-shadow: ${
+            isMorning
+              ? "0 1px 0 rgba(255,255,255,0.55), 0 0 18px rgba(255,159,28,0.20)"
+              : isPurple
+                ? "0 0 18px rgba(168,85,247,0.22), 0 0 44px rgba(88,28,135,0.16)"
+                : "0 0 14px rgba(255,0,0,0.35)"
+          };
+
           font-family: "Orbitron","Noto Sans KR",sans-serif;
         }
 
         .a601-roll-imageFrame{
           width: 180px;
-          height: 260px;
+          height: 200px;
           display:flex;
           align-items:center;
           justify-content:center;
           overflow:hidden;
+          filter: ${isPurple ? "drop-shadow(0 10px 18px rgba(0,0,0,0.6))" : "none"};
         }
 
         .a601-roll-image{
@@ -211,15 +320,38 @@ export default function Roll({ roleType = "HUMAN", onClose }) {
         }
 
         .a601-roll-section{
-          background: rgba(20,0,0,0.6);
-          border: 1px solid rgba(255,0,0,0.9);
-          box-shadow: inset 0 0 30px rgba(255,0,0,0.2), 0 0 20px rgba(255,0,0,0.08);
+          background: ${
+            isMorning
+              ? "rgba(255,255,255,0.72)"
+              : isPurple
+                ? "rgba(18, 10, 28, 0.70)"
+                : "rgba(20,0,0,0.6)"
+          };
+
+          border: 1px solid ${
+            isMorning
+              ? "rgba(255,159,28,0.55)"
+              : isPurple
+                ? "rgba(168,85,247,0.45)"
+                : "rgba(255,0,0,0.9)"
+          };
+
+          box-shadow: ${
+            isMorning
+              ? "inset 0 0 26px rgba(255,159,28,0.10), 0 0 16px rgba(0,0,0,0.08)"
+              : isPurple
+                ? "inset 0 0 34px rgba(168,85,247,0.10), 0 0 18px rgba(0,0,0,0.35)"
+                : "inset 0 0 30px rgba(255,0,0,0.2), 0 0 20px rgba(255,0,0,0.08)"
+          };
+
           padding: 12px;
         }
 
         .a601-roll-sectionHead{
           font-size: 0.95rem;
-          color: rgba(255,255,255,0.85);
+          color: ${
+            isMorning ? "rgba(20,20,20,0.88)" : "rgba(245,240,255,0.85)"
+          };
           letter-spacing: 0.6px;
           font-weight: 800;
           margin-bottom: 6px;
@@ -227,7 +359,9 @@ export default function Roll({ roleType = "HUMAN", onClose }) {
         }
 
         .a601-roll-sectionText{
-          color: rgba(255,255,255,0.88);
+          color: ${
+            isMorning ? "rgba(25,25,25,0.82)" : "rgba(240,235,255,0.88)"
+          };
           font-size: 0.92rem;
           line-height: 1.5;
           opacity: 0.95;
@@ -249,14 +383,12 @@ export default function Roll({ roleType = "HUMAN", onClose }) {
         role="dialog"
         aria-modal="true"
         onMouseDown={(e) => {
-          // ✅ 바깥 클릭 닫기 (기존 기능 유지)
           if (e.target === e.currentTarget) onClose?.();
         }}
       >
         <div className="a601-roll-backdrop" />
 
         <div className="relative z-10 a601-roll-terminal">
-          {/* 헤더 */}
           <div className="a601-roll-header">
             <h2 className="a601-roll-title">ROLE ASSIGNMENT</h2>
             <button
@@ -265,12 +397,11 @@ export default function Roll({ roleType = "HUMAN", onClose }) {
               onClick={onClose}
               aria-label="닫기"
             >
-              ⛔ CLOSE
+              CLOSE
             </button>
           </div>
 
           <div className="a601-roll-body">
-            {/* 역할/이미지 */}
             <div className="a601-roll-role">
               <div className="a601-roll-roleName">{role.name}</div>
 
@@ -283,7 +414,6 @@ export default function Roll({ roleType = "HUMAN", onClose }) {
               </div>
             </div>
 
-            {/* 설명 */}
             <div className="a601-roll-sections">
               <div className="a601-roll-section">
                 <div className="a601-roll-sectionHead">[승리 조건]</div>

@@ -5,6 +5,9 @@ export default function Timer({
   initialSeconds = 60,
   onExpire,
   theme = "red",
+
+  // ✅ 추가
+  onTick,
 }) {
   const [sec, setSec] = useState(initialSeconds);
   const expiredRef = useRef(false);
@@ -26,6 +29,11 @@ export default function Timer({
     };
   }, [initialSeconds]);
 
+  // ✅ 추가: 남은 초를 상위에 통지
+  useEffect(() => {
+    onTick?.(sec);
+  }, [sec, onTick]);
+
   // ✅ 0초 도달 시 onExpire 1회 호출
   useEffect(() => {
     if (sec <= 0 && !expiredRef.current) {
@@ -40,20 +48,39 @@ export default function Timer({
   // ✅ 테마별 컬러 토큰
   const ui = useMemo(() => {
     const isMorning = theme === "morning" || theme === "blue";
+    const isNight = theme === "night" || theme === "purple";
 
-    return isMorning
-      ? {
-          border: "rgba(0, 163, 255, 0.55)",
-          bg: "rgba(0, 10, 18, 0.70)",
-          glow: "0 0 18px rgba(0,163,255,0.22)",
-          textShadow: "0 0 14px rgba(56,199,255,0.25)",
-        }
-      : {
-          border: "rgba(255, 0, 0, 0.60)",
-          bg: "rgba(12, 7, 19, 0.60)",
-          glow: "0 0 18px rgba(255,0,0,0.25)",
-          textShadow: "0 0 14px rgba(255,0,0,0.22)",
-        };
+    if (isMorning) {
+      return {
+        border: "rgba(255, 159, 28, 0.55)",
+        bg: "rgba(255, 255, 255, 0.55)",
+        glow: "0 10px 22px rgba(0,0,0,0.10), 0 0 18px rgba(255,159,28,0.18)",
+        text: "#1b1b1b",
+        textShadow:
+          "0 1px 0 rgba(255,255,255,0.70), 0 0 14px rgba(255,159,28,0.22)",
+      };
+    }
+
+    if (isNight) {
+      // 🌌 Night: deep purple horror (NightStage 테마와 매칭)
+      return {
+        border: "rgba(168, 85, 247, 0.55)", // neon violet
+        bg: "rgba(11, 6, 20, 0.72)", // deep purple metal
+        glow: "0 10px 26px rgba(0,0,0,0.55), 0 0 22px rgba(168,85,247,0.22), inset 0 0 18px rgba(76,29,149,0.18)",
+        text: "#f5e9ff",
+        textShadow:
+          "0 0 12px rgba(168,85,247,0.55), 0 0 22px rgba(76,29,149,0.45)",
+      };
+    }
+
+    // default: red
+    return {
+      border: "rgba(255, 0, 0, 0.60)",
+      bg: "rgba(12, 7, 19, 0.60)",
+      glow: "0 0 18px rgba(255,0,0,0.25)",
+      text: "#fff",
+      textShadow: "0 0 14px rgba(255,0,0,0.22)",
+    };
   }, [theme]);
 
   return (
@@ -62,7 +89,7 @@ export default function Timer({
     >
       <span
         className="text-[30px] font-semibold tracking-wider"
-        style={{ textShadow: ui.textShadow }}
+        style={{ textShadow: ui.textShadow, color: ui.text }}
       >
         {mm}:{ss}
       </span>
