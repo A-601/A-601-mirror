@@ -28,7 +28,7 @@ public class LiveKitService {
     private String liveKitUrl;
 
     @Getter
-    @Value("${livekit.url}")
+    @Value("${livekit.url.front}")
     private String liveKitUrlFront;
 
     public String createToken(String roomId, String userId, String name, String role) {
