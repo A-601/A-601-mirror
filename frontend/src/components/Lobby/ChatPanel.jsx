@@ -49,33 +49,62 @@ const ChatPanel = memo(
       [handleSend, disabled],
     );
 
+    const isMorning = theme === "morning" || theme === "blue";
+    const isNight = theme === "night" || theme === "purple";
+
     // ✅ 테마 토큰
     const vars = useMemo(() => {
-      const isMorning = theme === "morning" || theme === "blue";
       if (isMorning) {
         return {
-          "--panel-accent": "#00a3ff",
-          "--panel-accent-dim": "rgba(0,163,255,0.40)",
-          "--panel-accent-soft": "rgba(0,163,255,0.12)",
-          "--panel-accent-dark": "#0070b8",
+          "--panel-accent": "#ff9f1c",
+          "--panel-accent-dim": "rgba(255,159,28,0.55)",
+          "--panel-accent-soft": "rgba(255,209,102,0.18)",
+          "--panel-accent-dark": "#ff6f00",
+          "--panel-bg": "rgba(255,255,255,0.80)",
+          "--panel-bg-deep": "rgba(255,255,255,0.70)",
+          "--panel-text": "#1b1b1b",
+          "--panel-input-bg": "rgba(255,255,255,0.80)",
+          "--panel-input-text": "#1b1b1b",
         };
       }
+
+      if (isNight) {
+        // 🌌 Night: deep purple horror
+        return {
+          "--panel-accent": "#a855f7", // neon violet
+          "--panel-accent-dim": "rgba(168,85,247,0.45)",
+          "--panel-accent-soft": "rgba(76,29,149,0.22)",
+          "--panel-accent-dark": "#6d28d9",
+          "--panel-bg": "rgba(10, 6, 18, 0.88)", // deep purple-black
+          "--panel-bg-deep": "rgba(0,0,0,0.40)",
+          "--panel-text": "#f5e9ff",
+          "--panel-input-bg": "rgba(0,0,0,0.58)",
+          "--panel-input-text": "#f5e9ff",
+        };
+      }
+
+      // default: red
       return {
         "--panel-accent": "var(--color-red)",
         "--panel-accent-dim": "var(--color-red-dim)",
         "--panel-accent-soft": "rgba(255,0,0,0.10)",
         "--panel-accent-dark": "var(--color-red-dark)",
+        "--panel-bg": "rgba(10, 5, 5, 0.85)",
+        "--panel-bg-deep": "rgba(0,0,0,0.35)",
+        "--panel-text": "#fff",
+        "--panel-input-bg": "rgba(0, 0, 0, 0.55)",
+        "--panel-input-text": "#fff",
       };
-    }, [theme]);
+    }, [isMorning, isNight]);
 
     return (
       <div
         className="font-ui"
         style={{
-          ...vars, // ✅ CSS 변수 주입 (Morning에서만 파랑)
+          ...vars,
 
           width: isOpen ? 280 : 0,
-          background: "rgba(10, 5, 5, 0.85)",
+          background: "var(--panel-bg)",
           border: isOpen ? "1px solid var(--panel-accent-dim)" : "none",
           boxShadow: isOpen
             ? "inset 0 0 22px var(--panel-accent-soft), 0 0 16px var(--panel-accent-soft)"
@@ -99,11 +128,12 @@ const ChatPanel = memo(
         >
           <div
             style={{
-              fontWeight: 800,
+              fontWeight: 900,
               letterSpacing: "1.6px",
               color: "var(--panel-accent)",
-              textShadow:
-                "0 0 6px var(--panel-accent), 0 0 16px rgba(0,0,0,0.35)",
+              textShadow: isNight
+                ? "0 0 10px rgba(168,85,247,0.85), 0 0 22px rgba(76,29,149,0.55)"
+                : "0 0 6px var(--panel-accent), 0 0 16px rgba(0,0,0,0.15)",
               fontSize: 14,
             }}
           >
@@ -118,8 +148,9 @@ const ChatPanel = memo(
             margin: "0 12px",
             background:
               "linear-gradient(90deg, rgba(0,0,0,0), var(--panel-accent), rgba(0,0,0,0))",
-            boxShadow:
-              "0 0 8px rgba(0,0,0,0.25), 0 0 20px var(--panel-accent-soft)",
+            boxShadow: isNight
+              ? "0 0 10px rgba(168,85,247,0.40), 0 0 24px rgba(76,29,149,0.28)"
+              : "0 0 8px rgba(0,0,0,0.12), 0 0 20px var(--panel-accent-soft)",
           }}
         />
 
@@ -154,7 +185,7 @@ const ChatPanel = memo(
             display: "flex",
             gap: 8,
             opacity: disabled ? 0.75 : 1,
-            background: "rgba(0,0,0,0.35)",
+            background: "var(--panel-bg-deep)",
           }}
         >
           <input
@@ -164,7 +195,7 @@ const ChatPanel = memo(
               if (disabled) return;
               setInputValue(e.target.value);
             }}
-            onKeyPress={handleKeyPress}
+            onKeyDown={handleKeyPress}
             placeholder={
               disabled ? "Spectators cannot chat." : "Type a message..."
             }
@@ -172,13 +203,15 @@ const ChatPanel = memo(
             style={{
               flex: 1,
               padding: "9px 10px",
-              background: "rgba(0, 0, 0, 0.55)",
+              background: "var(--panel-input-bg)",
               border: "1px solid var(--panel-accent-dim)",
-              color: "#fff",
+              color: "var(--panel-input-text)",
               fontSize: 13,
               outline: "none",
               cursor: disabled ? "not-allowed" : "text",
-              boxShadow: "inset 0 0 12px var(--panel-accent-soft)",
+              boxShadow: isNight
+                ? "inset 0 0 16px rgba(76,29,149,0.28)"
+                : "inset 0 0 12px var(--panel-accent-soft)",
               fontFamily: '"Orbitron", "Noto Sans KR", sans-serif',
             }}
           />
@@ -189,43 +222,63 @@ const ChatPanel = memo(
             style={{
               padding: "6px 2px",
               background: disabled
-                ? "rgba(0, 163, 255, 0.18)"
-                : "linear-gradient(to bottom, var(--panel-accent-dark), rgba(0,10,18,0.95))",
+                ? "rgba(255,255,255,0.10)"
+                : isNight
+                  ? "linear-gradient(to bottom, rgba(109,40,217,0.95), rgba(10,6,18,0.85))"
+                  : "linear-gradient(to bottom, var(--panel-accent-dark), rgba(255,255,255,0.85))",
               border: `2px solid var(--panel-accent)`,
               borderBottom: disabled
-                ? "2px solid rgba(0,0,0,0.6)"
-                : "4px solid rgba(0,0,0,0.9)",
-              color: "#fff",
+                ? "2px solid rgba(0,0,0,0.18)"
+                : "4px solid rgba(0,0,0,0.28)",
+              color: isMorning ? "#1b1b1b" : "var(--panel-text)",
               fontSize: 12,
               letterSpacing: "1.2px",
+              fontWeight: 900,
               cursor: disabled ? "not-allowed" : "pointer",
               userSelect: "none",
               boxShadow: disabled
                 ? "none"
-                : `
-                  0 0 6px var(--panel-accent),
-                  0 0 14px var(--panel-accent-soft),
-                  inset 0 0 10px var(--panel-accent-soft),
-                  0 6px 14px rgba(0, 0, 0, 0.6)
-                `,
+                : isNight
+                  ? `
+                    0 0 10px rgba(168,85,247,0.35),
+                    0 0 22px rgba(76,29,149,0.28),
+                    inset 0 0 14px rgba(76,29,149,0.30),
+                    0 6px 14px rgba(0, 0, 0, 0.26)
+                  `
+                  : `
+                    0 0 6px var(--panel-accent),
+                    0 0 14px var(--panel-accent-soft),
+                    inset 0 0 10px var(--panel-accent-soft),
+                    0 6px 14px rgba(0, 0, 0, 0.18)
+                  `,
               transition: "all 0.08s ease",
               fontFamily: '"Orbitron", "Noto Sans KR", sans-serif',
             }}
             onMouseDown={(e) => {
               if (disabled) return;
               e.currentTarget.style.transform = "translateY(2px)";
-              e.currentTarget.style.boxShadow =
-                "0 0 4px var(--panel-accent), inset 0 0 6px var(--panel-accent-soft)";
+              e.currentTarget.style.boxShadow = isNight
+                ? "0 0 8px rgba(168,85,247,0.25), inset 0 0 10px rgba(76,29,149,0.28)"
+                : "0 0 4px var(--panel-accent), inset 0 0 6px var(--panel-accent-soft)";
             }}
             onMouseUp={(e) => {
               if (disabled) return;
               e.currentTarget.style.transform = "translateY(0)";
-              e.currentTarget.style.boxShadow = `
-                0 0 6px var(--panel-accent),
-                0 0 14px var(--panel-accent-soft),
-                inset 0 0 10px var(--panel-accent-soft),
-                0 6px 14px rgba(0, 0, 0, 0.6)
-              `;
+              e.currentTarget.style.boxShadow = disabled
+                ? "none"
+                : isNight
+                  ? `
+                    0 0 10px rgba(168,85,247,0.35),
+                    0 0 22px rgba(76,29,149,0.28),
+                    inset 0 0 14px rgba(76,29,149,0.30),
+                    0 6px 14px rgba(0, 0, 0, 0.26)
+                  `
+                  : `
+                    0 0 6px var(--panel-accent),
+                    0 0 14px var(--panel-accent-soft),
+                    inset 0 0 10px var(--panel-accent-soft),
+                    0 6px 14px rgba(0, 0, 0, 0.18)
+                  `;
             }}
           >
             {disabled ? "DEAD" : "SEND"}

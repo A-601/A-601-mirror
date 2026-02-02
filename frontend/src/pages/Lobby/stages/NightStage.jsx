@@ -177,18 +177,18 @@ export default function NightStage() {
     () => ({
       ALIEN: {
         text: "잡아먹을 사람을 고르세요",
-        borderColor: "border-red-500",
-        shadow: "shadow-[0_0_40px_rgba(255,0,0,0.4)]",
+        borderColor: "border-purple-500",
+        shadow: "shadow-[0_0_44px_rgba(168,85,247,0.55)]",
       },
       SYSTEM_ENGINEER: {
         text: "살릴 사람을 고르세요 (선택 취소 불가)",
-        borderColor: "border-blue-500",
-        shadow: "shadow-[0_0_40px_rgba(0,120,255,0.4)]",
+        borderColor: "border-indigo-400",
+        shadow: "shadow-[0_0_44px_rgba(99,102,241,0.45)]",
       },
       VIDEO_ENGINEER: {
         text: "의심되는 사람을 고르세요 (선택 취소 불가)",
-        borderColor: "border-blue-500",
-        shadow: "shadow-[0_0_40px_rgba(0,120,255,0.4)]",
+        borderColor: "border-indigo-400",
+        shadow: "shadow-[0_0_44px_rgba(99,102,241,0.45)]",
       },
     }),
     [],
@@ -289,35 +289,43 @@ export default function NightStage() {
 
   return (
     <>
-      {/* ✅ MorningStage와 동일 터미널 스타일(스코프) + ✅ VideoGrid 높이 확보 패치 */}
+      {/* ✅ Deep Purple Horror Theme */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&family=Noto+Sans+KR:wght@400;700&family=Share+Tech+Mono&display=swap');
 
         .lobby-terminal-root {
-          --color-red: #ff0000;
-          --color-red-dim: rgba(255, 0, 0, 0.2);
-          --color-red-dark: #b30000;
-          --color-neon-white: #fff0f0;
-          --color-bg-dark: #0a0505;
-          --color-panel-metal: #1a1010;
+          /* 🌌 Night: Deep Purple Horror Tokens */
+          --color-primary: #a855f7;              /* neon violet */
+          --color-primary-dim: rgba(168, 85, 247, 0.25);
+          --color-primary-dark: #6b21a8;         /* deep purple */
+
+          --color-neon-white: #f5e9ff;
+
+          --color-bg-dark: #05010a;              /* almost black */
+          --color-panel-metal: #0b0614;          /* deep purple metal */
+
           --scanline-effect: repeating-linear-gradient(
             to bottom,
             transparent 0px,
             transparent 2px,
-            rgba(0, 0, 0, 0.3) 3px,
-            rgba(0, 0, 0, 0.4) 4px
+            rgba(40, 10, 80, 0.25) 3px,
+            rgba(10, 0, 20, 0.45) 4px
           );
 
           width: 100%;
           height: 100vh;
           margin: 0;
           padding: 0;
+
           background-color: var(--color-bg-dark);
           background-image:
-            radial-gradient(circle at center, rgba(100, 0, 0, 0.2) 0%, var(--color-bg-dark) 80%),
+            radial-gradient(circle at center, rgba(120, 40, 180, 0.15) 0%, rgba(5, 1, 10, 0.95) 70%),
             url('https://www.transparenttextures.com/patterns/stardust.png');
-          color: var(--color-red);
+
+          color: var(--color-neon-white);
           font-family: 'Noto Sans KR', sans-serif;
+          font-weight: 700;
+
           display: flex;
           justify-content: center;
           align-items: center;
@@ -328,10 +336,16 @@ export default function NightStage() {
           width: 95%;
           max-width: 1400px;
           height: 90vh;
-          background: var(--color-panel-metal);
-          border: 4px solid #331111;
-          border-image: linear-gradient(to bottom right, #662222, #220505, #662222) 1;
-          box-shadow: inset 0 0 50px rgba(0,0,0,0.8), 0 0 30px rgba(255, 0, 0, 0.15);
+
+          background: linear-gradient(135deg, #0b0614, #05010a);
+
+          border: 4px solid rgba(168, 85, 247, 0.35);
+          border-image: linear-gradient(to bottom right, #c084fc, #4c1d95, #2e1065) 1;
+
+          box-shadow:
+            inset 0 0 60px rgba(0,0,0,0.9),
+            0 0 40px rgba(168, 85, 247, 0.18);
+
           display: flex;
           flex-direction: column;
           padding: 20px;
@@ -344,10 +358,14 @@ export default function NightStage() {
           position: absolute;
           width: 15px;
           height: 15px;
-          background: #220505;
-          border: 2px solid #552222;
+
+          background: #0a0414;
+          border: 2px solid rgba(168, 85, 247, 0.35);
           border-radius: 50%;
-          box-shadow: inset 2px 2px 5px rgba(0,0,0,0.8);
+
+          box-shadow:
+            inset 2px 2px 6px rgba(0,0,0,0.9),
+            0 0 12px rgba(168, 85, 247, 0.18);
         }
         .lobby-terminal-console::before { top: 10px; left: 10px; }
         .lobby-terminal-console::after  { top: 10px; right: 10px; }
@@ -355,9 +373,9 @@ export default function NightStage() {
         .lobby-top-status-bar {
           display: flex;
           justify-content: space-between;
-          align-items: flex-start; /* ✅ NIGHT가 "가장 위"로 보이게 */
+          align-items: flex-start;
           padding-bottom: 12px;
-          border-bottom: 2px solid var(--color-red-dim);
+          border-bottom: 2px solid rgba(168, 85, 247, 0.22);
           margin-bottom: 16px;
           gap: 16px;
         }
@@ -365,26 +383,30 @@ export default function NightStage() {
         .lobby-ship-info .stage-title {
           font-family: 'Orbitron', sans-serif;
           font-size: 1.9rem;
-          margin: 0; /* ✅ 최상단 고정 */
-          text-shadow: 0 0 15px var(--color-red);
-          letter-spacing: 1.6px;
-          color: var(--color-red);
+          margin: 0;
+          letter-spacing: 1.8px;
           line-height: 1.05;
+
+          color: #e9d5ff;
+          text-shadow:
+            0 0 12px rgba(168, 85, 247, 0.9),
+            0 0 32px rgba(76, 29, 149, 0.6);
         }
 
         .lobby-ship-info .room-mini {
-          margin-top: 6px; /* ✅ NIGHT 아래로 */
+          margin-top: 6px;
           font-family: 'Share Tech Mono', monospace;
           font-size: 0.85rem;
-          opacity: 0.75;
+          opacity: 0.78;
           letter-spacing: 0.6px;
+          color: rgba(245, 233, 255, 0.85);
         }
 
         .lobby-system-readout {
           text-align: right;
           font-size: 0.85rem;
           font-family: 'Share Tech Mono', monospace;
-          color: var(--color-red-dark);
+          color: rgba(233, 213, 255, 0.72);
           display: flex;
           flex-direction: column;
           gap: 10px;
@@ -397,26 +419,33 @@ export default function NightStage() {
           gap: 10px;
           flex-wrap: wrap;
           justify-content: flex-end;
-          align-items: center; /* ✅ 버튼 라인에 Timer 붙이기 */
+          align-items: center;
         }
 
         .lobby-mini-btn {
           padding: 10px 12px;
-          background: linear-gradient(to bottom, #331111, #110505);
-          border: 2px solid #552222;
-          color: #fff;
+
+          background: linear-gradient(to bottom, #2e1065, #14031f);
+          border: 2px solid rgba(168, 85, 247, 0.45);
+          color: #f3e8ff;
+
           font-family: 'Orbitron', sans-serif;
           font-size: 0.9rem;
+          font-weight: 800;
+
           cursor: pointer;
           border-bottom: 4px solid #000;
-          box-shadow: 0 5px 10px rgba(0,0,0,0.5);
-          transition: 0.1s;
+
+          box-shadow:
+            0 6px 16px rgba(0,0,0,0.8),
+            0 0 18px rgba(168, 85, 247, 0.25);
+
+          transition: 0.12s;
           white-space: nowrap;
         }
         .lobby-mini-btn:active {
           transform: translateY(4px);
           border-bottom-width: 2px;
-          box-shadow: 0 2px 5px rgba(0,0,0,0.5);
         }
 
         .lobby-main-deck {
@@ -429,9 +458,14 @@ export default function NightStage() {
 
         .lobby-holo-screen {
           flex: 3;
-          background: rgba(20, 0, 0, 0.6);
-          border: 1px solid var(--color-red);
-          box-shadow: inset 0 0 30px rgba(255, 0, 0, 0.2), 0 0 20px rgba(255, 0, 0, 0.1);
+
+          background: rgba(20, 5, 35, 0.85);
+          border: 1px solid rgba(168, 85, 247, 0.55);
+
+          box-shadow:
+            inset 0 0 40px rgba(0,0,0,0.8),
+            0 0 25px rgba(168, 85, 247, 0.18);
+
           position: relative;
           overflow: hidden;
           padding: 20px;
@@ -447,7 +481,7 @@ export default function NightStage() {
           top: 0; left: 0; bottom: 0; right: 0;
           background: var(--scanline-effect);
           pointer-events: none;
-          opacity: 0.3;
+          opacity: 0.32;
           z-index: 2;
         }
 
@@ -463,9 +497,14 @@ export default function NightStage() {
 
         .lobby-control-deck {
           flex: 1;
-          background: #1a0505;
-          border: 3px solid #331111;
-          box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+
+          background: rgba(10, 4, 20, 0.92);
+          border: 3px solid rgba(168, 85, 247, 0.22);
+
+          box-shadow:
+            inset 0 0 28px rgba(0,0,0,0.75),
+            0 0 18px rgba(168, 85, 247, 0.08);
+
           padding: 16px;
           display: flex;
           flex-direction: column;
@@ -504,7 +543,7 @@ export default function NightStage() {
 
       <div className="lobby-terminal-root">
         <div className="lobby-terminal-console">
-          {/* ===== 상단: NIGHT(최상단) + ROOM(작게) + 버튼 오른쪽 + Timer(버튼 라인) ===== */}
+          {/* ===== 상단: NIGHT + ROOM + 버튼 + Timer ===== */}
           <header className="lobby-top-status-bar">
             <div className="lobby-ship-info">
               <h1 className="stage-title">NIGHT</h1>
@@ -530,18 +569,15 @@ export default function NightStage() {
                   🎭 ROLE
                 </button>
 
-                {/* ✅ Timer를 Morning처럼 "버튼 오른쪽 라인"에 */}
+                {/* ✅ Night: theme="night" (Timer에서 night 지원하면 보라로 통일됨) */}
                 <div style={{ paddingLeft: 6 }}>
-                  <Timer initialSeconds={phaseSeconds} />
+                  <Timer initialSeconds={phaseSeconds} theme="night" />
                 </div>
               </div>
             </div>
           </header>
 
-          {/* ❌ 기존 타이머 영역 제거: 아래(카메라 영역)로 내려가지 않음 */}
-          {/* <div className="lobby-timer-wrap"><Timer ... /></div> */}
-
-          {/* ===== 메인: 좌(비디오) / 우(채팅만) ===== */}
+          {/* ===== 메인: 좌(비디오) / 우(채팅) ===== */}
           <main className="lobby-main-deck">
             <section className="lobby-holo-screen">
               <div className="lobby-holo-body">
@@ -592,6 +628,7 @@ export default function NightStage() {
                     cctvResultAlien={cctvResultAlien}
                     disableUserInteraction={isInteractionLockedFinal}
                     securityTargetUserId={securityTargetUserId}
+                    theme="night"
                   />
                 </div>
               </div>
@@ -606,6 +643,7 @@ export default function NightStage() {
                   onSendMessage={sendMessageSafe}
                   currentUserId={myIdentity || "unknown"}
                   disabled={isMeDead}
+                  theme="night"
                 />
               </div>
             </aside>
@@ -626,8 +664,10 @@ export default function NightStage() {
         </div>
       </div>
 
-      <RuleModal isOpen={isRuleOpen} onClose={closeRule} />
-      {isRoleOpen && <RollModal roleType={roleType} onClose={closeMyRole} />}
+      <RuleModal isOpen={isRuleOpen} onClose={closeRule} theme="purple" />
+      {isRoleOpen && (
+        <RollModal roleType={roleType} onClose={closeMyRole} theme="purple" />
+      )}
     </>
   );
 }

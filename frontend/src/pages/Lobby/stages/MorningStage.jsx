@@ -1,5 +1,5 @@
 // src/pages/Lobby/stages/MorningStage.jsx
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import RollModal from "../../../components/InGame/roll";
 import Timer from "../../../components/InGame/Timer";
@@ -71,6 +71,14 @@ export default function MorningStage() {
 
   const phaseSeconds = useAppStore((s) => s.phaseSeconds);
 
+  // ✅ 타이머 남은 초 추적 (오버레이 표시용)
+  const [remainSec, setRemainSec] = useState(phaseSeconds);
+
+  // ✅ phaseSeconds가 바뀌면 remainSec도 즉시 동기화(리셋)
+  useEffect(() => {
+    setRemainSec(phaseSeconds);
+  }, [phaseSeconds]);
+
   const handleSelectUser = useCallback(
     (pOrId) => {
       const identity =
@@ -97,52 +105,78 @@ export default function MorningStage() {
   const currentUsers = Number(roomInfo?.currentUsers ?? userList?.length ?? 0);
   const maxUsers = Number(roomInfo?.maxUsers ?? 6);
 
+  // ✅ 10초 남으면 안내 오버레이
+  const showAiSoon = remainSec > 0 && remainSec <= 10;
+
   return (
     <>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&family=Noto+Sans+KR:wght@400;700&family=Share+Tech+Mono&display=swap');
 
         .morning-terminal-root {
-          --color-primary: #00a3ff;
-          --color-primary-neon: #38c7ff;
-          --color-primary-dim: rgba(0, 163, 255, 0.18);
-          --color-primary-dark: #0070b8;
+          /* ✅ Morning(밝은 화이트 + 노랑/주황) 토큰 */
+          --color-primary: #ff9f1c;
+          --color-primary-neon: #ffd166;
+          --color-primary-dim: rgba(255, 159, 28, 0.18);
+          --color-primary-dark: #ff6f00;
 
-          --color-bg-dark: #03060b;
-          --color-panel-metal: #0a111a;
+          --color-bg: rgba(246, 247, 255, 0.3);
+          --color-bg-soft: rgba(255, 209, 102, 0.18);
+          --color-panel: rgba(255, 255, 255, 0);
 
           --scanline-effect: repeating-linear-gradient(
             to bottom,
             transparent 0px,
-            transparent 2px,
-            rgba(0, 0, 0, 0.25) 3px,
-            rgba(0, 0, 0, 0.35) 4px
+            transparent 3px,
+            rgba(255, 159, 28, 0.06) 4px,
+            rgba(0, 0, 0, 0.03) 5px
           );
 
           width: 100%;
           height: 100vh;
           margin: 0;
           padding: 0;
-          background-color: var(--color-bg-dark);
+
+          background-color: var(--color-bg);
           background-image:
-            radial-gradient(circle at center, rgba(0, 120, 255, 0.18) 0%, var(--color-bg-dark) 78%),
-            url('https://www.transparenttextures.com/patterns/stardust.png');
-          color: var(--color-primary);
+            radial-gradient(circle at center, var(--color-bg-soft) 0%, var(--color-bg) 70%),
+            url('https://www.transparenttextures.com/patterns/paper-fibers.png');
+
+          color: #2a2a2a;
           font-family: 'Noto Sans KR', sans-serif;
+
+          /* ✅ 전체 굵기 강화 */
+          font-weight: 700;
+          -webkit-font-smoothing: antialiased;
+          text-rendering: geometricPrecision;
+
           display: flex;
           justify-content: center;
           align-items: center;
           overflow: hidden;
         }
 
+        .morning-terminal-root .font-ui { font-weight: 700; }
+
         .morning-terminal-console {
           width: 95%;
           max-width: 1400px;
           height: 90vh;
-          background: var(--color-panel-metal);
-          border: 4px solid rgba(40, 120, 180, 0.35);
-          border-image: linear-gradient(to bottom right, rgba(80,160,220,0.55), rgba(0,0,0,0.9), rgba(80,160,220,0.55)) 1;
-          box-shadow: inset 0 0 50px rgba(0,0,0,0.85), 0 0 30px rgba(0, 163, 255, 0.12);
+
+          background: var(--color-panel);
+          border: 4px solid rgba(255, 159, 28, 0.35);
+          border-image: linear-gradient(
+            to bottom right,
+            rgba(255, 209, 102, 0.70),
+            rgba(255, 255, 255, 0.95),
+            rgba(255, 159, 28, 0.65)
+          ) 1;
+
+          box-shadow:
+            inset 0 0 40px rgba(0,0,0,0.06),
+            0 18px 40px rgba(0,0,0,0.10),
+            0 0 26px rgba(255, 159, 28, 0.10);
+
           display: flex;
           flex-direction: column;
           padding: 20px;
@@ -156,10 +190,11 @@ export default function MorningStage() {
           position: absolute;
           width: 15px;
           height: 15px;
-          background: rgba(0, 30, 60, 0.9);
-          border: 2px solid rgba(80,160,220,0.35);
+
+          background: rgba(255, 255, 255, 0.9);
+          border: 2px solid rgba(255, 159, 28, 0.35);
           border-radius: 0;
-          box-shadow: inset 2px 2px 5px rgba(0,0,0,0.8);
+          box-shadow: inset 2px 2px 5px rgba(0,0,0,0.12);
         }
         .morning-terminal-console::before { top: 10px; left: 10px; }
         .morning-terminal-console::after  { top: 10px; right: 10px; }
@@ -169,7 +204,7 @@ export default function MorningStage() {
           justify-content: space-between;
           align-items: flex-end;
           padding-bottom: 15px;
-          border-bottom: 2px solid var(--color-primary-dim);
+          border-bottom: 2px solid rgba(255, 159, 28, 0.22);
           margin-bottom: 20px;
           gap: 16px;
         }
@@ -178,30 +213,38 @@ export default function MorningStage() {
           font-family: 'Orbitron', sans-serif;
           font-size: 2.1rem;
           margin: 0;
-          text-shadow: 0 0 16px var(--color-primary);
           letter-spacing: 1.6px;
-          color: var(--color-primary-neon);
           line-height: 1.1;
+          font-weight: 800;
+
+          color: #1b1b1b;
+          text-shadow:
+            0 1px 0 rgba(255, 255, 255, 0.55),
+            0 2px 10px rgba(0, 0, 0, 0.10),
+            0 0 14px rgba(255, 159, 28, 0.80),
+            0 0 28px rgba(255, 209, 102, 0.26),
+            0 0 46px rgba(255, 111, 0, 0.18);
         }
 
         .morning-ship-sub {
           font-size: 0.9rem;
-          opacity: 0.8;
           margin-top: 6px;
-          color: rgba(235,245,255,0.72);
+          color: rgba(35, 35, 35, 0.75);
           font-family: 'Share Tech Mono', monospace;
+          font-weight: 700;
         }
 
         .morning-system-readout {
           text-align: right;
           font-size: 0.85rem;
           font-family: 'Share Tech Mono', monospace;
-          color: rgba(120, 200, 255, 0.8);
+          color: rgba(40, 40, 40, 0.75);
           display: flex;
           flex-direction: column;
           gap: 10px;
           min-width: 420px;
           align-items: flex-end;
+          font-weight: 700;
         }
 
         .morning-top-actions {
@@ -214,14 +257,22 @@ export default function MorningStage() {
 
         .morning-mini-btn {
           padding: 10px 12px;
-          background: linear-gradient(to bottom, rgba(10, 45, 70, 0.9), rgba(0, 10, 18, 0.95));
-          border: 2px solid rgba(80,160,220,0.45);
-          color: rgba(235, 250, 255, 0.92);
+          background: linear-gradient(
+            to bottom,
+            rgba(255, 209, 102, 0.55),
+            rgba(255, 255, 255, 0.86)
+          );
+          border: 2px solid rgba(255, 159, 28, 0.55);
+          color: rgba(25, 25, 25, 0.92);
           font-family: 'Orbitron', sans-serif;
           font-size: 0.9rem;
+          font-weight: 800;
+
           cursor: pointer;
-          border-bottom: 4px solid rgba(0,0,0,0.9);
-          box-shadow: 0 5px 10px rgba(0,0,0,0.55), 0 0 12px rgba(0, 163, 255, 0.12);
+          border-bottom: 4px solid rgba(0,0,0,0.22);
+          box-shadow:
+            0 8px 16px rgba(0,0,0,0.12),
+            0 0 18px rgba(255, 159, 28, 0.12);
           transition: 0.1s;
           border-radius: 0;
           white-space: nowrap;
@@ -230,7 +281,9 @@ export default function MorningStage() {
         .morning-mini-btn:active {
           transform: translateY(4px);
           border-bottom-width: 2px;
-          box-shadow: 0 2px 5px rgba(0,0,0,0.55), 0 0 8px rgba(0, 163, 255, 0.10);
+          box-shadow:
+            0 3px 8px rgba(0,0,0,0.12),
+            0 0 10px rgba(255, 159, 28, 0.10);
         }
 
         .morning-mini-btn.disabled {
@@ -250,9 +303,11 @@ export default function MorningStage() {
 
         .morning-holo-screen {
           flex: 3;
-          background: rgba(0, 20, 40, 0.55);
-          border: 1px solid rgba(0, 163, 255, 0.55);
-          box-shadow: inset 0 0 30px rgba(0, 163, 255, 0.18), 0 0 20px rgba(0, 163, 255, 0.08);
+          background: rgba(255, 255, 255, 0.70);
+          border: 1px solid rgba(255, 159, 28, 0.55);
+          box-shadow:
+            inset 0 0 28px rgba(255, 159, 28, 0.10),
+            0 0 18px rgba(255, 159, 28, 0.08);
           position: relative;
           overflow: hidden;
           padding: 20px;
@@ -269,7 +324,7 @@ export default function MorningStage() {
           top: 0; left: 0; bottom: 0; right: 0;
           background: var(--scanline-effect);
           pointer-events: none;
-          opacity: 0.28;
+          opacity: 0.35;
           z-index: 2;
         }
 
@@ -285,9 +340,9 @@ export default function MorningStage() {
 
         .morning-control-deck {
           flex: 1;
-          background: rgba(0, 10, 18, 0.9);
-          border: 3px solid rgba(40, 120, 180, 0.35);
-          box-shadow: inset 0 0 20px rgba(0,0,0,0.6);
+          background: rgba(255, 255, 255, 0.78);
+          border: 3px solid rgba(255, 159, 28, 0.30);
+          box-shadow: inset 0 0 18px rgba(0,0,0,0.06);
           padding: 16px;
           display: flex;
           flex-direction: column;
@@ -305,12 +360,66 @@ export default function MorningStage() {
           min-height: 0;
         }
 
+        /* ✅ 중앙 오버레이(10초 경고) */
+        .morning-ai-soon {
+          position: fixed;
+          inset: 0;
+          z-index: 9998;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          pointer-events: none;
+
+          transform: translate(-13.5%, 6.5%);
+        }
+
+        .morning-ai-soon-box {
+          padding: 25px 150px;
+          border-radius: 16px;
+          background: rgba(255, 255, 255, 0.72);
+          border: 2px solid rgba(255, 159, 28, 0.55);
+          box-shadow:
+            0 18px 40px rgba(0,0,0,0.12),
+            0 0 26px rgba(255, 159, 28, 0.18),
+            inset 0 0 18px rgba(255, 209, 102, 0.22);
+          backdrop-filter: blur(10px);
+          transform: translateZ(0);
+        }
+
+        .morning-ai-soon-title {
+          font-family: 'Orbitron','Noto Sans KR',sans-serif;
+          font-weight: 900;
+          font-size: 40px;
+          letter-spacing: 0.8px;
+          color: #1b1b1b;
+          text-shadow:
+            0 1px 0 rgba(255, 255, 255, 0.55),
+            0 2px 10px rgba(0, 0, 0, 0.10),
+            0 0 14px rgba(255, 159, 28, 0.80),
+            0 0 28px rgba(255, 209, 102, 0.26),
+            0 0 46px rgba(255, 111, 0, 0.18);
+          text-align: center;
+          line-height: 1.25;
+          white-space: nowrap;
+          
+        }
+
         @media (max-width: 1100px) {
           .morning-system-readout { min-width: 320px; }
           .morning-main-deck { flex-direction: column; }
           .morning-control-deck { min-width: unset; }
+          .morning-ai-soon-title { font-size: 18px; }
         }
       `}</style>
+
+      {/* ✅ 10초 남으면 중앙 메시지 */}
+      {showAiSoon && (
+        <div className="morning-ai-soon" aria-hidden="true">
+          <div className="morning-ai-soon-box">
+            <div className="morning-ai-soon-title">곧 AI 변론이 시작됩니다</div>
+          </div>
+        </div>
+      )}
 
       {/* ✅ PIRATE 커서 유지 */}
       {roleType === "PIRATE" && (
@@ -327,7 +436,6 @@ export default function MorningStage() {
 
       <div className="morning-terminal-root">
         <div className="morning-terminal-console">
-          {/* ===== 상단: Stage(크게) + 방 이름(작게) + 버튼/타이머 ===== */}
           <header className="morning-top-status-bar">
             <div className="morning-ship-info">
               <h1>{stageTitle}</h1>
@@ -364,15 +472,17 @@ export default function MorningStage() {
                 </button>
 
                 <div style={{ paddingLeft: 6 }}>
-                  <Timer initialSeconds={phaseSeconds} theme="morning" />
+                  <Timer
+                    initialSeconds={phaseSeconds}
+                    theme="morning"
+                    onTick={setRemainSec}
+                  />
                 </div>
               </div>
             </div>
           </header>
 
-          {/* ===== 메인 좌/우 패널 ===== */}
           <main className="morning-main-deck">
-            {/* 좌측: 비디오 그리드 */}
             <section className="morning-holo-screen">
               <div className="morning-holo-body">
                 <VideoGrid
@@ -386,7 +496,6 @@ export default function MorningStage() {
               </div>
             </section>
 
-            {/* 우측: 채팅만 */}
             <aside className="morning-control-deck">
               <div className="morning-chat-wrap">
                 <ChatPanel
@@ -405,14 +514,17 @@ export default function MorningStage() {
       </div>
 
       {/* 모달 유지 */}
-      <RuleModal isOpen={isRuleOpen} onClose={closeRule} />
-      {isRoleOpen && <RollModal roleType={roleType} onClose={closeMyRole} />}
+      <RuleModal isOpen={isRuleOpen} onClose={closeRule} theme="morning" />
+      {isRoleOpen && (
+        <RollModal roleType={roleType} onClose={closeMyRole} theme="morning" />
+      )}
 
       {isPirateOpen && (
         <PirateModal
           isOpen={isPirateOpen}
           onClose={closePirate}
           targetUserId={selectedUserId}
+          theme="morning"
         />
       )}
     </>
