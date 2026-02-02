@@ -107,9 +107,9 @@ public class GamePhaseService {
         if (RoomPhases.DAY.equals(state.getPhase())) { // 변론 시간
             nextPhase = RoomPhases.DEFENSE;
             duration = 20000;
-        } else if (RoomPhases.DEFENSE.equals(state.getPhase())) { // 판결 시간
+        } else if (RoomPhases.DEFENSE.equals(state.getPhase())) { // 판결 시간 (AI 처리 대기 시간 확보)
             nextPhase = RoomPhases.JUDGMENT;
-            duration = 10000;
+            duration = 20000; // 10초 -> 20초 (AI 응답 대기)
         } else if (RoomPhases.JUDGMENT.equals(state.getPhase())) { // 밤 시간 설정
             nextPhase = RoomPhases.NIGHT;
             duration = 60000;
@@ -126,15 +126,23 @@ public class GamePhaseService {
         Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
         int userCount = players == null ? 0 : players.size();
 
+        // [BACKEND FIX] 프론트엔드 타이머(20초) 만료 후 자동 제출이 완료될 수 있도록
+        // 백엔드는 5초 더 여유를 두고(25초) 페이즈를 전환합니다.
+        // broadcastPhaseUpdate에서 클라이언트에게는 20초로 안내합니다.
+        long internalDuration = duration;
+        if (nextPhase == RoomPhases.DEFENSE) {
+            internalDuration = 25000;
+        }
+
         GamePhaseData newState = GamePhaseData.builder()
                 .phase(nextPhase)
                 .currentTurn(currentTurn)
                 .currentUsers(userCount)
-                .timerEnd(now + duration)
-                .duration(duration)
+                .timerEnd(now + internalDuration)
+                .duration(internalDuration)
                 .build();
 
-        // 시간 업데이트 
+        // 시간 업데이트
         phaseStates.put(roomId, newState);
 
         // Redis RoomInfo 업데이트
@@ -146,6 +154,7 @@ public class GamePhaseService {
 
         // [AI Judge] 변론 페이즈 시작 시 데드라인 트리거 예약
         if (RoomPhases.DEFENSE.equals(nextPhase)) {
+            // 판결 트리거도 25초 후에 실행 (그래야 모든 제출 받음)
             scheduleJudgement(roomId, newState.getCurrentTurn(), newState.getDuration());
         }
     }
@@ -255,12 +264,24 @@ public class GamePhaseService {
         if (players != null)
             playerCount = players.size();
 
+        long sentDuration = state.getDuration();
+        long sentTimerEnd = state.getTimerEnd();
+
+        // [BACKEND FIX] DEFENSE 페이즈일 경우 클라이언트에게는 20초(5초 짧게)로 안내
+        if (RoomPhases.DEFENSE.equals(state.getPhase()) && state.getDuration() > 20000) {
+            long buffer = 5000;
+            sentDuration = state.getDuration() - buffer;
+            sentTimerEnd = state.getTimerEnd() - buffer;
+            log.debug("Broadcast adjusted duration for client - origin: {}, sent: {}", state.getDuration(),
+                    sentDuration);
+        }
+
         GamePhaseData data = GamePhaseData.builder()
                 .phase(state.getPhase())
                 .currentTurn(state.getCurrentTurn())
                 .currentUsers(playerCount)
-                .timerEnd(state.getTimerEnd())
-                .duration(state.getDuration())
+                .timerEnd(sentTimerEnd)
+                .duration(sentDuration)
                 .build();
 
         GamePhaseMessageDto phaseMsg = GamePhaseMessageDto.builder()
@@ -333,7 +354,7 @@ public class GamePhaseService {
                 if (state == null)
                     return;
                 if (isPhaseEnded(state)) {
-                    if(RoomPhases.NIGHT.equals(state.getPhase())) {
+                    if (RoomPhases.NIGHT.equals(state.getPhase())) {
                         processNightResults(roomId, state.getCurrentTurn());
                     }
                     changePhase(roomId);

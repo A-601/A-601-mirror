@@ -3,6 +3,8 @@ package com.project.service;
 import com.project.dto.game.DefenseSubmitRequest;
 import com.project.dto.game.DefenseSubmitResponse;
 import com.project.dto.game.DefenseSuccessDto;
+import com.project.domain.redis.RoomPlayer;
+import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
@@ -20,6 +22,8 @@ public class JudgeService {
 
     private final SimpMessageSendingOperations messagingTemplate;
     private final AiJudgeService aiJudgeService; // AiJudgeService 주입
+    private final GamePhaseService gamePhaseService; // [BACKEND FIX] Server Truth for Turns
+    private final RedisRoomRepository redisRoomRepository; // [BACKEND FIX] Check Alive status
 
     // 타임아웃 처리를 위한 스케줄러
     private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(10);
@@ -36,6 +40,22 @@ public class JudgeService {
     public void handleDefenseSuccess(String roomId, Integer day, String userId) {
         log.info("🎤 AI 변론 제출 완료 알림 - roomId: {}, day: {}, userId: {}", roomId, day, userId);
 
+        // [BACKEND FIX] 클라이언트가 잘못된 Day(예: 1)를 보낼 수 있으므로 서버 기준으로 보정
+        try {
+            var state = gamePhaseService.getPhaseState(roomId);
+            if (state != null) {
+                int serverDay = state.getCurrentTurn();
+                if (day != serverDay) {
+                    log.warn(
+                            "⚠️ Client day mismatch in handleDefenseSuccess! Client: {}, Server: {}. Using Server Day.",
+                            day, serverDay);
+                    day = serverDay;
+                }
+            }
+        } catch (Exception e) {
+            log.error("Error retrieving server phase state", e);
+        }
+
         // userId 유효성 검증
         int userIdInt;
         try {
@@ -43,6 +63,17 @@ public class JudgeService {
         } catch (NumberFormatException e) {
             log.error("❌ userId 변환 실패 - userId: {}", userId, e);
             return;
+        }
+
+        // [BACKEND FIX] 사망자는 제출 알림도 불가
+        try {
+            var player = redisRoomRepository.getPlayer(roomId, userId);
+            if (player != null && !player.isAlive()) {
+                log.warn("💀 사망자는 발언/제출 알림 불가 - userId: {}", userId);
+                return;
+            }
+        } catch (Exception e) {
+            log.error("Error checking player alive status", e);
         }
 
         String issuedAt = ZonedDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
@@ -124,12 +155,45 @@ public class JudgeService {
      * - 타임아웃 취소
      */
     public DefenseSubmitResponse submitDefense(String roomId, Integer day, String userId,
-                                               DefenseSubmitRequest request) {
+            DefenseSubmitRequest request) {
         log.info("📝 AI 변론 제출 요청 - roomId: {}, day: {}, userId: {}, message: '{}'",
                 roomId, day, userId,
                 request.getMessage() != null && request.getMessage().length() > 100
-                ? request.getMessage().substring(0, 100) + "..."
-                : request.getMessage());
+                        ? request.getMessage().substring(0, 100) + "..."
+                        : request.getMessage());
+
+        // [BACKEND FIX] 클라이언트가 잘못된 Day(예: 1)를 보낼 수 있으므로 서버 기준으로 보정
+        // 단, 로직 상 이미 scheduleTimeout이 'day' 기준으로 돌고 있으므로,
+        // 여기서 바로잡지 않으면 timeoutKey가 불일치하여 타임아웃이 취소되지 않을 수 있음.
+        try {
+            var state = gamePhaseService.getPhaseState(roomId);
+            if (state != null) {
+                int serverDay = state.getCurrentTurn();
+                if (day != serverDay) {
+                    log.warn(
+                            "⚠️ Client day mismatch in submitDefense! Client: {}, Server: {}. Correcting to Server Day.",
+                            day, serverDay);
+                    day = serverDay;
+                }
+            }
+        } catch (Exception e) {
+            log.error("Error retrieving server phase state", e);
+        }
+
+        // [BACKEND FIX] Check if player is ALIVE
+        try {
+            var player = redisRoomRepository.getPlayer(roomId, userId);
+            if (player != null && !player.isAlive()) {
+                log.warn("💀 사망자 변론 제출 거부 - userId: {}", userId);
+                return DefenseSubmitResponse.builder()
+                        .roomId(roomId)
+                        .day(day)
+                        .submitted(false)
+                        .build();
+            }
+        } catch (Exception e) {
+            log.error("Error checking player alive status", e);
+        }
 
         // 1. 타임아웃 취소
         String timeoutKey = buildTimeoutKey(roomId, day, userId);
