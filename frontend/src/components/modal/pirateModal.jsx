@@ -1,76 +1,113 @@
 // src/components/modal/pirateModal.jsx
-import { useMemo } from 'react'
-import { useParams } from 'react-router-dom'
-import { useRoomStore } from '../../store'
-import { gameService } from '../../api/services/game.service'
+import { useMemo } from "react";
+import { useParams } from "react-router-dom";
+import { gameService } from "../../api/services/game.service";
+import { useRoomStore } from "../../store";
 
 export default function PirateModal({ isOpen, onClose, targetUserId }) {
-  if (!isOpen) return null
+  if (!isOpen) return null;
 
-  const { roomId: roomIdFromUrl } = useParams()
-  const roomIdFromStore = useRoomStore((s) => s.roomId)
+  const { roomId: roomIdFromUrl } = useParams();
+  const roomIdFromStore = useRoomStore((s) => s.roomId);
 
   const roomId = useMemo(() => {
-    return String(roomIdFromUrl || roomIdFromStore || '').trim()
-  }, [roomIdFromUrl, roomIdFromStore])
+    return String(roomIdFromUrl || roomIdFromStore || "").trim();
+  }, [roomIdFromUrl, roomIdFromStore]);
 
+  /* =========================
+   * Morning Theme Button
+   * ========================= */
   const buttonStyle = `
-    w-[160px] h-[48px] rounded-[10px]
-    border border-[#ff1c1c]
-    text-white text-[22px] font-bold
-    bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
-    shadow-[0_0_20px_rgba(255,0,0,0.4)]
-    transition-all hover:scale-105 hover:brightness-125 active:scale-95
-  `
+    w-[180px] h-[52px]
+    -mt-[8px]
+    rounded-[10px]
+    border-2 border-[rgba(255,159,28,0.6)]
+    font-[Orbitron]
+    text-[22px] font-extrabold
+    text-[#1b1b1b]
+
+    bg-[linear-gradient(to_bottom,rgba(255,209,102,0.85),rgba(255,255,255,0.95))]
+    shadow-[0_8px_16px_rgba(0,0,0,0.15),0_0_18px_rgba(255,159,28,0.25)]
+
+    transition-all
+    hover:scale-105 hover:brightness-110
+    active:scale-95 active:translate-y-[2px]
+  `;
 
   const handleConfirm = () => {
-    const tid = String(targetUserId || '').trim()
+    const tid = String(targetUserId || "").trim();
 
     if (!roomId || !tid) {
-      console.warn('[PirateModal] missing ids', { roomId, targetUserId: tid })
-      return
+      console.warn("[PirateModal] missing ids", { roomId, targetUserId: tid });
+      return;
     }
 
-    const ok = gameService.pirateKill(roomId, tid)
-    if (!ok) return
+    const ok = gameService.pirateKill(roomId, tid);
+    if (!ok) return;
 
-    onClose?.()
-  }
+    onClose?.();
+  };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
       <div
-        className="relative bg-[#0c0713e6] rounded-[20px] border border-[#ff0000]
-                   shadow-[0px_0px_30px_rgba(83,7,14,0.6)]
-                   p-[30px] flex flex-col items-center justify-center"
-        style={{ width: '500px', height: '280px' }}
+        className="
+          relative
+          flex flex-col items-center justify-center
+          p-[32px]
+          rounded-[16px]
+
+          bg-[rgba(255,255,255,0.85)]
+          border-[3px] border-[rgba(255,159,28,0.45)]
+
+          shadow-[0_18px_40px_rgba(0,0,0,0.15),0_0_26px_rgba(255,159,28,0.2)]
+          backdrop-blur-md
+        "
+        style={{ width: "520px", height: "300px" }}
       >
+        {/* Close */}
         <button
           onClick={onClose}
+          aria-label="close"
           className="
-            absolute top-2 right-6
-            text-white/40 text-[40px]
-            cursor-pointer
-            transition-all duration-200
-            hover:text-[#ff0000]
-            hover:drop-shadow-[0_0_10px_rgba(255,0,0,0.8)]
+            absolute top-3 right-5
+            font-[Orbitron]
+            text-[36px]
+            text-[rgba(40,40,40,0.55)]
+            transition-all
+            hover:text-[#ff9f1c]
+            hover:drop-shadow-[0_0_10px_rgba(255,159,28,0.8)]
             active:scale-90
           "
-          aria-label="close"
         >
           ×
         </button>
 
+        {/* Message */}
         <div className="flex flex-col items-center justify-center flex-1">
-          <p className="text-white text-[28px] font-black tracking-wide">정말 죽이시겠습니까??</p>
+          <p
+            className="
+              font-[Orbitron]
+              text-[30px]
+              font-extrabold
+              tracking-wide
+              text-[#1b1b1b]
+              text-center
+
+              drop-shadow-[0_1px_0_rgba(255,255,255,0.6)]
+            "
+          >
+            정말 제거하시겠습니까?
+          </p>
         </div>
 
-        <div className="!mb-[40px]">
+        {/* Action */}
+        <div className="mb-[30px]">
           <button onClick={handleConfirm} className={buttonStyle}>
-            네
+            CONFIRM
           </button>
         </div>
       </div>
     </div>
-  )
+  );
 }

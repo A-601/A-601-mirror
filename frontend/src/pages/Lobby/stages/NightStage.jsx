@@ -57,14 +57,33 @@ export default function NightStage() {
   }, [roomIdFromStore, roomInfo?.roomId]);
 
   const myRole = useAppStore((s) => s.myRole);
-  const roleType = useMemo(() => myRole ?? "HUMAN", [myRole]);
+
+  // ✅✅✅ 핵심: role 정규화(안내창 매칭 실패 방지)
+  const roleType = useMemo(() => {
+    return String(myRole ?? "HUMAN")
+      .trim()
+      .toUpperCase();
+  }, [myRole]);
+
+  // ✅✅✅ night 진입 트리거 (안내창 3초 보장)
+  const currentStage = useAppStore((s) => s.currentStage);
 
   const [selectedUserId, setSelectedUserId] = useState(null);
 
   const [isRuleOpen, setIsRuleOpen] = useState(false);
   const [isRoleOpen, setIsRoleOpen] = useState(false);
 
-  const [isOverlayVisible, setIsOverlayVisible] = useState(true);
+  // ✅✅✅ 인트로 안내 (3초 동안만)
+  const [introVisible, setIntroVisible] = useState(true);
+
+  useEffect(() => {
+    // night 진입할 때마다 3초 안내(밝은 화면에서)
+    if (currentStage !== "night") return;
+
+    setIntroVisible(true);
+    const t = setTimeout(() => setIntroVisible(false), 3000);
+    return () => clearTimeout(t);
+  }, [currentStage]);
 
   const [alienPickedIdentity, setAlienPickedIdentity] = useState(null);
   const [alienPickedUserId, setAlienPickedUserId] = useState(null);
@@ -161,8 +180,29 @@ export default function NightStage() {
 
   const phaseSeconds = useAppStore((s) => s.phaseSeconds);
 
+  // ✅✅✅ (추가) 타이머 남은 초 추적 (오버레이 표시용)
+  const [remainSec, setRemainSec] = useState(phaseSeconds);
+
+  useEffect(() => {
+    setRemainSec(phaseSeconds);
+  }, [phaseSeconds]);
+
+  // ✅✅✅ (추가) 10초 남으면 안내 오버레이
+  const showNightEndSoon = remainSec > 0 && remainSec <= 10;
+
+  // ✅✅✅ 역할별 안내 텍스트
   const roleOverlayConfig = useMemo(
     () => ({
+      HUMAN: {
+        text: "곧 밤이 찾아옵니다.",
+        borderColor: "border-purple-300",
+        shadow: "shadow-[0_0_44px_rgba(168,85,247,0.35)]",
+      },
+      PIRATE: {
+        text: "곧 밤이 찾아옵니다.",
+        borderColor: "border-purple-300",
+        shadow: "shadow-[0_0_44px_rgba(168,85,247,0.35)]",
+      },
       ALIEN: {
         text: "잡아먹을 사람을 고르세요",
         borderColor: "border-purple-500",
@@ -182,17 +222,11 @@ export default function NightStage() {
     [],
   );
 
-  const overlay = roleOverlayConfig[roleType] ?? null;
-
-  useEffect(() => {
-    if (!overlay) {
-      setIsOverlayVisible(false);
-      return;
-    }
-    setIsOverlayVisible(true);
-    const t = setTimeout(() => setIsOverlayVisible(false), 5000);
-    return () => clearTimeout(t);
-  }, [overlay, roleType]);
+  const overlay = roleOverlayConfig[roleType] ?? {
+    text: "곧 밤이 찾아옵니다.",
+    borderColor: "border-purple-300",
+    shadow: "shadow-[0_0_44px_rgba(168,85,247,0.35)]",
+  };
 
   const isInteractionLocked = useMemo(() => {
     if (isMeDead) return true;
@@ -208,11 +242,17 @@ export default function NightStage() {
 
   const shouldEnableTargetCursor = useMemo(() => {
     if (isInteractionLockedFinal) return false;
+
+    // ✅ 인트로 3초 동안은 커서도 굳이 안 켜는 게 UX 깔끔함
+    if (introVisible) return false;
+
     return ["ALIEN", "SYSTEM_ENGINEER", "VIDEO_ENGINEER"].includes(roleType);
-  }, [roleType, isInteractionLockedFinal]);
+  }, [roleType, isInteractionLockedFinal, introVisible]);
 
   const handleSelectUser = useCallback(
     (pOrId) => {
+      // ✅ 인트로 동안은 상호작용 잠깐 막기(원하는 흐름에 맞게)
+      if (introVisible) return;
       if (isInteractionLockedFinal) return;
 
       const clickedIdentity =
@@ -256,6 +296,7 @@ export default function NightStage() {
       }
     },
     [
+      introVisible,
       isInteractionLockedFinal,
       normalizeToUserId,
       normalizeToIdentity,
@@ -280,6 +321,7 @@ export default function NightStage() {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&family=Noto+Sans+KR:wght@400;700&family=Share+Tech+Mono&display=swap');
 
+        /* ===== 원본 스타일 그대로 ===== */
         .lobby-terminal-root {
           width: 100%;
           height: 100%;
@@ -299,21 +341,16 @@ export default function NightStage() {
           width: 95%;
           max-width: 1400px;
           height: 90vh;
-
           background: linear-gradient(135deg, #0b0614, #05010a);
-
           border: 4px solid rgba(168, 85, 247, 0.35);
           border-image: linear-gradient(to bottom right, #c084fc, #4c1d95, #2e1065) 1;
-
           box-shadow:
             inset 0 0 60px rgba(0,0,0,0.9),
             0 0 40px rgba(168, 85, 247, 0.18);
-
           display: flex;
           flex-direction: column;
           padding: 20px;
           position: relative;
-
           overflow: hidden;
         }
 
@@ -461,12 +498,75 @@ export default function NightStage() {
           min-height: 0;
         }
 
+        /* ✅✅✅ (추가) 중앙 오버레이(10초 경고) */
+        .night-end-soon {
+          position: fixed;
+          inset: 0;
+          z-index: 9998;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          pointer-events: none;
+          transform: translate(-13.5%, 2.5%);
+        }
+        .night-end-soon-box {
+          padding: 25px 150px;
+          border-radius: 16px;
+          background: rgba(10, 4, 20, 0.62);
+          border: 2px solid rgba(168, 85, 247, 0.55);
+          box-shadow:
+            0 18px 40px rgba(0,0,0,0.55),
+            0 0 26px rgba(168,85,247,0.25),
+            inset 0 0 18px rgba(76,29,149,0.25);
+          backdrop-filter: blur(10px);
+          position: relative;
+          overflow: hidden;
+        }
+        .night-end-soon-box::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          background: repeating-linear-gradient(
+            to bottom,
+            transparent 0px,
+            transparent 3px,
+            rgba(168, 85, 247, 0.08) 4px,
+            rgba(0, 0, 0, 0.04) 5px
+          );
+          pointer-events: none;
+          opacity: 0.35;
+        }
+        .night-end-soon-title {
+          position: relative;
+          z-index: 2;
+          font-family: 'Orbitron','Noto Sans KR',sans-serif;
+          font-weight: 900;
+          font-size: 40px;
+          letter-spacing: 0.8px;
+          color: #f5e9ff;
+          text-shadow:
+            0 0 12px rgba(168, 85, 247, 0.90),
+            0 0 32px rgba(76, 29, 149, 0.60);
+          text-align: center;
+          white-space: nowrap;
+          line-height: 1.25;
+        }
         @media (max-width: 1100px) {
           .lobby-system-readout { min-width: 320px; }
           .lobby-main-deck { flex-direction: column; }
           .lobby-control-deck { min-width: unset; }
+          .night-end-soon-title { font-size: 18px; }
+          .night-end-soon-box { padding: 18px 46px; }
         }
       `}</style>
+
+      {showNightEndSoon && (
+        <div className="night-end-soon" aria-hidden="true">
+          <div className="night-end-soon-box">
+            <div className="night-end-soon-title">곧 밤이 종료됩니다.</div>
+          </div>
+        </div>
+      )}
 
       <div className="lobby-terminal-root">
         <div className="lobby-terminal-console">
@@ -496,7 +596,11 @@ export default function NightStage() {
                 </button>
 
                 <div style={{ paddingLeft: 6 }}>
-                  <Timer initialSeconds={phaseSeconds} theme="night" />
+                  <Timer
+                    initialSeconds={phaseSeconds}
+                    theme="night"
+                    onTick={setRemainSec}
+                  />
                 </div>
               </div>
             </div>
@@ -506,7 +610,8 @@ export default function NightStage() {
             <section className="lobby-holo-screen">
               <div className="lobby-holo-body">
                 <div className="night-video-wrap">
-                  {overlay && isOverlayVisible && (
+                  {/* ✅ 3초 동안만 안내창 */}
+                  {introVisible && (
                     <div
                       className="pointer-events-none"
                       style={{

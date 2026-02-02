@@ -215,6 +215,7 @@ export default function Roll({ roleType = "HUMAN", onClose, theme = "red" }) {
         }
 
         .a601-roll-close{
+          font-family: "Orbitron","Noto Sans KR",sans-serif;
           padding: 10px 12px;
 
           background: ${
