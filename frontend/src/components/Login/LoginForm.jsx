@@ -6,20 +6,19 @@ import { useLoginManager } from "../../hooks/user/loginManager";
 
 const UI = {
   title: {
-    text: "승선 절차",
+    text: "로그인",
     style: {
       color: "#FFFFFF",
       fontFamily: "Poppins, sans-serif",
       fontWeight: 700,
-      fontSize: "77.71px",
       lineHeight: "1.1",
       letterSpacing: "-0.02em",
     },
-    className: "text-left mb-10",
+    className: "text-left mb-16 text-4xl sm:text-5xl md:text-6xl lg:text-[77.71px]",
   },
 
   field: {
-    width: 460,
+    maxWidth: 460,
     height: 68.94,
     radius: 18.8,
   },
@@ -43,20 +42,19 @@ const UI = {
     font: {
       family: "Poppins, sans-serif",
       weight: 500,
-      size: "24.46px",
+      size: "22px",
     },
     className: "mt-6",
   },
 
   divider: {
     color: "#727272",
-    width: 460,
+    maxWidth: 460,
     marginTop: 18,
     marginBottom: 18,
   },
 
   subButtons: {
-    width: 225.61,
     height: 45.12,
     radius: 18.8,
     gap: 8,
@@ -91,7 +89,8 @@ export default function LoginForm() {
   const googleButtonRef = useRef(null);
 
   const commonBoxStyle = {
-    width: `${UI.field.width}px`,
+    width: "100%",
+    maxWidth: `${UI.field.maxWidth}px`,
     height: `${UI.field.height}px`,
     borderRadius: `${UI.field.radius}px`,
   };
@@ -139,20 +138,22 @@ export default function LoginForm() {
   };
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex flex-col items-center w-full px-4">
       {/* Title */}
       <div
         className={UI.title.className}
         style={{
           ...UI.title.style,
-          width: `${UI.field.width}px`,
+          width: "100%",
+          maxWidth: `${UI.field.maxWidth}px`,
+          marginBottom: "50px",
         }}
       >
         {UI.title.text}
       </div>
 
       {/* Form */}
-      <form onSubmit={onSubmit} className="grid gap-4 justify-items-center">
+      <form onSubmit={onSubmit} className="grid gap-4 justify-items-center mt-20 w-full" style={{ maxWidth: `${UI.field.maxWidth}px` }}>
         {/* 아이디 입력 */}
         <input
           value={username}
@@ -223,7 +224,8 @@ export default function LoginForm() {
         {error && (
           <p
             style={{
-              width: `${UI.field.width}px`,
+              width: "100%",
+              maxWidth: `${UI.field.maxWidth}px`,
               color: "#FFFFFF",
               fontFamily: UI.helperText.font.family,
               fontSize: UI.helperText.font.size,
@@ -238,7 +240,8 @@ export default function LoginForm() {
         {/* 로그인 버튼 아래 가로선 */}
         <div
           style={{
-            width: `${UI.divider.width}px`,
+            width: "100%",
+            maxWidth: `${UI.divider.maxWidth}px`,
             height: "1.5px",
             backgroundColor: UI.divider.color,
             marginTop: `${UI.divider.marginTop}px`,
@@ -248,12 +251,11 @@ export default function LoginForm() {
 
         {/* Google / 회원가입 버튼 */}
         <div
-          className="grid"
+          className="grid grid-cols-2"
           style={{
-            gridTemplateColumns: `${UI.subButtons.width}px ${UI.subButtons.width}px`,
             gap: `${UI.subButtons.gap}px`,
-            width: `${UI.field.width}px`,
-            justifyContent: "space-between",
+            width: "100%",
+            maxWidth: `${UI.field.maxWidth}px`,
           }}
         >
           {/* 숨겨진 GoogleLogin */}
@@ -272,7 +274,7 @@ export default function LoginForm() {
             disabled={isLoading}
             className="select-none transition active:scale-[0.99]"
             style={{
-              width: `${UI.subButtons.width}px`,
+              width: "100%",
               height: `${UI.subButtons.height}px`,
               borderRadius: `${UI.subButtons.radius}px`,
               background: `linear-gradient(90deg, ${UI.subButtons.gradientLeft}, ${UI.subButtons.gradientRight})`,
@@ -293,7 +295,7 @@ export default function LoginForm() {
             disabled={isLoading}
             className="select-none transition active:scale-[0.99]"
             style={{
-              width: `${UI.subButtons.width}px`,
+              width: "100%",
               height: `${UI.subButtons.height}px`,
               borderRadius: `${UI.subButtons.radius}px`,
               background: `linear-gradient(90deg, ${UI.subButtons.gradientLeft}, ${UI.subButtons.gradientRight})`,
@@ -312,13 +314,14 @@ export default function LoginForm() {
 
         {/* Helper text */}
         <div
+          className="flex flex-wrap"
           style={{
-            width: `${UI.field.width}px`,
+            width: "100%",
+            maxWidth: `${UI.field.maxWidth}px`,
             marginTop: `${UI.helperText.marginTop + 35}px`,
             fontFamily: UI.helperText.font.family,
             fontWeight: UI.helperText.font.weight,
             fontSize: UI.helperText.font.size,
-            display: "flex",
             alignItems: "center",
             justifyContent: "left",
             gap: "6px",
@@ -343,18 +346,19 @@ export default function LoginForm() {
               cursor: "pointer",
             }}
           >
-            여기서 재설정하세요!
+            아이디 찾기
           </button>
         </div>
 
         <div
+          className="flex flex-wrap"
           style={{
-            width: `${UI.field.width}px`,
+            width: "100%",
+            maxWidth: `${UI.field.maxWidth}px`,
             marginTop: `${UI.helperText.marginTop - 10}px`,
             fontFamily: UI.helperText.font.family,
             fontWeight: UI.helperText.font.weight,
             fontSize: UI.helperText.font.size,
-            display: "flex",
             alignItems: "center",
             justifyContent: "left",
             gap: "6px",
@@ -379,18 +383,19 @@ export default function LoginForm() {
               cursor: "pointer",
             }}
           >
-            여기서 재설정하세요!
+            비밀번호 재설정
           </button>
         </div>
 
         <div
+          className="flex flex-wrap"
           style={{
-            width: `${UI.field.width}px`,
+            width: "100%",
+            maxWidth: `${UI.field.maxWidth}px`,
             marginTop: `${UI.helperText.marginTop - 10}px`,
             fontFamily: UI.helperText.font.family,
             fontWeight: UI.helperText.font.weight,
             fontSize: UI.helperText.font.size,
-            display: "flex",
             alignItems: "center",
             justifyContent: "left",
             gap: "6px",

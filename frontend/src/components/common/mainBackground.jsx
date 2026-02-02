@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import Galaxy from "./Galaxy";
-import Header from "./Header";
 
 const DESIGN_WIDTH = 1280;
 const DESIGN_HEIGHT = 750;
@@ -52,15 +51,8 @@ export default function MainBackground({ children }) {
             transformOrigin: "center center",
           }}
         >
-          {/* 이 안에서 좌표 고정 */}
           <div className="relative w-full h-full">
-            {/* Header: 고정 */}
-            <div className="absolute top-0 left-0 w-full z-20">
-              <Header />
-            </div>
-
-            {/* Content: 고정 (헤더 높이만큼 패딩/오프셋 주기) */}
-            <div className="absolute inset-0 z-10 pt-[80px]">{children}</div>
+            {children}
           </div>
         </div>
       </div>

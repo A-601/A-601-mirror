@@ -21,12 +21,19 @@ export default function RuleModal({ isOpen, onClose }) {
   }, [isOpen]);
 
   const handlePrevious = () => {
-    setCurrentIndex((prev) => (prev - 1 + total) % total); // ✅ 1에서 왼쪽 -> 13
+    if (currentIndex > 0) {
+      setCurrentIndex((prev) => prev - 1);
+    }
   };
 
   const handleNext = () => {
-    setCurrentIndex((prev) => (prev + 1) % total); // ✅ 13에서 오른쪽 -> 1
+    if (currentIndex < total - 1) {
+      setCurrentIndex((prev) => prev + 1);
+    }
   };
+
+  const isFirstPage = currentIndex === 0;
+  const isLastPage = currentIndex === total - 1;
 
   const handleComplete = () => {
     setCurrentIndex(0);
@@ -53,30 +60,31 @@ export default function RuleModal({ isOpen, onClose }) {
           style={{ width: "937px", height: "584px" }}
         >
           {/* 콘텐츠 영역 */}
-          <div className="absolute top-[34px] left-[34px] w-[865px] h-[426px] bg-[#6b6b6b57] rounded-[19px] overflow-hidden">
+          <div className="absolute top-[20px] left-[34px] w-[865px] h-[460px] rounded-[19px] overflow-hidden">
             <img
               src={ruleImages[currentIndex]}
               alt={`룰 설명 ${currentIndex + 1}`}
-              className="w-full h-full object-contain select-none"
+              className="w-full h-full object-cover select-none"
               draggable={false}
             />
           </div>
 
           {/* 하단 버튼 영역 */}
-          <div className="absolute bottom-[31px] left-0 right-0 flex items-center justify-center gap-[20px]">
+          <div className="absolute bottom-[31px] left-0 right-0 flex items-center justify-center gap-[15px]">
             {/* 이전 버튼 */}
             <button
               onClick={handlePrevious}
-              className="w-[55px] h-[55px] border-2 border-solid border-[#ff0000] rounded-[18.8px] transition-transform hover:scale-105 active:scale-95 flex items-center justify-center"
+              disabled={isFirstPage}
+              className={`w-[42px] h-[42px] border-2 border-solid rounded-[14px] transition-transform flex items-center justify-center ${isFirstPage ? 'border-[#ff0000]/30 cursor-not-allowed opacity-30' : 'border-[#ff0000] hover:scale-105 active:scale-95'}`}
               aria-label="이전"
             >
-              <LeftOutlined style={{ fontSize: "40px", color: "white" }} />
+              <LeftOutlined style={{ fontSize: "28px", color: isFirstPage ? "#ffffff50" : "white" }} />
             </button>
 
             {/* 완료 버튼 */}
             <button
               onClick={handleComplete}
-              className="w-[222px] h-[63px] rounded-[10px] border-1 border-solid border-[#ff1c1c] shadow-[0px_4px_33.1px_20px_#f8747433] bg-[radial-gradient(50%_50%_at_49%_50%,rgba(255,0,0,1)_4%,rgba(137,3,9,1)_29%,rgba(12,7,19,1)_100%)] transition-transform hover:scale-105 active:scale-95 font-small text-white text-[30px]"
+              className="w-[160px] h-[48px] rounded-[10px] border-1 border-solid border-[#ff1c1c] shadow-[0px_4px_20px_10px_#f8747433] bg-[radial-gradient(50%_50%_at_49%_50%,rgba(255,0,0,1)_4%,rgba(137,3,9,1)_29%,rgba(12,7,19,1)_100%)] transition-transform hover:scale-105 active:scale-95 font-small text-white text-[22px]"
               aria-label="완료"
             >
               완료
@@ -85,10 +93,11 @@ export default function RuleModal({ isOpen, onClose }) {
             {/* 다음 버튼 */}
             <button
               onClick={handleNext}
-              className="w-[55px] h-[55px] border-2 border-solid border-[#ff0000] rounded-[18.8px] transition-transform hover:scale-105 active:scale-95 flex items-center justify-center"
+              disabled={isLastPage}
+              className={`w-[42px] h-[42px] border-2 border-solid rounded-[14px] transition-transform flex items-center justify-center ${isLastPage ? 'border-[#ff0000]/30 cursor-not-allowed opacity-30' : 'border-[#ff0000] hover:scale-105 active:scale-95'}`}
               aria-label="다음"
             >
-              <RightOutlined style={{ fontSize: "40px", color: "white" }} />
+              <RightOutlined style={{ fontSize: "28px", color: isLastPage ? "#ffffff50" : "white" }} />
             </button>
           </div>
 

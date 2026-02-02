@@ -1,77 +1,67 @@
-import { SearchOutlined } from "@ant-design/icons";
-import { ConfigProvider, Input } from "antd";
-import { createStyles } from "antd-style";
-import { memo, useCallback } from "react";
+import { memo, useCallback, useState } from "react";
 
-const { Search } = Input;
+const SearchInput = memo(({ onSearch }) => {
+  const [value, setValue] = useState("");
 
-const useStyles = createStyles(() => ({
-  searchWrapper: {
-    width: 400,
-
-    ".ant-input-affix-wrapper": {
-      backgroundColor: "rgba(26, 10, 10, 0.8)",
-      border: "1px solid #FF0000",
-      borderRight: "none",
-      borderRadius: "8px 0 0 8px",
-      height: 44,
-
-      "&:hover, &.ant-input-affix-wrapper-focused": {
-        borderColor: "#ff4444",
-        boxShadow: "0 0 8px rgba(255, 0, 0, 0.3)",
-      },
-
-      "input.ant-input": {
-        backgroundColor: "transparent",
-        color: "#fff",
-        "&::placeholder": { color: "#9ca3af" },
-      },
-    },
-
-    ".ant-input-group-addon": {
-      ".ant-btn": {
-        borderRadius: "0 8px 8px 0",
-        height: 44,
-        width: 50,
-        border: "1px solid #FF0000",
-      },
-    },
-  },
-}));
-
-// 검색 버튼 전용 테마 토큰
-const searchTheme = {
-  token: {
-    colorPrimary: "#870D0F",
-    colorPrimaryHover: "#a01012",
-    colorPrimaryActive: "#6a0a0c",
-  },
-};
-
-const SearchInput = memo(({ onSearch, loading = false }) => {
-  const { styles } = useStyles();
-
-  const handleSearch = useCallback(
-    (value) => {
+  const handleSubmit = useCallback(
+    (e) => {
+      e.preventDefault();
       const trimmed = value.trim();
       if (onSearch) onSearch(trimmed);
     },
-    [onSearch],
+    [value, onSearch],
+  );
+
+  const handleKeyDown = useCallback(
+    (e) => {
+      if (e.key === "Enter") {
+        handleSubmit(e);
+      }
+    },
+    [handleSubmit],
   );
 
   return (
-    <ConfigProvider theme={searchTheme}>
-      <div className={styles.searchWrapper}>
-        <Search
-          placeholder="방 이름을 입력하세요"
-          allowClear
-          enterButton={<SearchOutlined />}
-          size="large"
-          loading={loading}
-          onSearch={handleSearch}
-        />
-      </div>
-    </ConfigProvider>
+    <form
+      onSubmit={handleSubmit}
+      style={{
+        display: 'flex',
+        border: '1px solid var(--color-red)',
+        background: 'transparent',
+      }}
+    >
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={handleKeyDown}
+        placeholder="방 이름 "
+        className="placeholder:text-white placeholder:opacity-70"
+        style={{
+          background: 'transparent',
+          border: 'none',
+          outline: 'none',
+          color: 'white',
+          padding: '6px 12px',
+          fontFamily: 'Noto Sans KR, sans-serif',
+          fontSize: '0.85rem',
+          width: '180px',
+        }}
+      />
+      <button
+        type="submit"
+        style={{
+          background: 'var(--color-red)',
+          border: 'none',
+          cursor: 'pointer',
+          padding: '0 12px',
+          color: '#fff',
+          fontSize: '0.85rem',
+        }}
+      >
+        검색
+      </button>
+    </form>
   );
 });
 
