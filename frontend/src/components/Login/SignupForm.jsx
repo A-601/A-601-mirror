@@ -11,23 +11,21 @@ const UI = {
       color: "#FFFFFF",
       fontFamily: "Poppins, sans-serif",
       fontWeight: 700,
-      fontSize: "77.71px",
       lineHeight: "1.1",
       letterSpacing: "-0.02em",
     },
-    className: "text-left mb-10",
+    className: "text-left mb-10 text-4xl sm:text-5xl md:text-6xl lg:text-[77.71px]",
   },
 
   field: {
-    width: 460,
+    maxWidth: 460,
     height: 68.94,
     radius: 18.8,
   },
 
   duo: {
-    inputW: 317,
+    inputRatio: 0.7,
     inputH: 68.94,
-    buttonW: 134,
     buttonH: 62.67,
     gap: 9,
     radius: 18.8,
@@ -52,7 +50,7 @@ const UI = {
     font: {
       family: "Poppins, sans-serif",
       weight: 500,
-      size: "24.46px",
+      size: "20px",
     },
     className: "mt-6",
   },
@@ -70,7 +68,7 @@ const UI = {
 
   divider: {
     color: "#727272",
-    width: 460,
+    maxWidth: 460,
     marginTop: 18,
     marginBottom: 18,
   },
@@ -90,6 +88,7 @@ export default function LoginForm() {
   const [code, setCode] = useState("");
   const [nickname, setNickname] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const [sendCodeLoading, setSendCodeLoading] = useState(false);
   const [verifyLoading, setVerifyLoading] = useState(false);
@@ -100,6 +99,7 @@ export default function LoginForm() {
 
   const [emailFormatError, setEmailFormatError] = useState("");
   const [passwordError, setPasswordError] = useState("");
+  const [confirmPasswordError, setConfirmPasswordError] = useState("");
 
   const {
     fieldErrors,
@@ -123,19 +123,22 @@ export default function LoginForm() {
   };
 
   const bigBoxStyle = {
-    width: `${UI.field.width}px`,
+    width: "100%",
     height: `${UI.field.height}px`,
     borderRadius: `${UI.field.radius}px`,
   };
 
   const duoInputStyle = {
-    width: `${UI.duo.inputW}px`,
+    flex: 1,
+    minWidth: 0,
     height: `${UI.duo.inputH}px`,
     borderRadius: `${UI.duo.radius}px`,
   };
 
   const duoButtonStyle = {
-    width: `${UI.duo.buttonW}px`,
+    flexShrink: 0,
+    width: "30%",
+    minWidth: "100px",
     height: `${UI.duo.buttonH}px`,
     borderRadius: `${UI.duo.radius}px`,
   };
@@ -165,7 +168,8 @@ export default function LoginForm() {
     fieldErrors?.email ||
     fieldErrors?.nickname ||
     emailFormatError ||
-    passwordError,
+    passwordError ||
+    confirmPasswordError,
   );
 
   const onSendCode = async () => {
@@ -267,18 +271,19 @@ export default function LoginForm() {
   };
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex flex-col items-start w-full px-4">
       {/* Title */}
       <div
         className={UI.title.className}
-        style={{ ...UI.title.style, width: `${UI.field.width}px` }}
+        style={{ ...UI.title.style, width: "100%", maxWidth: `${UI.field.maxWidth}px`,
+        marginBottom: "50px" }}
       >
         {UI.title.text}
       </div>
 
-      <form onSubmit={onSubmit} className="grid gap-4 justify-items-center">
+      <form onSubmit={onSubmit} className="grid gap-4 justify-items-center w-full" style={{ maxWidth: `${UI.field.maxWidth}px` }}>
         {/* 아이디 입력 */}
-        <div style={{ width: `${UI.field.width}px` }}>
+        <div style={{ width: "100%" }}>
           <input
             value={userId}
             onChange={(e) => {
@@ -318,10 +323,10 @@ export default function LoginForm() {
         </div>
 
         {/* 이메일 입력 + 코드 전송 버튼 */}
-        <div style={{ width: `${UI.field.width}px` }}>
+        <div style={{ width: "100%" }}>
           <div
             style={{
-              width: `${UI.field.width}px`,
+              width: "100%",
               display: "flex",
               alignItems: "center",
               gap: `${UI.duo.gap}px`,
@@ -424,7 +429,7 @@ export default function LoginForm() {
         {/* 코드 입력 + 확인 버튼 */}
         <div
           style={{
-            width: `${UI.field.width}px`,
+            width: "100%",
             display: "flex",
             alignItems: "center",
             gap: `${UI.duo.gap}px`,
@@ -461,7 +466,7 @@ export default function LoginForm() {
         {error && (
           <div
             style={{
-              width: `${UI.field.width}px`,
+              width: "100%",
               color: UI.error.color,
               fontSize: UI.error.fontSize,
             }}
@@ -471,7 +476,7 @@ export default function LoginForm() {
         )}
 
         {/* 닉네임 입력 */}
-        <div style={{ width: `${UI.field.width}px` }}>
+        <div style={{ width: "100%" }}>
           <input
             value={nickname}
             onChange={(e) => {
@@ -511,7 +516,7 @@ export default function LoginForm() {
         </div>
 
         {/* 비밀번호 입력 */}
-        <div style={{ width: `${UI.field.width}px` }}>
+        <div style={{ width: "100%" }}>
           <input
             type="password"
             value={password}
@@ -527,6 +532,13 @@ export default function LoginForm() {
                 );
               } else {
                 setPasswordError("");
+              }
+
+              // 비밀번호 확인 필드와 일치 여부 체크
+              if (confirmPassword && next !== confirmPassword) {
+                setConfirmPasswordError("비밀번호가 일치하지 않습니다.");
+              } else {
+                setConfirmPasswordError("");
               }
             }}
             placeholder="8글자 이상 & 특수문자 포함"
@@ -548,10 +560,47 @@ export default function LoginForm() {
           )}
         </div>
 
+        {/* 비밀번호 확인 입력 */}
+        <div style={{ width: "100%" }}>
+          <input
+            type="password"
+            value={confirmPassword}
+            onChange={(e) => {
+              const next = e.target.value;
+              setConfirmPassword(next);
+
+              if (!next) {
+                setConfirmPasswordError("");
+              } else if (password && next !== password) {
+                setConfirmPasswordError("비밀번호가 일치하지 않습니다.");
+              } else {
+                setConfirmPasswordError("");
+              }
+            }}
+            placeholder="비밀번호 확인"
+            autoComplete="new-password"
+            className="block outline-none transition focus:ring-2 focus:ring-white/20"
+            style={{ ...bigBoxStyle, ...inputBaseStyle }}
+          />
+
+          {confirmPasswordError && (
+            <div
+              style={{
+                color: UI.error.color,
+                fontSize: UI.error.fontSize,
+                marginTop: 8,
+              }}
+            >
+              {confirmPasswordError}
+            </div>
+          )}
+        </div>
+
         {/* Divider */}
         <div
           style={{
-            width: `${UI.divider.width}px`,
+            width: "100%",
+            maxWidth: `${UI.divider.maxWidth}px`,
             height: "1.5px",
             backgroundColor: UI.divider.color,
             marginTop: `${UI.divider.marginTop}px`,
@@ -567,6 +616,7 @@ export default function LoginForm() {
             !email ||
             !nickname ||
             !password ||
+            !confirmPassword ||
             !isVerified ||
             submitLoading ||
             hasAnyFieldError
@@ -591,6 +641,7 @@ export default function LoginForm() {
               !email ||
               !nickname ||
               !password ||
+              !confirmPassword ||
               !isVerified ||
               submitLoading ||
               hasAnyFieldError

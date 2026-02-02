@@ -1,7 +1,6 @@
 // src/containers/RoomListContainer.jsx
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import RoomCardItem from "../components/common/RoomCardItem";
-import RoomListWrapper from "../components/common/RoomListWrapper";
 import StyledPagination from "../components/MainPage/Pagination";
 import { mainManagers } from "../hooks/main/mainManager";
 
@@ -10,15 +9,7 @@ const MemoizedRoomCard = memo(RoomCardItem);
 
 const EmptyState = memo(function EmptyState({ text }) {
   return (
-    <div
-      style={{
-        padding: "40px 20px",
-        textAlign: "center",
-        color: "#ffffff",
-        opacity: 0.85,
-        fontSize: 18,
-      }}
-    >
+    <div style={{ padding: '40px 20px', textAlign: 'center', color: '#ffffff', opacity: 0.85, fontSize: '18px' }}>
       {text}
     </div>
   );
@@ -92,23 +83,17 @@ const RoomListContainer = ({
   const emptyText = isSearching ? "검색되는 방이 없습니다." : "방이 없습니다.";
 
   return (
-    <RoomListWrapper>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "10px",
-          minHeight: "400px",
-        }}
-      >
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      {/* 섹터 리스트 */}
+      <div className="custom-scrollbar" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', paddingRight: '10px' }}>
         {isLoading && (
-          <div style={{ padding: "20px", textAlign: "center" }}>
+          <div style={{ padding: '20px', textAlign: 'center', color: 'rgba(255, 255, 255, 0.7)' }}>
             방 목록을 불러오는 중입니다...
           </div>
         )}
 
         {!isLoading && error && (
-          <div style={{ padding: "20px", textAlign: "center" }}>{error}</div>
+          <div style={{ padding: '20px', textAlign: 'center', color: 'var(--color-red)' }}>{error}</div>
         )}
 
         {showEmpty && <EmptyState text={emptyText} />}
@@ -130,16 +115,18 @@ const RoomListContainer = ({
           ))}
       </div>
 
-      {/* 페이지네이션도 rooms 기준 */}
+      {/* 페이지네이션 */}
       {!isLoading && !error && rooms.length > 0 && totalElements > 0 && (
-        <StyledPagination
-          current={currentPage}
-          total={totalElements}
-          pageSize={PAGE_SIZE}
-          onChange={handlePageChange}
-        />
+        <div style={{ marginTop: '20px' }}>
+          <StyledPagination
+            current={currentPage}
+            total={totalElements}
+            pageSize={PAGE_SIZE}
+            onChange={handlePageChange}
+          />
+        </div>
       )}
-    </RoomListWrapper>
+    </div>
   );
 };
 
