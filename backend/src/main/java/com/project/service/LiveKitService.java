@@ -27,6 +27,10 @@ public class LiveKitService {
     @Value("${livekit.url}")
     private String liveKitUrl;
 
+    @Getter
+    @Value("${livekit.url}")
+    private String liveKitUrlFront;
+
     public String createToken(String roomId, String userId, String name, String role) {
         AccessToken token = new AccessToken(apiKey, apiSecret);
         token.setName(userId);
@@ -53,6 +57,7 @@ public class LiveKitService {
             LivekitModels.ParticipantPermission permission = LivekitModels.ParticipantPermission.newBuilder()
                     .setCanPublish(canPublish)
                     .setCanSubscribe(canSubscribe)
+                    .setCanPublishData(canSubscribe)
                     .build();
 
             Response<LivekitModels.ParticipantInfo> resp = client.updateParticipant(roomId, identity, null, null, permission, null).execute();

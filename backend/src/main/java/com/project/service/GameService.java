@@ -110,9 +110,19 @@ public class GameService {
             }
         }
         
-        gamePhaseService.initializeGamePhase(roomId);
-        
-        log.info("Game started for room: {}", roomId);
+        Timer timer = new Timer(true);
+        timer.schedule(new TimerTask() {
+            @Override
+            public void run() {
+                try {
+                    gamePhaseService.initializeGamePhase(roomId);
+                } catch (Exception e) {
+                    log.error("Failed to initialize game phase for room {}: {}", roomId, e.getMessage(), e);
+                }
+            }
+        }, 10_000);
+
+        log.info("Game start scheduled (delayed 10s) for room: {}", roomId);
     }
 
     public void stopGame(String roomId, String userId) {

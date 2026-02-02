@@ -46,8 +46,8 @@ public class AiJudgeService {
                 roomId, day, userId, message);
 
         // 0. 변론 내용 검증
-        if (message == null) {
-            log.warn("⚠️ [AiJudge] 변론 내용이 null - 빈 문자열로 대체");
+        if (message == null || "변론 없음".equals(message.trim())) {
+            log.warn("⚠️ [AiJudge] 변론 내용이 없음/기본값 - 빈 문자열로 대체 (userId: {})", userId);
             message = "";
         }
 
@@ -76,6 +76,13 @@ public class AiJudgeService {
      * 판결 프로세스 트리거(중복 방지 포함)
      */
     public void tryTriggerJudgement(String roomId, Integer day) {
+        // 0. Grace Period: 네트워크 지연을 고려하여 1.5초 대기 후 집계 시작
+        try {
+            Thread.sleep(1500);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+
         // 1. 이미 결과가 있는지 확인 (멱등성)
         if (redisJudgeRepository.getResult(roomId, day) != null) {
             log.warn("⚠️ [AiJudge] 이미 판결 결과가 존재합니다. 트리거 중단. - roomId: {}, day: {}", roomId, day);
@@ -92,6 +99,26 @@ public class AiJudgeService {
         // 3. 미제출자 자동 기권 처리
         log.info("🚀 [AiJudge] 락 획득 성공. 미제출자 체크 및 기권 처리.");
         fillMissingPleas(roomId, day);
+
+        // [Verification] 제출 수 확인 (사용자 요구사항: 반드시 인원 수 확인)
+        long aliveCount = countAlivePlayers(roomId);
+        long pleaCount = redisJudgeRepository.getPleaCount(roomId, day);
+
+        if (pleaCount < aliveCount) {
+            log.warn("⚠️ [AiJudge] 변론 제출 수 불일치 감지 (생존: {}, 제출: {}). 재검증 시도.", aliveCount, pleaCount);
+            fillMissingPleas(roomId, day); // Retry once
+
+            // Re-check
+            pleaCount = redisJudgeRepository.getPleaCount(roomId, day);
+            if (pleaCount < aliveCount) {
+                log.error("💥 [AiJudge] 치명적 오류: 변론 데이터 누락 (생존: {}, 제출: {}). 부분 데이터로 진행합니다.", aliveCount, pleaCount);
+                // 진행을 막을지 말지는 선택이지만, 게임 진행이 멈추는 것보다 진행하는게 나음.
+            } else {
+                log.info("✅ [AiJudge] 재검증 완료. (생존: {}, 제출: {})", aliveCount, pleaCount);
+            }
+        } else {
+            log.info("✅ [AiJudge] 모든 생존자 변론 확보 확인. (생존: {}, 제출: {})", aliveCount, pleaCount);
+        }
 
         // 4. 판결 요청 실행
         log.info("🚀 [AiJudge] 판결 요청 프로세스 시작.");
@@ -149,7 +176,7 @@ public class AiJudgeService {
                 return;
             }
 
-            // 3. DTO 변환 (UserId -> Nickname)
+            // 3. DTO 변환 (UserId -> Nickname) 및 [FIX] 사망자 필터링
             List<JudgePleaDto> pleas = new ArrayList<>();
             for (Map.Entry<Integer, String> entry : rawPleas.entrySet()) {
                 Integer uid = entry.getKey();
@@ -158,16 +185,21 @@ public class AiJudgeService {
 
                 RoomPlayer player = players.get(uidStr);
                 if (player != null) {
-                    pleas.add(JudgePleaDto.builder()
-                            .nickname(player.getNickname())
-                            .message(msg)
-                            .build());
+                    // [FIX] 사망자 변론 제외 (좀비 데이터 방지)
+                    if (player.isAlive()) {
+                        pleas.add(JudgePleaDto.builder()
+                                .nickname(player.getNickname())
+                                .message(msg)
+                                .build());
+                    } else {
+                        log.warn("💀 [AiJudge] 사망자 변론 제외 - userId: {}, nickname: {}", uid, player.getNickname());
+                    }
                 } else {
                     log.warn("⚠️ [AiJudge] 변론 제출자 정보 없음 - userId: {}", uid);
                 }
             }
 
-            log.info("📋 [AiJudge] AI 전송용 변론 목록 구성 완료 - {}명", pleas.size());
+            log.info("📋 [AiJudge] AI 전송용 변론 목록 구성 완료 - {}명 (전체 데이터: {}건)", pleas.size(), rawPleas.size());
 
             // 4. 요청 DTO 생성
             JudgeRequestDto requestDto = JudgeRequestDto.builder()
@@ -212,6 +244,7 @@ public class AiJudgeService {
             // 7. 결과 저장
             redisJudgeRepository.saveResult(roomId, day, response);
             log.info("💾 [AiJudge] 판결 결과 Redis 저장 완료");
+            log.info("📜 [AiJudge] 판결문 요약: {}", response.getSummary());
 
             // 8. 결과 브로드캐스트 (AIRESULT Spec 반영)
             // {
