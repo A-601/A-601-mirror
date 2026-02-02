@@ -13,9 +13,8 @@ import { useLiveKitChat } from "../../../hooks/lobby/useLiveKitChat";
 import { useParticipants } from "../../../hooks/lobby/useParticipants";
 import { useAppStore, useRoomStore } from "../../../store";
 
-import TargetCursor from "../../../components/common/TargetCursor";
-
 import { gameService } from "../../../api/services/game.service";
+import TargetCursor from "../../../components/common/TargetCursor";
 
 export default function NightStage() {
   const { participants, myUserId, roomInfo } = useParticipants();
@@ -67,38 +66,31 @@ export default function NightStage() {
 
   const [isOverlayVisible, setIsOverlayVisible] = useState(true);
 
-  // (기존 유지: 단일 하이라이트 호환)
   const [alienPickedIdentity, setAlienPickedIdentity] = useState(null);
   const [alienPickedUserId, setAlienPickedUserId] = useState(null);
 
-  // ✅✅ 추가: 외계인 2명 이상 대응 (누른 외계인 userId별 pick 상태 저장)
-  // { [pickerUserId]: { targetUserId, confirmed } }
   const [alienPickByUser, setAlienPickByUser] = useState({});
 
-  // ✅ VIDEO_ENGINEER: 1회 사용 잠금 (성공 후에만 true)
   const [hasUsedCctv, setHasUsedCctv] = useState(false);
 
   const [cctvTargetIdentity, setCctvTargetIdentity] = useState(null);
   const [cctvTargetUserId, setCctvTargetUserId] = useState(null);
   const [cctvResultAlien, setCctvResultAlien] = useState(null);
 
-  // ✅ ALIEN_PICK 수신 (confirmed=false도 반영)
   useEffect(() => {
     const onAlienPick = (e) => {
       const rawTarget = String(e?.detail?.targetUserId ?? "").trim();
       if (!rawTarget) return;
 
-      const pickerUserId = String(e?.detail?.userId ?? "").trim(); // ✅ 누른 외계인
+      const pickerUserId = String(e?.detail?.userId ?? "").trim();
       const confirmed = Boolean(e?.detail?.confirmed ?? false);
 
       const uid = normalizeToUserId(rawTarget);
       const identity = normalizeToIdentity(rawTarget);
 
-      // (기존 호환 유지) 마지막으로 들어온 pick을 단일 값으로도 저장
       setAlienPickedIdentity(identity || null);
       setAlienPickedUserId(uid || null);
 
-      // ✅✅ 핵심: 외계인별 선택 상태 저장
       if (pickerUserId) {
         const targetUserId =
           String(uid || "").trim() || String(rawTarget).trim();
@@ -115,8 +107,6 @@ export default function NightStage() {
     return () => window.removeEventListener("ALIEN_PICK", onAlienPick);
   }, [normalizeToUserId, normalizeToIdentity]);
 
-  // ✅ “타겟별” pending/confirmed 집계 맵
-  // { [targetUserId]: { hasPending, hasConfirmed } }
   const alienPickStatusByTargetUserId = useMemo(() => {
     const out = {};
     Object.values(alienPickByUser || {}).forEach((pick) => {
@@ -130,7 +120,6 @@ export default function NightStage() {
     return out;
   }, [alienPickByUser]);
 
-  // ✅ VIDEO_VIEW 수신
   useEffect(() => {
     const onVideoView = (e) => {
       const alien = Boolean(e?.detail?.alien ?? false);
@@ -147,7 +136,6 @@ export default function NightStage() {
     return () => window.removeEventListener("VIDEO_VIEW", onVideoView);
   }, [normalizeToIdentity]);
 
-  // ✅ ACTION_FAILED로 CCTV 사용 잠금 동기화
   useEffect(() => {
     const onFailed = (e) => {
       const msg = String(e?.detail?.message ?? "").trim();
@@ -289,43 +277,18 @@ export default function NightStage() {
 
   return (
     <>
-      {/* ✅ Deep Purple Horror Theme */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&family=Noto+Sans+KR:wght@400;700&family=Share+Tech+Mono&display=swap');
 
         .lobby-terminal-root {
-          /* 🌌 Night: Deep Purple Horror Tokens */
-          --color-primary: #a855f7;              /* neon violet */
-          --color-primary-dim: rgba(168, 85, 247, 0.25);
-          --color-primary-dark: #6b21a8;         /* deep purple */
-
-          --color-neon-white: #f5e9ff;
-
-          --color-bg-dark: #05010a;              /* almost black */
-          --color-panel-metal: #0b0614;          /* deep purple metal */
-
-          --scanline-effect: repeating-linear-gradient(
-            to bottom,
-            transparent 0px,
-            transparent 2px,
-            rgba(40, 10, 80, 0.25) 3px,
-            rgba(10, 0, 20, 0.45) 4px
-          );
-
           width: 100%;
-          height: 100vh;
+          height: 100%;
+          min-height: 100%;
           margin: 0;
           padding: 0;
-
-          background-color: var(--color-bg-dark);
-          background-image:
-            radial-gradient(circle at center, rgba(120, 40, 180, 0.15) 0%, rgba(5, 1, 10, 0.95) 70%),
-            url('https://www.transparenttextures.com/patterns/stardust.png');
-
-          color: var(--color-neon-white);
+          color: #f5e9ff;
           font-family: 'Noto Sans KR', sans-serif;
           font-weight: 700;
-
           display: flex;
           justify-content: center;
           align-items: center;
@@ -350,25 +313,9 @@ export default function NightStage() {
           flex-direction: column;
           padding: 20px;
           position: relative;
+
+          overflow: hidden;
         }
-
-        .lobby-terminal-console::before,
-        .lobby-terminal-console::after {
-          content: '';
-          position: absolute;
-          width: 15px;
-          height: 15px;
-
-          background: #0a0414;
-          border: 2px solid rgba(168, 85, 247, 0.35);
-          border-radius: 50%;
-
-          box-shadow:
-            inset 2px 2px 6px rgba(0,0,0,0.9),
-            0 0 12px rgba(168, 85, 247, 0.18);
-        }
-        .lobby-terminal-console::before { top: 10px; left: 10px; }
-        .lobby-terminal-console::after  { top: 10px; right: 10px; }
 
         .lobby-top-status-bar {
           display: flex;
@@ -378,6 +325,8 @@ export default function NightStage() {
           border-bottom: 2px solid rgba(168, 85, 247, 0.22);
           margin-bottom: 16px;
           gap: 16px;
+          position: relative;
+          z-index: 10;
         }
 
         .lobby-ship-info .stage-title {
@@ -386,7 +335,6 @@ export default function NightStage() {
           margin: 0;
           letter-spacing: 1.8px;
           line-height: 1.05;
-
           color: #e9d5ff;
           text-shadow:
             0 0 12px rgba(168, 85, 247, 0.9),
@@ -424,22 +372,17 @@ export default function NightStage() {
 
         .lobby-mini-btn {
           padding: 10px 12px;
-
           background: linear-gradient(to bottom, #2e1065, #14031f);
           border: 2px solid rgba(168, 85, 247, 0.45);
           color: #f3e8ff;
-
           font-family: 'Orbitron', sans-serif;
           font-size: 0.9rem;
           font-weight: 800;
-
           cursor: pointer;
           border-bottom: 4px solid #000;
-
           box-shadow:
             0 6px 16px rgba(0,0,0,0.8),
             0 0 18px rgba(168, 85, 247, 0.25);
-
           transition: 0.12s;
           white-space: nowrap;
         }
@@ -454,35 +397,23 @@ export default function NightStage() {
           gap: 25px;
           overflow: hidden;
           min-height: 0;
+          position: relative;
+          z-index: 10;
         }
 
         .lobby-holo-screen {
           flex: 3;
-
           background: rgba(20, 5, 35, 0.85);
           border: 1px solid rgba(168, 85, 247, 0.55);
-
           box-shadow:
             inset 0 0 40px rgba(0,0,0,0.8),
             0 0 25px rgba(168, 85, 247, 0.18);
-
           position: relative;
           overflow: hidden;
           padding: 20px;
           display: flex;
           flex-direction: column;
           min-height: 0;
-        }
-
-        .lobby-holo-screen::after {
-          content: " ";
-          display: block;
-          position: absolute;
-          top: 0; left: 0; bottom: 0; right: 0;
-          background: var(--scanline-effect);
-          pointer-events: none;
-          opacity: 0.32;
-          z-index: 2;
         }
 
         .lobby-holo-body {
@@ -497,14 +428,11 @@ export default function NightStage() {
 
         .lobby-control-deck {
           flex: 1;
-
           background: rgba(10, 4, 20, 0.92);
           border: 3px solid rgba(168, 85, 247, 0.22);
-
           box-shadow:
             inset 0 0 28px rgba(0,0,0,0.75),
             0 0 18px rgba(168, 85, 247, 0.08);
-
           padding: 16px;
           display: flex;
           flex-direction: column;
@@ -521,7 +449,6 @@ export default function NightStage() {
           min-height: 0;
         }
 
-        /* ✅✅ 핵심 패치: VideoGrid가 "전체 높이"를 기준으로 그리드 row를 계산하도록 높이/최소높이 고정 */
         .night-video-wrap {
           position: relative;
           width: 100%;
@@ -543,7 +470,6 @@ export default function NightStage() {
 
       <div className="lobby-terminal-root">
         <div className="lobby-terminal-console">
-          {/* ===== 상단: NIGHT + ROOM + 버튼 + Timer ===== */}
           <header className="lobby-top-status-bar">
             <div className="lobby-ship-info">
               <h1 className="stage-title">NIGHT</h1>
@@ -569,7 +495,6 @@ export default function NightStage() {
                   🎭 ROLE
                 </button>
 
-                {/* ✅ Night: theme="night" (Timer에서 night 지원하면 보라로 통일됨) */}
                 <div style={{ paddingLeft: 6 }}>
                   <Timer initialSeconds={phaseSeconds} theme="night" />
                 </div>
@@ -577,7 +502,6 @@ export default function NightStage() {
             </div>
           </header>
 
-          {/* ===== 메인: 좌(비디오) / 우(채팅) ===== */}
           <main className="lobby-main-deck">
             <section className="lobby-holo-screen">
               <div className="lobby-holo-body">
@@ -649,7 +573,6 @@ export default function NightStage() {
             </aside>
           </main>
 
-          {/* ===== 커서(역할 인터랙션) ===== */}
           {shouldEnableTargetCursor && (
             <TargetCursor
               targetSelector=".cursor-target"
