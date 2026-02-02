@@ -13,25 +13,46 @@ import { useAppStore } from "../../store";
 /* =========================
  * Styles
  * ========================= */
-const useStyles = createStyles(({ theme: uiTheme }) => {
+const useStyles = createStyles((_, props) => {
+  const uiTheme = String(props?.theme ?? "red");
   const isMorning = uiTheme === "morning" || uiTheme === "blue";
+  const isNight = uiTheme === "night" || uiTheme === "purple";
 
-  // ✅ token
-  const accent = isMorning ? "#00a3ff" : "var(--color-red)";
-  const accentHover = isMorning ? "#38c7ff" : "#ff4444";
-  const accentDim = isMorning ? "rgba(0,163,255,0.40)" : "var(--color-red-dim)";
+  const accent = isMorning
+    ? "#ff9f1c"
+    : isNight
+      ? "#a855f7"
+      : "var(--color-red)";
+
+  const accentHover = isMorning ? "#ffd166" : isNight ? "#c084fc" : "#ff4444";
+
+  const accentDim = isMorning
+    ? "rgba(255,159,28,0.55)"
+    : isNight
+      ? "rgba(168,85,247,0.45)"
+      : "var(--color-red-dim)";
+
   const glow = isMorning
-    ? "0px 0px 50px rgba(0,163,255,0.35)"
-    : "0px 0px 50px #7a0606";
+    ? "0px 10px 26px rgba(0,0,0,0.10), 0px 0px 34px rgba(255,159,28,0.18)"
+    : isNight
+      ? "0 18px 40px rgba(0,0,0,0.30), 0 0 48px rgba(76,29,149,0.28)"
+      : "0px 0px 50px #7a0606";
+
   const hoverGlow = isMorning
-    ? "0 4px 12px rgba(0,163,255,0.45)"
-    : "0 4px 12px rgba(255, 0, 0, 0.5)";
+    ? "0 8px 18px rgba(0,0,0,0.14), 0 0 42px rgba(255,209,102,0.25)"
+    : isNight
+      ? "0 12px 26px rgba(0,0,0,0.36), 0 0 62px rgba(168,85,247,0.28)"
+      : "0 4px 12px rgba(255, 0, 0, 0.5)";
 
   return {
     root: {
       width: "100%",
       height: "100%",
-      background: "linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)",
+      background: isMorning
+        ? "linear-gradient(135deg, rgba(255,255,255,0.92) 0%, rgba(255,245,225,0.86) 100%)"
+        : isNight
+          ? "linear-gradient(135deg, rgba(8,6,14,0.96) 0%, rgba(20,8,30,0.92) 55%, rgba(8,6,14,0.98) 100%)"
+          : "linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)",
       borderRadius: 8,
       boxShadow: glow,
       border: `2px solid ${accent}`,
@@ -45,14 +66,16 @@ const useStyles = createStyles(({ theme: uiTheme }) => {
 
     pressed: {
       transform: "scale(0.96) translateY(2px)",
-      filter: "brightness(0.85) saturate(1.35) contrast(1.1)",
+      filter: "brightness(0.95) saturate(1.2) contrast(1.05)",
       boxShadow:
-        "0 0 0 1px rgba(255,255,255,0.10), " +
-        "0 10px 30px rgba(0,0,0,0.55), " +
+        "0 0 0 1px rgba(255,255,255,0.14), " +
+        "0 10px 30px rgba(0,0,0,0.22), " +
         (isMorning
-          ? "0 0 85px rgba(0, 163, 255, 0.45), "
-          : "0 0 85px rgba(255, 0, 0, 0.45), ") +
-        "inset 0 0 40px rgba(255,255,255,0.10)",
+          ? "0 0 85px rgba(255, 159, 28, 0.35), "
+          : isNight
+            ? "0 0 95px rgba(168, 85, 247, 0.38), "
+            : "0 0 85px rgba(255, 0, 0, 0.45), ") +
+        "inset 0 0 40px rgba(255,255,255,0.12)",
       transition:
         "transform 120ms ease, filter 120ms ease, box-shadow 120ms ease",
     },
@@ -67,7 +90,6 @@ const useStyles = createStyles(({ theme: uiTheme }) => {
       },
     },
 
-    // ✅ 기존 상태들은 그대로 유지
     selected: {
       border: "2px solid #00BFFF",
       boxShadow: "0 4px 20px rgba(0, 191, 255, 0.7)",
@@ -120,17 +142,17 @@ const useStyles = createStyles(({ theme: uiTheme }) => {
         "0 0 40px rgba(0, 191, 255, 0.55), inset 0 0 70px rgba(0, 191, 255, 0.12)",
     },
 
-    // ✅ 하단바 테마
     bottomBar: {
       borderTop: `1px solid ${accentDim}`,
     },
 
-    // ✅ 비디오 OFF 프로필 테두리/그림자 테마
     profileRing: {
       border: `3px solid ${accentDim}`,
       boxShadow: isMorning
-        ? "0 0 30px rgba(0, 163, 255, 0.22)"
-        : "0 0 30px rgba(255, 0, 0, 0.2)",
+        ? "0 0 26px rgba(255, 159, 28, 0.18)"
+        : isNight
+          ? "0 0 34px rgba(76,29,149,0.28)"
+          : "0 0 30px rgba(255, 0, 0, 0.2)",
     },
   };
 });
@@ -180,7 +202,6 @@ const UserCam = memo(
     isAllyAlien = false,
     isSecurityPicked = false,
 
-    // ✅ 추가: morning 테마 적용용 (기본 red)
     theme = "red",
   }) => {
     const { styles, cx } = useStyles({ theme });
@@ -300,6 +321,34 @@ const UserCam = memo(
 
     const uiFont = '"Orbitron", "Noto Sans KR", sans-serif';
 
+    const isMorning = theme === "morning" || theme === "blue";
+    const isNight = theme === "night" || theme === "purple";
+
+    // ✅✅ 요청 반영: 1번 클릭(pending) = 전체 보라 / 2번 클릭(confirmed) = 더 진한 전체 보라
+    const showPurpleOverlay =
+      (finalPending || finalConfirmed) && !showCctvResult;
+
+    const overlayStyle = useMemo(() => {
+      if (!showPurpleOverlay) return null;
+
+      if (finalConfirmed) {
+        return {
+          background:
+            "radial-gradient(circle at 50% 45%, rgba(168,85,247,0.38) 0%, rgba(76,29,149,0.34) 55%, rgba(0,0,0,0.55) 100%)",
+          filter: "saturate(1.15) contrast(1.05)",
+          opacity: 1,
+        };
+      }
+
+      // pending
+      return {
+        background:
+          "radial-gradient(circle at 50% 45%, rgba(168,85,247,0.22) 0%, rgba(76,29,149,0.20) 60%, rgba(0,0,0,0.35) 100%)",
+        filter: "saturate(1.05)",
+        opacity: 1,
+      };
+    }, [showPurpleOverlay, finalConfirmed]);
+
     return (
       <Card
         className={cx(
@@ -333,17 +382,64 @@ const UserCam = memo(
             flex: 1,
             position: "relative",
             overflow: "hidden",
-            background: "linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)",
+            background: isMorning
+              ? "linear-gradient(135deg, rgba(255,255,255,0.90) 0%, rgba(255,243,225,0.78) 100%)"
+              : isNight
+                ? "linear-gradient(135deg, rgba(6,5,10,0.96) 0%, rgba(16,8,22,0.94) 60%, rgba(6,5,10,0.98) 100%)"
+                : "linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)",
           }}
         >
+          {/* ✅✅ 전체 보라 오버레이: pending/confirmed 둘 다 적용 */}
+          {finalPending && !finalConfirmed && !showCctvResult && (
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                zIndex: 5,
+                pointerEvents: "none",
+
+                background: `
+                  radial-gradient(
+                    circle at 50% 45%,
+                    rgba(168, 85, 247, 0.38) 0%,
+                    rgba(124, 58, 237, 0.45) 55%,
+                    rgba(30, 10, 60, 0.55) 100%
+                  )
+                `,
+
+                filter: "brightness(0.75) saturate(1.05)",
+                boxShadow: "inset 0 0 80px rgba(168, 85, 247, 0.35)",
+              }}
+            />
+          )}
+
+          {/* ✅ confirmed일 때 살짝 더 “압박감” 느낌의 베일 추가 */}
           {finalConfirmed && !showCctvResult && (
             <div
               style={{
                 position: "absolute",
                 inset: 0,
-                background: "rgba(168, 85, 247, 0.22)",
-                zIndex: 4,
+                zIndex: 6,
                 pointerEvents: "none",
+
+                /* 🔴 Deep red blood veil */
+                background: `
+                  radial-gradient(
+                    circle at 50% 45%,
+                    rgba(180, 0, 0, 0.75) 0%,
+                    rgba(120, 0, 0, 0.88) 45%,
+                    rgba(40, 0, 0, 0.96) 100%
+                  )
+                `,
+
+                /* 거의 안 보이게 */
+                filter: "brightness(0.22) contrast(1.35) saturate(1.25)",
+
+                /* 살짝 번지는 느낌 */
+                backdropFilter: "blur(1.2px)",
+
+                /* 내부에서 피처럼 조여오는 느낌 */
+                boxShadow: "inset 0 0 140px rgba(120, 0, 0, 0.65)",
               }}
             />
           )}
@@ -389,7 +485,11 @@ const UserCam = memo(
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                background: "radial-gradient(circle, #1a1a2e 0%, #000 100%)",
+                background: isMorning
+                  ? "radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,245,225,0.88) 70%)"
+                  : isNight
+                    ? "radial-gradient(circle, rgba(20,8,30,0.95) 0%, rgba(0,0,0,0.98) 75%)"
+                    : "radial-gradient(circle, #1a1a2e 0%, #000 100%)",
               }}
             >
               <img
@@ -502,7 +602,9 @@ const UserCam = memo(
                 bottom: 10,
                 left: 10,
                 background: "rgba(0,0,0,0.55)",
-                border: "1px solid var(--color-red-dim)",
+                border: isNight
+                  ? "1px solid rgba(168,85,247,0.30)"
+                  : "1px solid var(--color-red-dim)",
                 borderRadius: 6,
                 padding: "4px 8px",
                 color: "#fff",
@@ -515,19 +617,30 @@ const UserCam = memo(
               LOCKED
             </div>
           )}
-
-          {/* isAudioMuted 유지 */}
         </div>
 
         <div
           className={styles.bottomBar}
           style={{
             padding: "8px 12px",
-            background: "rgba(0, 0, 0, 0.5)",
+            background: isMorning
+              ? "rgba(255,255,255,0.72)"
+              : isNight
+                ? "rgba(0,0,0,0.55)"
+                : "rgba(0, 0, 0, 0.5)",
             fontFamily: uiFont,
           }}
         >
-          <span style={{ color: "#fff", fontSize: 14 }}>{nickname}</span>
+          <span
+            style={{
+              color: isMorning ? "#1b1b1b" : isNight ? "#f5e9ff" : "#fff",
+              fontSize: 14,
+              fontWeight: 800,
+              letterSpacing: 0.2,
+            }}
+          >
+            {nickname}
+          </span>
         </div>
       </Card>
     );
