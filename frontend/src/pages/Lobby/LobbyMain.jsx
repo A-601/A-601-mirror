@@ -1,3 +1,4 @@
+// src/pages/Lobby/LobbyMain.jsx
 import { useEffect, useMemo } from "react";
 
 import GameBackground from "../../components/common/gameBackground";
@@ -37,8 +38,13 @@ export default function LobbyMain() {
     return "lobby";
   }, [currentStage, myRole]);
 
+  // ✅ 요구사항: NIGHT && HUMAN 일 때만 GhostCursor(어둠+빛연기) ON
+  const showNightFog = useMemo(() => {
+    return currentStage === "night" && myRole === "HUMAN";
+  }, [currentStage, myRole]);
+
   return (
-    <GameBackground stage={bgStage}>
+    <GameBackground stage={bgStage} showNightFog={showNightFog}>
       <LobbyShell />
     </GameBackground>
   );

@@ -223,9 +223,11 @@ const ChatPanel = memo(
               padding: "6px 2px",
               background: disabled
                 ? "rgba(255,255,255,0.10)"
-                : isNight
-                  ? "linear-gradient(to bottom, rgba(109,40,217,0.95), rgba(10,6,18,0.85))"
-                  : "linear-gradient(to bottom, var(--panel-accent-dark), rgba(255,255,255,0.85))",
+                : isMorning
+                  ? "linear-gradient(to bottom, var(--panel-accent-dark), rgba(255,255,255,0.85))"
+                  : isNight
+                    ? "linear-gradient(to bottom, rgba(109,40,217,0.95), rgba(10,6,18,0.85))"
+                    : "linear-gradient(to bottom, var(--panel-accent-dark), rgba(0,0,0,0.85))",
               border: `2px solid var(--panel-accent)`,
               borderBottom: disabled
                 ? "2px solid rgba(0,0,0,0.18)"

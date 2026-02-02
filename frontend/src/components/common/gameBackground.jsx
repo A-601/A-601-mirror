@@ -1,4 +1,4 @@
-// src/components/common/lobbyBackground.jsx
+// src/components/common/gameBackground.jsx
 import { useLayoutEffect, useMemo, useState } from "react";
 import Galaxy from "./Galaxy";
 
@@ -7,39 +7,39 @@ import camBg from "../../assets/camBackground.webp";
 import morningBg from "../../assets/humanBackground.webp";
 import humanBg from "../../assets/morningBackground.webp";
 import sysBg from "../../assets/systemBackground.webp";
-humanBg;
+
+// ✅ GhostCursor
+import GhostCursor from "../InGame/GhostCursor";
 
 const DESIGN_WIDTH = 1280;
 const DESIGN_HEIGHT = 760;
 
-export default function LobbyStageBackground({ stage = "lobby", children }) {
+export default function LobbyStageBackground({
+  stage = "lobby",
+  children,
+  // ✅ 추가
+  showNightFog = false,
+}) {
   const [scale, setScale] = useState(1);
 
   const updateScale = () => {
-    // visualViewport가 있으면 그 값을 우선 (미세한 뷰포트 변화를 더 정확히 반영)
     const vw = window.visualViewport?.width ?? window.innerWidth;
     const vh = window.visualViewport?.height ?? window.innerHeight;
     setScale(Math.min(vw / DESIGN_WIDTH, vh / DESIGN_HEIGHT));
   };
 
-  // ✅ 첫 렌더 직전에 계산 + 뷰포트 미세 변화까지 추적
   useLayoutEffect(() => {
     updateScale();
 
-    // 1) 일반 resize
     window.addEventListener("resize", updateScale);
 
-    // 2) visualViewport resize/scroll (크롬에서 주소창/viewport 확정 타이밍 이슈 대응)
     const vv = window.visualViewport;
     vv?.addEventListener("resize", updateScale);
     vv?.addEventListener("scroll", updateScale);
 
-    // 3) mount 직후 레이아웃 확정 타이밍에 한두 번 더 재계산 (DevTools 토글과 유사한 효과)
     const raf1 = requestAnimationFrame(() => {
       updateScale();
       const raf2 = requestAnimationFrame(() => updateScale());
-      // cleanup에 raf2 포함하려면 변수로 빼도 됨
-      // 여기서는 간단히 캡처
       return () => cancelAnimationFrame(raf2);
     });
 
@@ -64,6 +64,7 @@ export default function LobbyStageBackground({ stage = "lobby", children }) {
 
   return (
     <div className="fixed inset-0 bg-black overflow-hidden">
+      {/* ===== Background (z=0) ===== */}
       {useImageBg ? (
         <div
           className="absolute inset-0 z-0"
@@ -95,6 +96,7 @@ export default function LobbyStageBackground({ stage = "lobby", children }) {
         </div>
       )}
 
+      {/* ===== Content container (z=10) ===== */}
       <div className="absolute inset-0 z-10 flex items-center justify-center">
         <div
           style={{
@@ -102,6 +104,7 @@ export default function LobbyStageBackground({ stage = "lobby", children }) {
             height: DESIGN_HEIGHT,
             transform: `scale(${scale})`,
             transformOrigin: "center center",
+            position: "relative",
           }}
         >
           <div className="relative w-full h-full">
@@ -110,6 +113,58 @@ export default function LobbyStageBackground({ stage = "lobby", children }) {
           </div>
         </div>
       </div>
+
+      {/* =======================================================
+         ✅ NIGHT && HUMAN 일 때만: 전체 화면 어둠 + GhostCursor
+         - 어둠(z=40)
+         - GhostCursor(z=50) : screen blend로 어둠을 밝힘 (커서 주변이 보이게)
+         ======================================================= */}
+      {showNightFog && (
+        <>
+          {/* 어둠(전체 화면) */}
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              zIndex: 40,
+              background: "rgba(0,0,0,0.95)",
+              pointerEvents: "none",
+            }}
+          />
+
+          {/* GhostCursor (전체 화면) */}
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              zIndex: 50,
+              pointerEvents: "none",
+            }}
+          >
+            <GhostCursor
+              listenOnWindow={true}
+              // Visuals
+              color="#B19EEF"
+              brightness={15} // ✅ 커서 주변 “보이는 정도”
+              edgeIntensity={0}
+              mixBlendMode="screen" // ✅ 어둠 위에서 밝히기
+              // Trail and motion
+              trailLength={5} // ✅ 연기 길이(취향)
+              inertia={0.1} // ✅ 잔상(취향)
+              // Post-processing
+              grainIntensity={0} // ✅ 잡티 제거
+              bloomStrength={0.04} // ✅ 빛 번짐(원하면 올려)
+              bloomRadius={0.9}
+              bloomThreshold={0.02}
+              // Fade-out
+              fadeDelayMs={200}
+              fadeDurationMs={800}
+              // Layer
+              zIndex={50}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }
