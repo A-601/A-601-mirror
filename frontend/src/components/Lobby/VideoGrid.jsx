@@ -1,3 +1,4 @@
+// src/components/Lobby/VideoGrid.jsx
 import { useParticipants as useLKParticipants } from "@livekit/components-react";
 import { memo, useMemo } from "react";
 import { useAppStore } from "../../store";
@@ -34,11 +35,9 @@ const LobbyVideoGrid = memo(
     selectedUserId,
     onSelectUser,
 
-    // ✅ 기존 단일 pick(호환)
     alienPickedTargetId = null,
     alienPickedTargetUserId = null,
 
-    // ✅✅ 추가: 타겟별 pending/confirmed 상태
     alienPickStatusByTargetUserId = null,
 
     cctvTargetId = null,
@@ -49,6 +48,9 @@ const LobbyVideoGrid = memo(
     securityTargetUserId = null,
 
     disableUserInteraction = false,
+
+    // ✅ 추가
+    theme = "red",
   }) => {
     const lkParticipants = useLKParticipants();
     const roomInfo = useAppStore((s) => s.roomInfo);
@@ -121,7 +123,6 @@ const LobbyVideoGrid = memo(
       onSelectUser(identity);
     };
 
-    // (기존)
     const pickedIdentity = String(alienPickedTargetId ?? "").trim();
     const pickedUserId = String(alienPickedTargetUserId ?? "").trim();
 
@@ -132,6 +133,11 @@ const LobbyVideoGrid = memo(
     const selectedKey = String(selectedUserId ?? "").trim();
     const allyId = String(allyAlienUserId ?? "").trim();
     const securityUid = String(securityTargetUserId ?? "").trim();
+
+    const isMorning = theme === "morning" || theme === "blue";
+    const emptyBorder = isMorning
+      ? "rgba(0,163,255,0.40)"
+      : "var(--color-red-dim)";
 
     return (
       <div
@@ -157,12 +163,10 @@ const LobbyVideoGrid = memo(
             (selectedKey && identity === selectedKey) ||
             (selectedKey && tileUserId && tileUserId === selectedKey);
 
-          // ✅ 기존: 단일 pick 판단(호환)
           const isPickedLegacy =
             (pickedIdentity && identity === pickedIdentity) ||
             (pickedUserId && tileUserId && tileUserId === pickedUserId);
 
-          // ✅✅ 신규: 타겟 userId 기반 pending/confirmed
           const pickState =
             tileUserId && alienPickStatusByTargetUserId
               ? alienPickStatusByTargetUserId[tileUserId]
@@ -173,7 +177,6 @@ const LobbyVideoGrid = memo(
             pickState && pickState.hasConfirmed,
           );
 
-          // ✅ 신규 맵이 없으면 레거시를 pending으로 처리(안전)
           const finalPending =
             isAlienPickPending || (!isAlienPickConfirmed && isPickedLegacy);
           const finalConfirmed = isAlienPickConfirmed;
@@ -197,9 +200,7 @@ const LobbyVideoGrid = memo(
               participant={lk}
               isSelected={isSelected}
               isReady={getIsReady(identity)}
-              // ✅ (기존 prop 유지)
               isAlienPicked={isPickedLegacy}
-              // ✅✅ 신규: pending/confirmed 분리 전달
               isAlienPickPending={finalPending}
               isAlienPickConfirmed={finalConfirmed}
               disableCursor={disableUserInteraction}
@@ -208,6 +209,7 @@ const LobbyVideoGrid = memo(
               cctvIsAlien={Boolean(cctvResultAlien)}
               isAllyAlien={isAllyAlien}
               isSecurityPicked={isSecurityPicked}
+              theme={theme} // ✅ 추가
             />
           );
         })}
@@ -215,18 +217,21 @@ const LobbyVideoGrid = memo(
         {Array.from({ length: emptySlots }).map((_, idx) => (
           <div
             key={`empty-${idx}`}
+            className="font-ui"
             style={{
-              background: "rgba(26, 26, 46, 0.5)",
+              background: "rgba(0, 0, 0, 0.25)",
               borderRadius: 8,
-              border: "2px dashed rgba(255, 0, 0, 0.3)",
+              border: `2px dashed ${emptyBorder}`, // ✅ 테마 반영
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              color: "#4b5563",
+              color: "rgba(255,255,255,0.55)",
               fontSize: 14,
+              letterSpacing: 0.4,
+              fontFamily: '"Orbitron", "Noto Sans KR", sans-serif',
             }}
           >
-            대기 중...
+            WAITING...
           </div>
         ))}
       </div>

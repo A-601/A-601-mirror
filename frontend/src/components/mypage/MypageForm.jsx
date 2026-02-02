@@ -7,7 +7,6 @@ import aiImg from "../../assets/ai.webp";
 import { useNavigate } from "react-router-dom";
 import ChangePwdModal from "../../components/modal/changePwdModal";
 import SelectProfileModal from "../../components/modal/selectProfileModal";
-import UserExitModal from "../../components/modal/userExitModal";
 
 function usePreloadImages(urls, enabled = true) {
   const [ready, setReady] = useState(false);
@@ -171,31 +170,6 @@ export default function MypageForm() {
   // 프로필 데이터가 준비된 뒤에 이미지 preload 시작
   const { ready: imagesReady } = usePreloadImages(preloadTargets, !isLoading);
 
-  const inputWidthStyle = "w-[520px]";
-  const inputBgStyle =
-    "bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.18)_0%,rgba(19,7,29,1)_50%,rgba(12,7,19,1)_100%)] border-[#ff0000]/25 focus:border-[#ff0000]/70 outline-none";
-
-  const buttonStyle = `
-    w-[200px] h-[55px] rounded-[10px]
-    border border-[#ff1c1c]
-    text-white text-[28px] font-bold
-    bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
-    shadow-[0_0_25px_rgba(255,0,0,0.5)]
-    transition-all hover:scale-105 hover:brightness-125 active:scale-95
-  `;
-
-  const editButtonStyle = `
-    w-[140px] h-[55px] rounded-[10px]
-    border border-[#ff1c1c]
-    text-white text-[24px] font-bold
-    bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
-    shadow-[0_0_25px_rgba(255,0,0,0.5)]
-    transition-all hover:scale-105 hover:brightness-125 active:scale-95
-  `;
-
-  const statRowTextStyle = "text-white text-[28px] font-bold";
-  const statValueTextStyle = "text-[#ff1c1c] text-[28px] font-black";
-
   const openProfileModal = () => setIsProfileModalOpen(true);
   const closeProfileModal = () => setIsProfileModalOpen(false);
 
@@ -252,15 +226,6 @@ export default function MypageForm() {
     setIsChangePwdModalOpen(false);
   };
 
-  // 회원 탈퇴 버튼 클릭 -> 모달 오픈
-  const onWithdraw = () => {
-    setIsUserExitModalOpen(true);
-  };
-
-  const closeUserExitModal = () => {
-    setIsUserExitModalOpen(false);
-  };
-
   // 로딩(프로필 API) 또는 이미지 준비 전에는 "로딩 화면" 유지
   if (isLoading || !imagesReady) {
     return (
@@ -270,36 +235,191 @@ export default function MypageForm() {
     );
   }
 
+  const inputBgStyle =
+    "bg-[radial-gradient(circle_at_center, border-[#ff0000]/25 focus:border-[#ff0000]/70 outline-none";
+
+  const buttonStyle = `
+    w-[200px] h-[55px] rounded-[10px]
+    border border-[#ff1c1c]
+    text-white text-[23px] font-bold
+    bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
+    shadow-[0_0_25px_rgba(255,0,0,0.5)]
+    transition-all hover:scale-105 hover:brightness-125 active:scale-95
+  `;
+
+  const changebuttonStyle = `
+    w-[150px] h-[55px] rounded-[10px]
+    border border-[#ff1c1c]
+    text-white text-[23px] font-bold
+    bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
+    shadow-[0_0_25px_rgba(255,0,0,0.5)]
+    transition-all hover:scale-105 hover:brightness-125 active:scale-95
+  `;
+
+  const editButtonStyle = `
+    w-[70px] h-[55px] rounded-[10px]
+    border border-[#ff1c1c]
+    text-white text-[20px] font-bold
+    bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
+    shadow-[0_0_25px_rgba(255,0,0,0.5)]
+    transition-all hover:scale-105 hover:brightness-125 active:scale-95
+  `;
+
+  const statRowTextStyle = "text-white text-[28px]";
+  const statValueTextStyle = "text-[#ff1c1c] text-[28px]";
+
   return (
-    <div className="w-full flex flex-col items-center gap-[30px]">
-      {/* 프로필 이미지 */}
-      <div className="mb-12">
-        <div
-          onClick={openProfileModal}
-          className={`
-            relative cursor-pointer transition-all duration-300 ease-out
-            w-[130px] h-[130px] rounded-full border-2 flex items-center justify-center overflow-hidden
-            ${
-              selectedId === profile_image_id
-                ? "border-[#ff0000] scale-115 shadow-[0_0_20px_rgba(255,0,0,0.9)]"
-                : "border-[#ff0000]/20 hover:border-[#ff0000]/60 scale-100"
-            }
-          `}
-          title="프로필 선택"
-        >
-          <img
-            src={profileImageSrc}
-            alt="profile"
-            className="w-[90%] h-[90%] rounded-full object-cover"
-            draggable={false}
-          />
+    <div className="w-full h-full flex justify-center">
+      {/* 전체 가로 레이아웃 */}
+      <div className="flex items-start gap-[65px]">
+        {/* =====================
+          왼쪽 : 프로필 이미지
+      ===================== */}
+        <div className="flex items-center justify-center h-full">
+          <div
+            onClick={openProfileModal}
+            className={`
+              group
+              relative cursor-pointer
+              transition-all duration-300 ease-out
+              w-[220px] h-[220px] rounded-full
+              flex items-center justify-center overflow-hidden
+
+              hover:-translate-y-[6px]
+              hover:shadow-[0_25px_40px_rgba(255,0,0,0.35)]
+              hover:border-2
+
+              ${
+                selectedId === profile_image_id
+                  ? "border-[#ff0000] scale-110 shadow-[0_0_30px_rgba(255,0,0,0.9)]"
+                  : "border-[#ff0000]/20 hover:border-[#ff0000]/70"
+              }
+            `}
+          >
+            {/* 프로필 이미지 */}
+            <img
+              src={profileImageSrc}
+              alt="profile"
+              className="w-[90%] h-[90%] rounded-full object-cover"
+              draggable={false}
+            />
+
+            {/* ===== Hover Edit Overlay ===== */}
+            <div
+              className="
+                pointer-events-none
+                absolute inset-0
+                rounded-full
+                bg-black/80
+                flex items-center justify-center
+                opacity-0
+                transition-opacity duration-300
+                group-hover:opacity-100
+              "
+            >
+              {/* 연필 아이콘 */}
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="red"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-[52px] h-[52px] drop-shadow-[0_0_12px_rgba(255,0,0,0.9)]"
+              >
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        {/* =====================
+          오른쪽 : 나머지 영역
+      ===================== */}
+        <div className="flex flex-col items-center justify-center h-full gap-[20px]">
+          {/* 닉네임 영역 */}
+          <div className="flex items-center gap-[20px]">
+            {!isEditingNickname ? (
+              <div
+                className={`w-[260px] h-[55px] !pl-[10px] flex items-center text-white text-[28px]
+                           ${inputBgStyle} border-2 rounded-[10px]`}
+              >
+                {nickname}
+              </div>
+            ) : (
+              <input
+                value={draftNickname}
+                onChange={(e) => setDraftNickname(e.target.value)}
+                className={`w-[260px] h-[55px] !pl-[10px] flex items-center text-white text-[30px]
+                             ${inputBgStyle} border-2 rounded-[10px]`}
+                autoFocus
+              />
+            )}
+
+            {!isEditingNickname ? (
+              <button
+                onClick={onNicknameEditStart}
+                className={changebuttonStyle}
+              >
+                변경
+              </button>
+            ) : (
+              <div className="flex gap-[10px]">
+                <button
+                  onClick={onNicknameEditSubmit}
+                  className={editButtonStyle}
+                >
+                  변경
+                </button>
+                <button
+                  onClick={onNicknameEditCancel}
+                  className={editButtonStyle}
+                >
+                  취소
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 전적/통계 */}
+          <div
+            className={`w-[430px] h-[250px] ${inputBgStyle} border-2 rounded-[10px]
+            flex flex-col items-center justify-center gap-[20px]`}
+          >
+            <div className="flex items-center justify-center gap-[70px]">
+              <span className={statRowTextStyle}>Total Game :</span>
+              <span className={statValueTextStyle}>{total_games}</span>
+            </div>
+
+            <div className="flex items-center justify-center gap-[70px]">
+              <span className={statRowTextStyle}>Alien Wins :</span>
+              <span className={statValueTextStyle}>{wins_alien}</span>
+            </div>
+
+            <div className="flex items-center justify-center gap-[50px]">
+              <span className={statRowTextStyle}>Human Wins :</span>
+              <span className={statValueTextStyle}>{wins_human}</span>
+            </div>
+          </div>
+
+          {/* 하단 버튼 */}
+          <div className="flex gap-[30px]">
+            <button onClick={onPasswordChange} className={buttonStyle}>
+              비밀번호변경
+            </button>
+            <button onClick={goToMain} className={buttonStyle}>
+              돌아가기
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* 프로필 모달 */}
+      {/* 모달들 */}
       {isProfileModalOpen && (
         <SelectProfileModal
-          isOpen={isProfileModalOpen}
+          isOpen
           onClose={closeProfileModal}
           profileImages={profileImages}
           selectedId={selectedId}
@@ -307,140 +427,16 @@ export default function MypageForm() {
         />
       )}
 
-      {/* 비밀번호 변경 모달 */}
       {isChangePwdModalOpen && (
         <ChangePwdModal
-          isOpen={isChangePwdModalOpen}
+          isOpen
           onClose={closeChangePwdModal}
           onSubmit={async (data) => {
-            try {
-              await userService.changePassword(data.password);
-              closeChangePwdModal();
-            } catch (error) {
-              console.error("비밀번호 변경 실패:", error);
-              alert("비밀번호 변경에 실패했습니다.");
-            }
+            await userService.changePassword(data.password);
+            closeChangePwdModal();
           }}
         />
       )}
-
-      {/* 회원 탈퇴 모달 */}
-      {isUserExitModalOpen && (
-        <UserExitModal
-          isOpen={isUserExitModalOpen}
-          onClose={closeUserExitModal}
-          onConfirm={async () => {
-            try {
-              await userService.withdrawUser();
-
-              // 토큰 제거 및 로그인 페이지로 이동
-              sessionStorage.removeItem("access_token");
-              window.location.href = "/login";
-            } catch (error) {
-              console.error("회원 탈퇴 실패:", error);
-              alert("회원 탈퇴에 실패했습니다.");
-            }
-          }}
-        />
-      )}
-
-      {/* 닉네임 영역 */}
-      <div className="flex items-center justify-center w-full gap-[20px] mb-8">
-        {!isEditingNickname ? (
-          <div
-            className={`${inputWidthStyle} w-[447.39px] h-[55px] px-[15px] text-white text-[28px] ${inputBgStyle} border-2 rounded-[10px] flex items-center`}
-          >
-            {nickname}
-          </div>
-        ) : (
-          <input
-            value={draftNickname}
-            onChange={(e) => setDraftNickname(e.target.value)}
-            className={`${inputWidthStyle} w-[320px] md:w-[435px] h-[55px] px-[15px] text-white text-[28px] ${inputBgStyle} border-2 rounded-[10px] flex items-center`}
-            autoFocus
-          />
-        )}
-
-        {!isEditingNickname ? (
-          <button onClick={onNicknameEditStart} className={buttonStyle}>
-            닉네임 변경
-          </button>
-        ) : (
-          <div className="flex items-center gap-[14px]">
-            <button onClick={onNicknameEditSubmit} className={editButtonStyle}>
-              변경하기
-            </button>
-            <button onClick={onNicknameEditCancel} className={editButtonStyle}>
-              취소
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* 전적/통계 */}
-      <div className="flex items-start justify-center w-full gap-[20px] mb-10">
-        <div
-          className={`${inputWidthStyle} w-[750px] h-[280px] ${inputBgStyle} border-2 rounded-[10px] pl-43`}
-        >
-          <div className="flex items-center gap-[25px] !ml-35">
-            <img
-              src={aiImg}
-              alt="ai"
-              className="w-[90px] h-[90px] object-contain"
-              draggable={false}
-            />
-            <span className={statRowTextStyle}>Total Game :</span>
-            <span className={statValueTextStyle}>{total_games}</span>
-          </div>
-
-          <div className="flex items-center gap-[25px] !ml-35">
-            {/* /src/assets/... 대신 번들 경로(getProfileImageById) 사용 */}
-            <img
-              src={statAlienSrc}
-              alt="alien"
-              className="w-[90px] h-[90px] object-contain"
-              draggable={false}
-            />
-            <span className={statRowTextStyle}>Alien Wins :</span>
-            <span className={statValueTextStyle}>{wins_alien}</span>
-          </div>
-
-          <div className="flex items-center gap-[25px] !ml-35">
-            <img
-              src={statHumanSrc}
-              alt="researcher"
-              className="w-[90px] h-[90px] object-contain"
-              draggable={false}
-            />
-            <span className={statRowTextStyle}>Human Wins :</span>
-            <span className={statValueTextStyle}>{wins_human}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 하단 버튼 */}
-      <div className="flex items-center justify-center w-full gap-[30px]">
-        <button onClick={onPasswordChange} className={buttonStyle}>
-          비밀번호변경
-        </button>
-
-        <button onClick={goToMain} className={buttonStyle}>
-          돌아가기
-        </button>
-      </div>
-
-      <div className="flex items-center justify-center w-full !-mt-2">
-        <button
-          onClick={onWithdraw}
-          className="
-            text-white/40 text-[14px] font-normal
-            hover:text-white/70 hover:underline
-            transition-all duration-200
-          "
-        >
-          회원탈퇴
-        </button>
-      </div>
     </div>
   );
 }
