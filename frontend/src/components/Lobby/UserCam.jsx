@@ -13,98 +13,127 @@ import { useAppStore } from "../../store";
 /* =========================
  * Styles
  * ========================= */
-const useStyles = createStyles(() => ({
-  root: {
-    width: "100%",
-    height: "100%",
-    background: "linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)",
-    borderRadius: 8,
-    boxShadow: "0px 0px 50px #7a0606",
-    border: "2px solid #FF0000",
-    transition: "all 0.3s",
-    overflow: "hidden",
-    "&:hover": {
-      borderColor: "#ff4444",
-      boxShadow: "0 4px 12px rgba(255, 0, 0, 0.5)",
+const useStyles = createStyles(({ theme: uiTheme }) => {
+  const isMorning = uiTheme === "morning" || uiTheme === "blue";
+
+  // ✅ token
+  const accent = isMorning ? "#00a3ff" : "var(--color-red)";
+  const accentHover = isMorning ? "#38c7ff" : "#ff4444";
+  const accentDim = isMorning ? "rgba(0,163,255,0.40)" : "var(--color-red-dim)";
+  const glow = isMorning
+    ? "0px 0px 50px rgba(0,163,255,0.35)"
+    : "0px 0px 50px #7a0606";
+  const hoverGlow = isMorning
+    ? "0 4px 12px rgba(0,163,255,0.45)"
+    : "0 4px 12px rgba(255, 0, 0, 0.5)";
+
+  return {
+    root: {
+      width: "100%",
+      height: "100%",
+      background: "linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)",
+      borderRadius: 8,
+      boxShadow: glow,
+      border: `2px solid ${accent}`,
+      transition: "all 0.3s",
+      overflow: "hidden",
+      "&:hover": {
+        borderColor: accentHover,
+        boxShadow: hoverGlow,
+      },
     },
-  },
 
-  pressed: {
-    transform: "scale(0.96) translateY(2px)",
-    filter: "brightness(0.85) saturate(1.35) contrast(1.1)",
-    boxShadow:
-      "0 0 0 1px rgba(255,255,255,0.10), " +
-      "0 10px 30px rgba(0,0,0,0.55), " +
-      "0 0 85px rgba(255, 0, 0, 0.45), " +
-      "inset 0 0 40px rgba(255,255,255,0.10)",
-    transition:
-      "transform 120ms ease, filter 120ms ease, box-shadow 120ms ease",
-  },
-
-  disabled: {
-    opacity: 0.75,
-    filter: "grayscale(0.15)",
-    "&:hover": {
-      borderColor: "#FF0000",
-      boxShadow: "0px 0px 50px #7a0606",
-      transform: "none",
-    },
-  },
-
-  selected: {
-    border: "2px solid #00BFFF",
-    boxShadow: "0 4px 20px rgba(0, 191, 255, 0.7)",
-  },
-
-  securityPicked: {
-    border: "4px solid rgba(0, 110, 255, 1)",
-    boxShadow:
-      "0 0 26px rgba(0, 110, 255, 0.95), " +
-      "0 0 90px rgba(0, 110, 255, 0.85), " +
-      "inset 0 0 140px rgba(0, 110, 255, 0.38)",
-    transform: "scale(1.015)",
-    filter: "saturate(1.2) contrast(1.05)",
-  },
-
-  speaking: {
-    border: "2px solid #00FF00",
-    boxShadow: "0 4px 20px rgba(0, 255, 0, 0.7)",
-  },
-
-  ready: {
-    border: "3px solid #a855f7",
-    boxShadow:
-      "0 0 30px rgba(168, 85, 247, 0.6), inset 0 0 60px rgba(168, 85, 247, 0.15)",
-    "&:hover": {
-      border: "3px solid #c084fc",
+    pressed: {
+      transform: "scale(0.96) translateY(2px)",
+      filter: "brightness(0.85) saturate(1.35) contrast(1.1)",
       boxShadow:
-        "0 0 40px rgba(168, 85, 247, 0.8), inset 0 0 80px rgba(168, 85, 247, 0.2)",
+        "0 0 0 1px rgba(255,255,255,0.10), " +
+        "0 10px 30px rgba(0,0,0,0.55), " +
+        (isMorning
+          ? "0 0 85px rgba(0, 163, 255, 0.45), "
+          : "0 0 85px rgba(255, 0, 0, 0.45), ") +
+        "inset 0 0 40px rgba(255,255,255,0.10)",
+      transition:
+        "transform 120ms ease, filter 120ms ease, box-shadow 120ms ease",
     },
-  },
 
-  // ✅ pending(confirmed=false): 보라 shadow만 (기존과 동일하게 사용)
-  alienPicked: {
-    border: "4px solid #a855f7",
-    boxShadow:
-      "0 0 60px rgba(168, 85, 247, 0.6), inset 0 0 80px rgba(168, 85, 247, 0.15)",
-    transform: "scale(1.01)",
-  },
+    disabled: {
+      opacity: 0.75,
+      filter: "grayscale(0.15)",
+      "&:hover": {
+        borderColor: accent,
+        boxShadow: glow,
+        transform: "none",
+      },
+    },
 
-  // ✅ confirmed=true: shadow 강화(테두리 유지) + fill은 렌더에서 overlay로
-  alienPickedConfirmed: {
-    border: "4px solid rgba(168, 85, 247, 1)",
-    boxShadow:
-      "0 0 85px rgba(168, 85, 247, 0.9), inset 0 0 140px rgba(168, 85, 247, 0.22)",
-    transform: "scale(1.012)",
-    filter: "saturate(1.08) contrast(1.02)",
-  },
+    // ✅ 기존 상태들은 그대로 유지
+    selected: {
+      border: "2px solid #00BFFF",
+      boxShadow: "0 4px 20px rgba(0, 191, 255, 0.7)",
+    },
 
-  allyAlien: {
-    border: "3px solid rgba(0, 191, 255, 0.9)",
-    boxShadow:
-      "0 0 40px rgba(0, 191, 255, 0.55), inset 0 0 70px rgba(0, 191, 255, 0.12)",
-  },
-}));
+    securityPicked: {
+      border: "4px solid rgba(0, 110, 255, 1)",
+      boxShadow:
+        "0 0 26px rgba(0, 110, 255, 0.95), " +
+        "0 0 90px rgba(0, 110, 255, 0.85), " +
+        "inset 0 0 140px rgba(0, 110, 255, 0.38)",
+      transform: "scale(1.015)",
+      filter: "saturate(1.2) contrast(1.05)",
+    },
+
+    speaking: {
+      border: "2px solid #00FF00",
+      boxShadow: "0 4px 20px rgba(0, 255, 0, 0.7)",
+    },
+
+    ready: {
+      border: "3px solid #a855f7",
+      boxShadow:
+        "0 0 30px rgba(168, 85, 247, 0.6), inset 0 0 60px rgba(168, 85, 247, 0.15)",
+      "&:hover": {
+        border: "3px solid #c084fc",
+        boxShadow:
+          "0 0 40px rgba(168, 85, 247, 0.8), inset 0 0 80px rgba(168, 85, 247, 0.2)",
+      },
+    },
+
+    alienPicked: {
+      border: "4px solid #a855f7",
+      boxShadow:
+        "0 0 60px rgba(168, 85, 247, 0.6), inset 0 0 80px rgba(168, 85, 247, 0.15)",
+      transform: "scale(1.01)",
+    },
+
+    alienPickedConfirmed: {
+      border: "4px solid rgba(168, 85, 247, 1)",
+      boxShadow:
+        "0 0 85px rgba(168, 85, 247, 0.9), inset 0 0 140px rgba(168, 85, 247, 0.22)",
+      transform: "scale(1.012)",
+      filter: "saturate(1.08) contrast(1.02)",
+    },
+
+    allyAlien: {
+      border: "3px solid rgba(0, 191, 255, 0.9)",
+      boxShadow:
+        "0 0 40px rgba(0, 191, 255, 0.55), inset 0 0 70px rgba(0, 191, 255, 0.12)",
+    },
+
+    // ✅ 하단바 테마
+    bottomBar: {
+      borderTop: `1px solid ${accentDim}`,
+    },
+
+    // ✅ 비디오 OFF 프로필 테두리/그림자 테마
+    profileRing: {
+      border: `3px solid ${accentDim}`,
+      boxShadow: isMorning
+        ? "0 0 30px rgba(0, 163, 255, 0.22)"
+        : "0 0 30px rgba(255, 0, 0, 0.2)",
+    },
+  };
+});
 
 /* =========================
  * Helpers
@@ -138,10 +167,7 @@ const UserCam = memo(
     isSelected,
     isReady = false,
 
-    // ✅ 기존 호환
     isAlienPicked = false,
-
-    // ✅✅ 신규: pending/confirmed 분리
     isAlienPickPending = false,
     isAlienPickConfirmed = false,
 
@@ -153,11 +179,13 @@ const UserCam = memo(
 
     isAllyAlien = false,
     isSecurityPicked = false,
+
+    // ✅ 추가: morning 테마 적용용 (기본 red)
+    theme = "red",
   }) => {
-    const { styles, cx } = useStyles();
+    const { styles, cx } = useStyles({ theme });
 
     const userList = useAppStore((s) => s.userList);
-
     const videoRef = useRef(null);
 
     const [isPressed, setIsPressed] = useState(false);
@@ -176,7 +204,7 @@ const UserCam = memo(
     });
 
     const isLocal = participant?.isLocal ?? false;
-    const nickname = participant?.identity || "알 수 없음";
+    const nickname = participant?.identity || "Unknown";
 
     const profileImageId = useMemo(() => {
       const identity = String(participant?.identity ?? "").trim();
@@ -265,15 +293,17 @@ const UserCam = memo(
 
     if (!participant) return null;
 
-    // ✅✅ 최종 상태: 신규 prop 우선, 없으면 legacy로 pending 처리
     const finalConfirmed = Boolean(isAlienPickConfirmed);
     const finalPending =
       Boolean(isAlienPickPending) ||
       (!finalConfirmed && Boolean(isAlienPicked));
 
+    const uiFont = '"Orbitron", "Noto Sans KR", sans-serif';
+
     return (
       <Card
         className={cx(
+          "font-ui",
           !disableCursor && "cursor-target",
           styles.root,
           disableCursor && styles.disabled,
@@ -282,13 +312,8 @@ const UserCam = memo(
           isSecurityPicked && styles.securityPicked,
           !disableCursor && isPressed && styles.pressed,
           isSpeaking && styles.speaking,
-
-          // ✅ pending shadow
           finalPending && styles.alienPicked,
-
-          // ✅ confirmed shadow 강화
           finalConfirmed && styles.alienPickedConfirmed,
-
           isAllyAlien && styles.allyAlien,
         )}
         styles={{
@@ -297,6 +322,7 @@ const UserCam = memo(
             height: "100%",
             display: "flex",
             flexDirection: "column",
+            fontFamily: uiFont,
           },
         }}
         onClick={handleClick}
@@ -310,7 +336,6 @@ const UserCam = memo(
             background: "linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)",
           }}
         >
-          {/* ✅✅ confirmed=true 일 때: 화면 보라색 fill overlay */}
           {finalConfirmed && !showCctvResult && (
             <div
               style={{
@@ -370,13 +395,12 @@ const UserCam = memo(
               <img
                 src={profileImageSrc}
                 alt="profile"
+                className={styles.profileRing}
                 style={{
                   width: 110,
                   height: 110,
                   borderRadius: "50%",
                   objectFit: "cover",
-                  border: "3px solid rgba(255, 0, 0, 0.4)",
-                  boxShadow: "0 0 30px rgba(255, 0, 0, 0.2)",
                 }}
               />
             </div>
@@ -419,9 +443,10 @@ const UserCam = memo(
                 color: "#fff",
                 fontWeight: "bold",
                 zIndex: 10,
+                fontFamily: uiFont,
               }}
             >
-              나
+              ME
             </div>
           )}
 
@@ -439,6 +464,8 @@ const UserCam = memo(
                 fontWeight: "bold",
                 zIndex: 10,
                 boxShadow: "0 2px 8px rgba(168, 85, 247, 0.5)",
+                letterSpacing: 0.6,
+                fontFamily: uiFont,
               }}
             >
               READY
@@ -461,9 +488,10 @@ const UserCam = memo(
                 zIndex: 12,
                 boxShadow: "0 6px 16px rgba(0,191,255,0.25)",
                 letterSpacing: 0.2,
+                fontFamily: uiFont,
               }}
             >
-              동료
+              ALLY
             </div>
           )}
 
@@ -474,26 +502,29 @@ const UserCam = memo(
                 bottom: 10,
                 left: 10,
                 background: "rgba(0,0,0,0.55)",
-                border: "1px solid rgba(255,0,0,0.35)",
+                border: "1px solid var(--color-red-dim)",
                 borderRadius: 6,
                 padding: "4px 8px",
                 color: "#fff",
                 fontSize: 11,
                 zIndex: 10,
+                letterSpacing: 0.4,
+                fontFamily: uiFont,
               }}
             >
-              선택 완료
+              LOCKED
             </div>
           )}
 
-          {/* isAudioMuted 값은 살아있음(필요하면 UI 추가 가능) */}
+          {/* isAudioMuted 유지 */}
         </div>
 
         <div
+          className={styles.bottomBar}
           style={{
             padding: "8px 12px",
-            borderTop: "1px solid rgba(255, 0, 0, 0.3)",
             background: "rgba(0, 0, 0, 0.5)",
+            fontFamily: uiFont,
           }}
         >
           <span style={{ color: "#fff", fontSize: 14 }}>{nickname}</span>

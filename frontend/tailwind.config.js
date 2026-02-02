@@ -1,27 +1,24 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
-  darkMode: 'class', // 기본적으로 다크 모드 사용
+  content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
+  darkMode: "class", // 기본적으로 다크 모드 사용
   theme: {
     extend: {
       colors: {
         // E-236 우주선 테마 (Dark Sci-Fi)
         space: {
-          950: '#020617', // Deep Space Black
-          900: '#0f172a',
-          800: '#1e293b',
+          950: "#020617", // Deep Space Black
+          900: "#0f172a",
+          800: "#1e293b",
         },
         neon: {
-          cyan: '#06b6d4', // Hologram Blue
-          alert: '#ef4444', // Danger Red
-          success: '#10b981', // System Normal
-        }
+          cyan: "#06b6d4", // Hologram Blue
+          alert: "#ef4444", // Danger Red
+          success: "#10b981", // System Normal
+        },
       },
       fontFamily: {
-        mono: ['Menlo', 'Monaco', 'Consolas', 'monospace'], // 시스템 폰트
+        mono: ["Menlo", "Monaco", "Consolas", "monospace"], // 시스템 폰트
       },
       // React Bits 애니메이션 키프레임
       keyframes: {
@@ -36,7 +33,7 @@ export default {
         hyperspeed: {
           "0%": { transform: "translateZ(0) scale(1)" },
           "100%": { transform: "translateZ(200px) scale(0)" },
-        }
+        },
       },
       animation: {
         glitch: "glitch 1s infinite linear alternate-reverse",
@@ -45,4 +42,4 @@ export default {
     },
   },
   plugins: [],
-}
+};

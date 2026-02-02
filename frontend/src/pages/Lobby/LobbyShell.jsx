@@ -7,7 +7,7 @@ import {
 } from "@livekit/components-react";
 import "@livekit/components-styles";
 
-import { RoomEvent } from "livekit-client";
+import { RoomEvent, Track } from "livekit-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -33,15 +33,68 @@ const getSessionUserId = () => {
 function DeviceSettingGate({ isOpen, onClose }) {
   const room = useRoomContext();
 
+  // ✅ 모달 열릴 때 "현재 LiveKit 로컬 publish 상태"를 읽어 초기값으로 내려준다
+  const currentAV = useMemo(() => {
+    const lp = room?.localParticipant;
+    if (!lp) {
+      return {
+        currentVideoEnabled: false,
+        currentAudioEnabled: false,
+        currentSelectedVideoDevice: null,
+        currentSelectedAudioDevice: null,
+      };
+    }
+
+    const camPub = lp.getTrackPublication?.(Track.Source.Camera);
+    const micPub = lp.getTrackPublication?.(Track.Source.Microphone);
+
+    const currentVideoEnabled = camPub ? !camPub.isMuted : false;
+    const currentAudioEnabled = micPub ? !micPub.isMuted : false;
+
+    return {
+      currentVideoEnabled,
+      currentAudioEnabled,
+      currentSelectedVideoDevice: null,
+      currentSelectedAudioDevice: null,
+    };
+  }, [room, isOpen]);
+
   const handleComplete = useCallback(
-    async ({ videoEnabled, audioEnabled }) => {
+    async ({
+      videoEnabled,
+      audioEnabled,
+      selectedVideoDevice,
+      selectedAudioDevice,
+    }) => {
       try {
-        if (!room?.localParticipant) {
+        const lp = room?.localParticipant;
+        if (!lp) {
           onClose?.();
           return;
         }
-        await room.localParticipant.setCameraEnabled(Boolean(videoEnabled));
-        await room.localParticipant.setMicrophoneEnabled(Boolean(audioEnabled));
+
+        // ✅ Camera: enable 시 deviceId까지 반영
+        if (videoEnabled) {
+          await lp.setCameraEnabled(true, {
+            deviceId: selectedVideoDevice
+              ? { exact: selectedVideoDevice }
+              : undefined,
+          });
+        } else {
+          await lp.setCameraEnabled(false);
+        }
+
+        // ✅ Mic: enable 시 deviceId까지 반영
+        if (audioEnabled) {
+          await lp.setMicrophoneEnabled(true, {
+            deviceId: selectedAudioDevice
+              ? { exact: selectedAudioDevice }
+              : undefined,
+          });
+        } else {
+          await lp.setMicrophoneEnabled(false);
+        }
+
         onClose?.();
       } catch (e) {
         console.error("❌ 기기 설정 실패:", e);
@@ -56,6 +109,10 @@ function DeviceSettingGate({ isOpen, onClose }) {
       isOpen={isOpen}
       onClose={onClose}
       onComplete={handleComplete}
+      currentVideoEnabled={currentAV.currentVideoEnabled}
+      currentAudioEnabled={currentAV.currentAudioEnabled}
+      currentSelectedVideoDevice={currentAV.currentSelectedVideoDevice}
+      currentSelectedAudioDevice={currentAV.currentSelectedAudioDevice}
     />
   );
 }

@@ -1,61 +1,76 @@
 // src/components/InGame/Timer.jsx
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from "react";
 
-export default function Timer({ initialSeconds = 60, onExpire }) {
-  const [sec, setSec] = useState(initialSeconds)
-  const expiredRef = useRef(false)
-  const intervalRef = useRef(null)
+export default function Timer({
+  initialSeconds = 60,
+  onExpire,
+  theme = "red",
+}) {
+  const [sec, setSec] = useState(initialSeconds);
+  const expiredRef = useRef(false);
+  const intervalRef = useRef(null);
 
   // ✅ initialSeconds가 변경되면 타이머 리셋
   useEffect(() => {
-    // 기존 interval 정리
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current)
-    }
+    if (intervalRef.current) clearInterval(intervalRef.current);
 
-    // 초기값 설정 (state 초기화)
-    setSec(initialSeconds)
-    expiredRef.current = false
+    setSec(initialSeconds);
+    expiredRef.current = false;
 
-    // 1초마다 감소
     intervalRef.current = setInterval(() => {
-      setSec((prev) => Math.max(0, prev - 1))
-    }, 1000)
+      setSec((prev) => Math.max(0, prev - 1));
+    }, 1000);
 
     return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current)
-      }
-    }
-  }, [initialSeconds])
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [initialSeconds]);
 
   // ✅ 0초 도달 시 onExpire 1회 호출
   useEffect(() => {
     if (sec <= 0 && !expiredRef.current) {
-      expiredRef.current = true
-      // console.log('⏰ [Timer] 시간 만료! onExpire 호출')
-      onExpire?.()
+      expiredRef.current = true;
+      onExpire?.();
     }
-  }, [sec, onExpire])
+  }, [sec, onExpire]);
 
-  const mm = String(Math.floor(sec / 60)).padStart(2, '0')
-  const ss = String(sec % 60).padStart(2, '0')
+  const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+  const ss = String(sec % 60).padStart(2, "0");
+
+  // ✅ 테마별 컬러 토큰
+  const ui = useMemo(() => {
+    const isMorning = theme === "morning" || theme === "blue";
+
+    return isMorning
+      ? {
+          border: "rgba(0, 163, 255, 0.55)",
+          bg: "rgba(0, 10, 18, 0.70)",
+          glow: "0 0 18px rgba(0,163,255,0.22)",
+          textShadow: "0 0 14px rgba(56,199,255,0.25)",
+        }
+      : {
+          border: "rgba(255, 0, 0, 0.60)",
+          bg: "rgba(12, 7, 19, 0.60)",
+          glow: "0 0 18px rgba(255,0,0,0.25)",
+          textShadow: "0 0 14px rgba(255,0,0,0.22)",
+        };
+  }, [theme]);
 
   return (
     <div
-      className="
-        w-[150px] h-[50px]
-        flex items-center justify-center
-        rounded-full
-        border border-[#ff0000]/60
-        bg-[#0c0713]/60 backdrop-blur-sm
-        text-white
-        shadow-[0_0_18px_rgba(255,0,0,0.25)]
-      "
+      className="w-[150px] h-[50px] flex items-center justify-center rounded-full text-white backdrop-blur-sm"
+      style={{
+        border: `1px solid ${ui.border}`,
+        background: ui.bg,
+        boxShadow: ui.glow,
+      }}
     >
-      <span className="text-[30px] font-semibold tracking-wider">
+      <span
+        className="text-[30px] font-semibold tracking-wider"
+        style={{ textShadow: ui.textShadow }}
+      >
         {mm}:{ss}
       </span>
     </div>
-  )
+  );
 }

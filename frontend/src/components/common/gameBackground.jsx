@@ -4,9 +4,10 @@ import Galaxy from "./Galaxy";
 
 import alienBg from "../../assets/alienBackground.webp";
 import camBg from "../../assets/camBackground.webp";
-import humanBg from "../../assets/humanBackground.webp";
-import morningBg from "../../assets/morningBackground.webp";
+import morningBg from "../../assets/humanBackground.webp";
+import humanBg from "../../assets/morningBackground.webp";
 import sysBg from "../../assets/systemBackground.webp";
+humanBg;
 
 const DESIGN_WIDTH = 1280;
 const DESIGN_HEIGHT = 760;
