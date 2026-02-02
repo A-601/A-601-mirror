@@ -107,9 +107,13 @@ public class GamePhaseService {
         if (RoomPhases.DAY.equals(state.getPhase())) { // 변론 시간
             nextPhase = RoomPhases.DEFENSE;
             duration = 20000;
-        } else if (RoomPhases.DEFENSE.equals(state.getPhase())) { // 판결 시간
+        } else if (RoomPhases.DEFENSE.equals(state.getPhase())) {
+            // DEFENSE → JUDGMENT: AI 판결 처리 시간
+            // - DEFENSE 페이즈 종료 후 AI 서버가 판결을 완료하고 결과를 브로드캐스트할 시간 확보
+            // - 기존 10초는 AI 응답이 느려 판결 완료 전에 다음 페이즈로 넘어가는 문제 발생
+            // - 20초로 증가하여 AI 서버 처리 + 네트워크 지연 시간 충분히 확보
             nextPhase = RoomPhases.JUDGMENT;
-            duration = 10000;
+            duration = 20000;
         } else if (RoomPhases.JUDGMENT.equals(state.getPhase())) { // 밤 시간 설정
             nextPhase = RoomPhases.NIGHT;
             duration = 60000;
@@ -126,15 +130,25 @@ public class GamePhaseService {
         Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
         int userCount = players == null ? 0 : players.size();
 
+        // [BACKEND FIX] DEFENSE 페이즈 시작 시 프론트엔드 자동 제출 완료 대기 버퍼
+        // 문제: 프론트엔드가 20초 타이머 만료 시 자동 제출하는데, 네트워크 지연으로 백엔드 도착이 늦을 수 있음
+        // 해결: 백엔드는 내부적으로 25초 대기 (5초 버퍼), 클라이언트에게는 20초로 안내
+        // 효과: 프론트 타이머 만료(20초) → 자동 제출 → 네트워크 전송 → 백엔드 수신(~25초 이내)
+        // 참고: broadcastPhaseUpdate()에서 클라이언트에게 전송 시 5초를 차감하여 20초로 안내
+        long internalDuration = duration;
+        if (nextPhase == RoomPhases.DEFENSE) {
+            internalDuration = 25000; // 내부: 25초, 클라이언트 표시: 20초
+        }
+
         GamePhaseData newState = GamePhaseData.builder()
                 .phase(nextPhase)
                 .currentTurn(currentTurn)
                 .currentUsers(userCount)
-                .timerEnd(now + duration)
-                .duration(duration)
+                .timerEnd(now + internalDuration)
+                .duration(internalDuration)
                 .build();
 
-        // 시간 업데이트 
+        // 시간 업데이트
         phaseStates.put(roomId, newState);
 
         // Redis RoomInfo 업데이트
@@ -146,6 +160,7 @@ public class GamePhaseService {
 
         // [AI Judge] 변론 페이즈 시작 시 데드라인 트리거 예약
         if (RoomPhases.DEFENSE.equals(nextPhase)) {
+            // 판결 트리거도 25초 후에 실행 (그래야 모든 제출 받음)
             scheduleJudgement(roomId, newState.getCurrentTurn(), newState.getDuration());
         }
     }
@@ -255,12 +270,28 @@ public class GamePhaseService {
         if (players != null)
             playerCount = players.size();
 
+        long sentDuration = state.getDuration();
+        long sentTimerEnd = state.getTimerEnd();
+
+        // [BACKEND FIX] DEFENSE 페이즈 클라이언트 타이머 조정
+        // 백엔드 내부: 25초 대기 (프론트 자동 제출 + 네트워크 지연 고려)
+        // 클라이언트 표시: 20초 (사용자에게 보이는 변론 제출 시간)
+        // 조정 방법: duration과 timerEnd에서 각각 5초(buffer)를 차감하여 전송
+        // 결과: 사용자는 20초 타이머를 보지만, 백엔드는 25초까지 제출을 받음
+        if (RoomPhases.DEFENSE.equals(state.getPhase()) && state.getDuration() > 20000) {
+            long buffer = 5000; // 프론트 자동 제출 완료 대기 버퍼
+            sentDuration = state.getDuration() - buffer; // 25000 - 5000 = 20000
+            sentTimerEnd = state.getTimerEnd() - buffer; // 타이머 종료 시각도 5초 앞당김
+            log.debug("Broadcast adjusted duration for client - origin: {}, sent: {}", state.getDuration(),
+                    sentDuration);
+        }
+
         GamePhaseData data = GamePhaseData.builder()
                 .phase(state.getPhase())
                 .currentTurn(state.getCurrentTurn())
                 .currentUsers(playerCount)
-                .timerEnd(state.getTimerEnd())
-                .duration(state.getDuration())
+                .timerEnd(sentTimerEnd)
+                .duration(sentDuration)
                 .build();
 
         GamePhaseMessageDto phaseMsg = GamePhaseMessageDto.builder()
@@ -333,7 +364,7 @@ public class GamePhaseService {
                 if (state == null)
                     return;
                 if (isPhaseEnded(state)) {
-                    if(RoomPhases.NIGHT.equals(state.getPhase())) {
+                    if (RoomPhases.NIGHT.equals(state.getPhase())) {
                         processNightResults(roomId, state.getCurrentTurn());
                     }
                     changePhase(roomId);
