@@ -85,12 +85,7 @@ export default function Timer({
 
   return (
     <div
-      className="w-[150px] h-[50px] flex items-center justify-center rounded-full backdrop-blur-sm"
-      style={{
-        border: `1px solid ${ui.border}`,
-        background: ui.bg,
-        boxShadow: ui.glow,
-      }}
+      className="flex items-center justify-center text-white"
     >
       <span
         className="text-[30px] font-semibold tracking-wider"
