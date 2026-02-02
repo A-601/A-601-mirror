@@ -261,7 +261,7 @@ public class RoomService {
         return RoomJoinResponse.builder()
                 .message("참가 성공")
                 .roomId(roomId)
-                .liveKitUrl("wss://a601.xn--hk3b17f.xn--3e0b707e:8880")
+                .liveKitUrl(liveKitService.getLiveKitUrlFront())
                 .token(token)
                 .isHost(isHost)
                 .build();

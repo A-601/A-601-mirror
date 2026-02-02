@@ -27,6 +27,10 @@ public class LiveKitService {
     @Value("${livekit.url}")
     private String liveKitUrl;
 
+    @Getter
+    @Value("${livekit.url}")
+    private String liveKitUrlFront;
+
     public String createToken(String roomId, String userId, String name, String role) {
         AccessToken token = new AccessToken(apiKey, apiSecret);
         token.setName(userId);
