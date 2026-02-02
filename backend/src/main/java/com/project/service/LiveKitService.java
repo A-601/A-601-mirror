@@ -57,6 +57,7 @@ public class LiveKitService {
             LivekitModels.ParticipantPermission permission = LivekitModels.ParticipantPermission.newBuilder()
                     .setCanPublish(canPublish)
                     .setCanSubscribe(canSubscribe)
+                    .setCanPublishData(canSubscribe)
                     .build();
 
             Response<LivekitModels.ParticipantInfo> resp = client.updateParticipant(roomId, identity, null, null, permission, null).execute();
