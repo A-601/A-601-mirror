@@ -82,6 +82,14 @@ public class GamePhaseService {
         broadcastPhaseUpdate(roomId, state);
         // Apply LiveKit permissions for initial phase
         applyLiveKitPermissionsForPhase(roomId, state.getPhase());
+
+        // [AiJudge] 게임 시작 시 이전 데이터 정리 (Stale Data 방지)
+        try {
+            aiJudgeService.clearGameData(roomId, 20); // 20일차까지 클리어
+        } catch (Exception e) {
+            log.warn("Failed to clear previous game data for room {}", roomId, e);
+        }
+
         log.info("Game phase initialized for room {}: {}", roomId, state.getPhase());
     }
 

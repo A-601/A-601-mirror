@@ -26,6 +26,8 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 
 @Slf4j
 @Service
@@ -37,6 +39,12 @@ public class AiJudgeService {
     // private final RestTemplate restTemplate; // Removed unused field
     private final SimpMessagingTemplate messagingTemplate;
     private final ObjectMapper objectMapper;
+    private final RoomBroadcastService roomBroadcastService;
+    private final LiveKitService liveKitService;
+
+    @Autowired
+    @Lazy
+    private GamePhaseService gamePhaseService;
 
     @Value("${ai.server.url:http://localhost:8000}")
     private String aiServerUrl;
@@ -190,7 +198,7 @@ public class AiJudgeService {
 
                 String nickname = (player != null) ? player.getNickname() : "Unknown(" + uid + ")";
                 pleaDtos.add(JudgePleaDto.builder()
-                        .userNickname(nickname)
+                        .nickname(nickname)
                         .message(msg)
                         .build());
             }
@@ -234,6 +242,36 @@ public class AiJudgeService {
 
             // 7. 결과 저장 (Broadcast 전 저장)
             redisJudgeRepository.saveResult(roomId, day, response);
+            // [추가] 사형 집행 및 승리 조건 체크
+            // [Fix] Race Condition 방지: AI 호출 동안 플레이어 상태(접속 등)가 변했을 수 있으므로 다시 조회
+            RoomPlayer freshTargetPlayer = redisRoomRepository.getPlayer(roomId, targetPlayer.getUserId());
+            if (freshTargetPlayer != null) {
+                targetPlayer = freshTargetPlayer; // 최신 상태로 갱신
+            }
+
+            targetPlayer.setAlive(false);
+            redisRoomRepository.addPlayer(roomId, targetPlayer);
+
+            // 사형 브로드캐스트
+            String deathScenario = "AI 판결로 인해 처형되었습니다.";
+            if (response.getSummary() != null && !response.getSummary().isEmpty()) {
+                deathScenario = String.join(" ", response.getSummary());
+            }
+
+            PlayerDeathData deathData = PlayerDeathData.builder()
+                    .userId(targetPlayer.getUserId())
+                    .reason(DeathReason.EXECUTION)
+                    .scenario(deathScenario)
+                    .build();
+
+            roomBroadcastService.broadcastPlayerDeath(roomId,
+                    PlayerDeathResponse.builder()
+                            .type(MessageType.PLAYER_DEATH)
+                            .data(deathData)
+                            .build());
+
+            // 승리 조건 체크
+            gamePhaseService.checkAndProcessWinCondition(roomId);
 
             // 8. 결과 브로드캐스트
             Map<String, Object> data = new HashMap<>();
@@ -442,8 +480,12 @@ public class AiJudgeService {
         try {
             // 1. 현재 턴의 락 해제
             redisJudgeRepository.releaseLock(roomId, currentTurn);
-            // 2. (Optional) 해당 게임의 변론 데이터 등은 TTL로 자동 만료되므로 굳이 즉시 삭제 안해도 됨.
-            // 필요하다면 redisJudgeRepository.deletePleas(roomId, currentTurn) 등을 구현 가능.
+
+            // 2. 전체 데이터 삭제 (Stale Data 방지)
+            // maxDay를 넉넉하게 20일차까지 잡거나, 현재 턴까지 루프 돌림.
+            // 여기서는 안전하게 20일까지 삭제 시도 (Repository 내부 로직 따름)
+            redisJudgeRepository.clearData(roomId, 20);
+
             log.info("🧹 [AiJudge] 게임 종료 데이터 정리 완료 - roomId: {}", roomId);
         } catch (Exception e) {
             log.warn("⚠️ [AiJudge] 데이터 정리 중 오류", e);
