@@ -6,8 +6,8 @@ const STAGES = [
   "morning",
   "night",
   "ai",
-  "waiting", // ✅ JUDGMENT 대기
-  "judgment", // ✅ AI_RESULT 결과
+  "waiting", // ✅ JUDGMENT 대기(연출)
+  "judgment", // ✅ AI_RESULT 결과(연출)
   "pirate",
   "result",
   "ending",
@@ -27,87 +27,7 @@ export const createLobbySlice = (set, get) => {
     }
   };
 
-  // =========================
-  // Game state
-  // =========================
-  isGameStarted: false,
-  myRole: null,
-
-  // ✅ ALIEN일 때 다른 ALIEN userId(서버 GAME_START.another)
-  anotherAlien: null,
-
-  currentStage: "lobby",
-  currentTurn: 1,
-
-  // Timer
-  phaseSeconds: 60,
-  timerEndMs: null,
-
-  // intro / pending
-  isIntroRoleShowing: false,
-  pendingStage: null,
-
-  // Pirate (결과/타겟)
-  pirateTargetUserId: null,
-  pirateTargetName: null,
-  hasPirateUsed: false, // 게임당 한 번 처형 사용 여부
-
-  // Night result
-  nightResultScenario: null,
-  nightResultReason: null,
-  nightResultUserId: null,
-  nightResultUserName: null,
-
-  // AI pick highlight
-  alienPickTargetUserId: null,
-
-  // Death list
-  deadUserIds: [],
-
-  // ✅ AI_RESULT 저장 (ResultAi에서 표시)
-  judgeResult: null,
-
-  // Game over
-  gameOverWinnerTeam: null,
-  gameOverUserList: [],
-
-  // =========================
-  // Setters
-  // =========================
-
-  // ✅ merge로 안전하게 (HOST_CHANGED 같은 부분 업데이트 대응)
-  setRoomInfo: (roomInfo) => {
-    const prev = get().roomInfo || {};
-    const next =
-      roomInfo && typeof roomInfo === "object"
-        ? { ...prev, ...roomInfo }
-        : prev;
-    set({ roomInfo: next });
-  },
-
-  setUserList: (userList) =>
-    set({ userList: Array.isArray(userList) ? userList : [] }),
-  setMyInfo: (myInfo) => set({ myInfo: myInfo ?? null }),
-
-  // ✅✅ myUserId는 sessionStorage에도 저장(재접속/새로고침 안정)
-  setMyUserId: (myUserId) => {
-    const v = String(myUserId ?? "").trim();
-    if (v) sessionStorage.setItem("userId", v);
-    set({ myUserId: v || null });
-  },
-
-  setConnected: (v) => set({ isConnected: Boolean(v) }),
-  setConnecting: (v) => set({ isConnecting: Boolean(v) }),
-  setError: (err) => set({ error: err ?? null }),
-
-  addMessage: (msg) => set({ messages: [...(get().messages || []), msg] }),
-  clearMessages: () => set({ messages: [] }),
-
-  // ✅ 호환: lobby.service.js 에서 addChatMessage를 호출하는 경우가 있어서 alias 제공
-  addChatMessage: (msg) => set({ messages: [...(get().messages || []), msg] }),
-
-  setStage: (stage) => {
-    const next = STAGES.includes(stage) ? stage : "lobby";
+  const commitStage = (next, actionName = "lobby/commitStage") => {
     sessionStorage.setItem("stage", next);
     set({ currentStage: next }, false, actionName);
   };
@@ -120,7 +40,7 @@ export const createLobbySlice = (set, get) => {
     const queued = get().queuedNextStage;
     if (!queued) return;
 
-    commitStage(queued, `lobby/queueCommit:${queued}`, { reason: _reason });
+    commitStage(queued, `lobby/queueCommit:${queued}`);
     set({ queuedNextStage: null }, false, "lobby/clearQueuedNextStage");
   };
 
@@ -173,13 +93,9 @@ export const createLobbySlice = (set, get) => {
         commitQueuedIfExists("afterPendingJudgment");
       }
 
-  setHasPirateUsed: (v) => set({ hasPirateUsed: Boolean(v) }),
-
-  // =========================
-  // ✅✅ COMPAT: GAME_STATUS handler
-  // =========================
-  updateRoomStatus: (data) => {
-    if (!data || typeof data !== "object") return;
+      clearPendingTimer("pendingTimer done");
+    }, WAITING_MIN_MS);
+  };
 
   return {
     // =========================
@@ -210,11 +126,14 @@ export const createLobbySlice = (set, get) => {
     // =========================
     isGameStarted: false,
     myRole: null,
+
+    // ✅ ALIEN일 때 다른 ALIEN userId(서버 GAME_START.another)
     anotherAlien: null,
 
     currentStage: "lobby",
     currentTurn: 1,
 
+    // Timer
     phaseSeconds: 60,
     timerEndMs: null,
 
@@ -229,10 +148,13 @@ export const createLobbySlice = (set, get) => {
     // Pirate (결과/타겟)
     pirateTargetUserId: null,
     pirateTargetName: null,
+    hasPirateUsed: false, // 게임당 한 번 처형 사용 여부
 
-      pirateTargetUserId: null,
-      pirateTargetName: null,
-      hasPirateUsed: false,
+    // Night result
+    nightResultScenario: null,
+    nightResultReason: null,
+    nightResultUserId: null,
+    nightResultUserName: null,
 
     // AI pick highlight
     alienPickTargetUserId: null,
@@ -250,6 +172,8 @@ export const createLobbySlice = (set, get) => {
     // =========================
     // Setters
     // =========================
+
+    // ✅ merge로 안전하게 (HOST_CHANGED 같은 부분 업데이트 대응)
     setRoomInfo: (roomInfo) => {
       const prev = get().roomInfo || {};
       const next =
@@ -261,8 +185,10 @@ export const createLobbySlice = (set, get) => {
 
     setUserList: (userList) =>
       set({ userList: Array.isArray(userList) ? userList : [] }),
+
     setMyInfo: (myInfo) => set({ myInfo: myInfo ?? null }),
 
+    // ✅✅ myUserId는 sessionStorage에도 저장(재접속/새로고침 안정)
     setMyUserId: (myUserId) => {
       const v = String(myUserId ?? "").trim();
       if (v) sessionStorage.setItem("userId", v);
@@ -275,22 +201,20 @@ export const createLobbySlice = (set, get) => {
 
     addMessage: (msg) => set({ messages: [...(get().messages || []), msg] }),
     clearMessages: () => set({ messages: [] }),
+
+    // ✅ 호환: lobby.service.js 에서 addChatMessage를 호출하는 경우 alias
     addChatMessage: (msg) =>
       set({ messages: [...(get().messages || []), msg] }),
 
-      pirateTargetUserId: null,
-      pirateTargetName: null,
-      hasPirateUsed: false,
+    setPendingStage: (stage) => set({ pendingStage: stage ?? null }),
 
     /**
      * ✅✅ setStage
-     * - AI_RESULT는 stage 변경을 하지 않음 (game.service에서만 저장)
      * - judgment stage 요청이 오면: waiting 5초 강제 → judgment 커밋
      * - judgmentPending 동안 들어오는 stage는 queuedNextStage에 저장
      */
     setStage: (stage, meta) => {
       const next = STAGES.includes(stage) ? stage : "lobby";
-
       const state = get();
       const prev = state.currentStage;
 
@@ -305,7 +229,7 @@ export const createLobbySlice = (set, get) => {
           return;
         }
 
-        // 그 외(stage) 는 큐잉 (night/day/ending 등)
+        // 그 외(stage) 는 큐잉 (night/ending/result 등)
         queueNext(next, "incoming while judgmentPending", meta);
         return;
       }
@@ -318,7 +242,6 @@ export const createLobbySlice = (set, get) => {
 
       // ✅ 일반 stage 반영
       clearPendingTimer("normal setStage");
-
       if (prev === next) return;
 
       sessionStorage.setItem("stage", next);
@@ -347,9 +270,14 @@ export const createLobbySlice = (set, get) => {
       set({ phaseSeconds: Math.max(1, Math.floor(s)) });
     },
 
-      pirateTargetUserId: null,
-      pirateTargetName: null,
-      hasPirateUsed: false,
+    setTimerEndMs: (ms) => {
+      const v = Number(ms);
+      if (!Number.isFinite(v) || v <= 0) {
+        set({ timerEndMs: null });
+        return;
+      }
+      set({ timerEndMs: v });
+    },
 
     setIntroRoleShowing: (v) => set({ isIntroRoleShowing: Boolean(v) }),
 
@@ -379,6 +307,9 @@ export const createLobbySlice = (set, get) => {
     // ✅ AI_RESULT 저장용
     setJudgeResult: (payload) => set({ judgeResult: payload ?? null }),
 
+    // ✅ Pirate 1회 사용 여부
+    setHasPirateUsed: (v) => set({ hasPirateUsed: Boolean(v) }),
+
     setPirateResult: ({ userId } = {}) => {
       const state = get();
       const targetUser = (state.userList || []).find(
@@ -402,13 +333,27 @@ export const createLobbySlice = (set, get) => {
         pirateTargetName: null,
       }),
 
+    setNightResult: ({ scenario, reason, userId, userName } = {}) =>
+      set({
+        nightResultScenario: scenario ?? null,
+        nightResultReason: reason ?? null,
+        nightResultUserId: userId ?? null,
+        nightResultUserName: userName ?? null,
+      }),
+
+    clearNightResult: () =>
+      set({
+        nightResultScenario: null,
+        nightResultReason: null,
+        nightResultUserId: null,
+        nightResultUserName: null,
+      }),
+
+    // ✅✅ COMPAT: GAME_STATUS handler
     updateRoomStatus: (data) => {
       if (!data || typeof data !== "object") return;
 
-      pirateTargetUserId: null,
-      pirateTargetName: null,
-      hasPirateUsed: false,
-
+      const prev = get().roomInfo || {};
       const currentUsers = Number(data.currentUsers);
       const maxUsers = Number(data.maxUsers);
 
@@ -458,6 +403,7 @@ export const createLobbySlice = (set, get) => {
 
         pirateTargetUserId: null,
         pirateTargetName: null,
+        hasPirateUsed: false,
 
         nightResultScenario: null,
         nightResultReason: null,
@@ -510,6 +456,7 @@ export const createLobbySlice = (set, get) => {
 
         pirateTargetUserId: null,
         pirateTargetName: null,
+        hasPirateUsed: false,
 
         nightResultScenario: null,
         nightResultReason: null,
@@ -555,6 +502,7 @@ export const createLobbySlice = (set, get) => {
 
         pirateTargetUserId: null,
         pirateTargetName: null,
+        hasPirateUsed: false,
 
         nightResultScenario: null,
         nightResultReason: null,
@@ -570,22 +518,6 @@ export const createLobbySlice = (set, get) => {
         gameOverUserList: [],
       });
     },
-
-    setNightResult: ({ scenario, reason, userId, userName } = {}) =>
-      set({
-        nightResultScenario: scenario ?? null,
-        nightResultReason: reason ?? null,
-        nightResultUserId: userId ?? null,
-        nightResultUserName: userName ?? null,
-      }),
-
-    clearNightResult: () =>
-      set({
-        nightResultScenario: null,
-        nightResultReason: null,
-        nightResultUserId: null,
-        nightResultUserName: null,
-      }),
 
     resetLobby: () => {
       clearPendingTimer("resetLobby");
@@ -623,6 +555,7 @@ export const createLobbySlice = (set, get) => {
 
         pirateTargetUserId: null,
         pirateTargetName: null,
+        hasPirateUsed: false,
 
         nightResultScenario: null,
         nightResultReason: null,
@@ -647,4 +580,3 @@ export const createLobbySlice = (set, get) => {
 };
 
 export const lobbySlice = createLobbySlice;
-
