@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import SpeechRecognition from "react-speech-recognition";
-import { message } from "antd"; 
+import { message } from "antd";
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faMicrophone } from '@fortawesome/free-solid-svg-icons';
+import { faKeyboard } from '@fortawesome/free-regular-svg-icons';
 
 import { gameService } from "../../../api/services/game.service";
 import { useAppStore } from "../../../store";
@@ -53,7 +56,7 @@ export default function AiStage() {
   const sfButtonStyle = {
     position: 'relative',
     width: '360px',
-    height: '140px',
+    height: '180px',
     background: 'rgba(20, 0, 0, 0.8)',
     border: '1px solid #880000',
     color: '#ff0000',
@@ -87,7 +90,7 @@ export default function AiStage() {
       `}</style>
 
       {view !== "waiting" && view !== "result" && (
-        <div style={{ textAlign: 'center', marginTop: '80px', marginBottom: '50px' }}>
+        <div style={{ textAlign: 'center', marginTop: '80px', marginBottom: '20px' }}>
           <div style={{
             fontSize: '3.5rem',
             fontWeight: 'bold',
@@ -131,7 +134,7 @@ export default function AiStage() {
                 >
                   <span style={{ position: 'absolute', top: '-4px', left: '-4px', width: '20px', height: '20px', borderTop: '3px solid #ff0000', borderLeft: '3px solid #ff0000' }} />
                   <span style={{ position: 'absolute', bottom: '-4px', right: '-4px', width: '20px', height: '20px', borderBottom: '3px solid #ff0000', borderRight: '3px solid #ff0000' }} />
-                  <span style={{ fontSize: '0.7rem', opacity: 0.6, marginBottom: '5px' }}>LOGIC_DATA_INPUT</span>
+                  <FontAwesomeIcon icon={faKeyboard} style={{ fontSize: '4.0rem', opacity: 0.6, marginBottom: '10px' }} />
                   <b style={orbitronTextStyle}>탄원서 제출</b>
                 </button>
 
@@ -150,7 +153,7 @@ export default function AiStage() {
                 >
                   <span style={{ position: 'absolute', top: '-4px', left: '-4px', width: '20px', height: '20px', borderTop: '3px solid #ff0000', borderLeft: '3px solid #ff0000' }} />
                   <span style={{ position: 'absolute', bottom: '-4px', right: '-4px', width: '20px', height: '20px', borderBottom: '3px solid #ff0000', borderRight: '3px solid #ff0000' }} />
-                  <span style={{ fontSize: '0.7rem', opacity: 0.6, marginBottom: '5px' }}>AUDIO_STREAM_V2</span>
+                  <FontAwesomeIcon icon={faMicrophone} style={{ fontSize: '4.0rem', opacity: 0.6, marginBottom: '10px' }} />
                   <b style={orbitronTextStyle}>심판 직접 변론</b>
                 </button>
               </>

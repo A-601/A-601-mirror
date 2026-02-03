@@ -225,7 +225,7 @@ export default function GameMain() {
                   {/* 마이페이지 버튼 */}
                   <button
                     onClick={() => navigate('/mypage')}
-                    className="py-2 xl:py-4 text-xs xl:text-sm text-[#ff0000]/70 hover:text-[#ff0000] transition-colors border border-[#ff0000]/20 hover:border-[#ff0000]/50 uppercase tracking-[0.2em] hover:bg-[#ff0000]/5 cursor-pointer"
+                    className="py-2 xl:py-4 text-xs xl:text-sm text-[#ff0000] hover:text-white transition-all border-[#ff0000]/60 hover:border-[#ff0000] uppercase tracking-[0.2em] bg-[#ff0000]/10 hover:bg-[#ff0000]/30 cursor-pointer shadow-[0_0_10px_rgba(255,0,0,0.2)] hover:shadow-[0_0_15px_rgba(255,0,0,0.4)]"
                   >
                     [ MYPAGE ]
                   </button>
@@ -275,13 +275,13 @@ export default function GameMain() {
                 className="w-full cursor-pointer flex items-center justify-center transition-all duration-100 active:translate-y-1 active:shadow-[0_2px_5px_rgba(0,0,0,0.5)] text-sm lg:text-[0.95rem]"
                 style={{
                   padding: 'clamp(8px, 1.5vw, 12px)',
-                  background: 'linear-gradient(to bottom, #330000, #1a0000)',
-                  border: '2px solid var(--color-red-dark)',
+                  background: 'linear-gradient(to bottom, #550000, #220000)',
+                  border: '2px solid var(--color-red)',
                   color: 'white',
                   fontFamily: 'Orbitron, sans-serif',
                   gap: '6px',
                   boxShadow: '0 4px 8px rgba(0,0,0,0.5)',
-                  textShadow: '0 0 5px var(--color-red-dark)',
+                  textShadow: '0 0 5px var(--color-red)',
                 }}
               >
                 <span>➕ 방 생성하기</span>

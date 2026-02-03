@@ -178,13 +178,14 @@ export default function RuleModal({ isOpen, onClose, theme = "red" }) {
 
             <button
               onClick={handleComplete}
-              className="w-[160px] h-[48px] rounded-[10px] border border-solid transition-transform hover:scale-105 active:scale-95 text-[22px]"
+              className="w-[160px] h-[48px] rounded-[10px] border border-solid transition-transform hover:scale-105 active:scale-95 text-[20px]"
               style={{
                 borderColor: ui.doneBorder,
                 boxShadow: ui.doneShadow,
                 background: ui.doneBg,
                 color: ui.doneText,
-                fontWeight: 800,
+                fontFamily: "'Orbitron', sans-serif",
+                fontWeight: 500,
                 letterSpacing: 0.4,
               }}
               aria-label="완료"

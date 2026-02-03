@@ -85,6 +85,8 @@ const RoomCardItem = memo(({
           color: isDisabled ? 'var(--color-red-dark)' : 'var(--color-red)',
           padding: '10px 20px',
           fontFamily: 'Orbitron, sans-serif',
+          fontSize: isInProgress ? '0.9rem' : '1rem',
+          minWidth: '80px',
           cursor: isDisabled ? 'not-allowed' : 'pointer',
           opacity: isDisabled ? 0.5 : 1,
         }}

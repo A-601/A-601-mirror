@@ -64,6 +64,7 @@ export const createLobbySlice = (set, get) => ({
   // Pirate (결과/타겟)
   pirateTargetUserId: null,
   pirateTargetName: null,
+  hasPirateUsed: false, // 게임당 한 번 처형 사용 여부
 
   // Night result
   nightResultScenario: null,
@@ -199,6 +200,8 @@ setPirateResult: ({ userId } = {}) => {
       pirateTargetName: null,
     }),
 
+  setHasPirateUsed: (v) => set({ hasPirateUsed: Boolean(v) }),
+
   // =========================
   // ✅✅ COMPAT: GAME_STATUS handler
   // =========================
@@ -254,6 +257,7 @@ setPirateResult: ({ userId } = {}) => {
 
       pirateTargetUserId: null,
       pirateTargetName: null,
+      hasPirateUsed: false,
 
       nightResultScenario: null,
       nightResultReason: null,
@@ -302,6 +306,7 @@ setPirateResult: ({ userId } = {}) => {
 
       pirateTargetUserId: null,
       pirateTargetName: null,
+      hasPirateUsed: false,
 
       nightResultScenario: null,
       nightResultReason: null,
@@ -347,6 +352,7 @@ setPirateResult: ({ userId } = {}) => {
 
       pirateTargetUserId: null,
       pirateTargetName: null,
+      hasPirateUsed: false,
 
       nightResultScenario: null,
       nightResultReason: null,
@@ -416,6 +422,7 @@ setPirateResult: ({ userId } = {}) => {
 
       pirateTargetUserId: null,
       pirateTargetName: null,
+      hasPirateUsed: false,
 
       nightResultScenario: null,
       nightResultReason: null,
@@ -440,3 +447,4 @@ setPirateResult: ({ userId } = {}) => {
 
 // (선택) 과거 코드 호환용
 export const lobbySlice = createLobbySlice;
+
