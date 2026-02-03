@@ -1,5 +1,5 @@
 // src/components/InGame/resultAi.jsx
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppStore } from "../../store";
 
 export default function ResultAi() {
@@ -30,32 +30,131 @@ export default function ResultAi() {
     return "알 수 없는 플레이어";
   }, [eliminatedNickname, executionUser]);
 
-  // 로그 ID 생성 (컴포넌트 마운트 시 1회만)
   const [logId] = useState(() =>
-    Math.random().toString(36).slice(2, 7).toUpperCase()
+    Math.random().toString(36).slice(2, 7).toUpperCase(),
   );
 
-  // 요약을 하나의 문자열로 합치기
-  const summaryText = summary.length > 0
-    ? summary.map(item => String(item ?? "").trim()).join(" ")
-    : "AI 분석 데이터가 부족합니다.";
+  const summaryText =
+    summary.length > 0
+      ? summary.map((item) => String(item ?? "").trim()).join(" ")
+      : "AI 분석 데이터가 부족합니다.";
+
+  /* =========================================================
+     ✅ Morning/Night/AiStage/WaitingAi와 동일 반응형(고정 캔버스 + 스케일)
+     ========================================================= */
+  const BASE_W = 1280;
+  const BASE_H = 760;
+  const FIXED_PADDING = 30;
+  const MIN_SCALE = 0.6;
+
+  const stageRef = useRef(null);
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+
+    const ro = new ResizeObserver((entries) => {
+      const cr = entries[0]?.contentRect;
+      if (!cr) return;
+
+      const w = cr.width;
+      const h = cr.height;
+
+      const availW = Math.max(0, w - FIXED_PADDING * 2);
+      const availH = Math.max(0, h - FIXED_PADDING * 2);
+
+      const sByH = availH / BASE_H;
+      const sByW = availW / BASE_W;
+
+      const raw = Math.min(sByH, sByW, 1);
+      const next = Math.max(raw, MIN_SCALE);
+
+      setScale((prev) => (Math.abs(prev - next) < 0.001 ? prev : next));
+    });
+
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // =========================
   // Loading State
   // =========================
   if (!judgeResult) {
     return (
-      <div style={containerStyle}>
+      <div
+        className="fixed inset-0 z-[9999]"
+        style={{ background: "transparent" }}
+      >
         <style>{animationStyles}</style>
-        <div style={verdictContainerStyle}>
-          <div style={topLineStyle} />
-          <div style={{ fontSize: '1.2rem', letterSpacing: '10px', color: '#880000', textTransform: 'uppercase' }}>
-            Processing...
+        <style>{`
+          .resultai-viewport {
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: ${FIXED_PADDING}px;
+            overflow: visible;
+          }
+          .resultai-sizer {
+            width: calc(${BASE_W}px * var(--resultai-scale, 1));
+            height: calc(${BASE_H}px * var(--resultai-scale, 1));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+          }
+          .resultai-root {
+            width: ${BASE_W}px;
+            height: ${BASE_H}px;
+            transform: scale(var(--resultai-scale, 1));
+            transform-origin: center center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: visible;
+          }
+        `}</style>
+
+        <div
+          ref={stageRef}
+          className="resultai-viewport"
+          style={{ ["--resultai-scale"]: scale }}
+        >
+          <div className="resultai-sizer">
+            <div className="resultai-root">
+              <div style={containerStyle}>
+                <div style={verdictContainerStyle}>
+                  <div style={topLineStyle} />
+                  <div
+                    style={{
+                      fontSize: "1.2rem",
+                      letterSpacing: "10px",
+                      color: "#880000",
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    Processing...
+                  </div>
+                  <div
+                    style={{
+                      fontSize: "1.5rem",
+                      color: "#ffffff",
+                      textShadow: "0 0 5px #ff0000",
+                      marginTop: "20px",
+                    }}
+                  >
+                    AI 판결 분석 중
+                  </div>
+                  <div style={bottomLineStyle} />
+                </div>
+              </div>
+            </div>
           </div>
-          <div style={{ fontSize: '1.5rem', color: '#ffffff', textShadow: '0 0 5px #ff0000', marginTop: '20px' }}>
-            AI 판결 분석 중
-          </div>
-          <div style={bottomLineStyle} />
         </div>
       </div>
     );
@@ -65,56 +164,103 @@ export default function ResultAi() {
   // Render
   // =========================
   return (
-    <div style={containerStyle}>
+    <div
+      className="fixed inset-0 z-[9999]"
+      style={{ background: "transparent" }}
+    >
       <style>{animationStyles}</style>
 
-      {/* 상단 판결 컨테이너 */}
-      <div style={verdictContainerStyle}>
+      <style>{`
+        .resultai-viewport {
+          width: 100%;
+          height: 100%;
+          min-height: 0;
+          box-sizing: border-box;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          padding: ${FIXED_PADDING}px;
+          overflow: visible;
+        }
 
-        <div style={topLineStyle} />
+        .resultai-sizer {
+          width: calc(${BASE_W}px * var(--resultai-scale, 1));
+          height: calc(${BASE_H}px * var(--resultai-scale, 1));
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          position: relative;
+        }
 
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <div style={systemMsgStyle}>
-            Analysis Complete // Execution Authorized
-          </div>
+        .resultai-root {
+          width: ${BASE_W}px;
+          height: ${BASE_H}px;
 
-          <div style={verdictLabelStyle}>
-            최종 제거 대상 확정
-          </div>
+          transform: scale(var(--resultai-scale, 1));
+          transform-origin: center center;
 
-          <div style={targetNameStyle}>
-            DEAD: {titleName}
-          </div>
+          display: flex;
+          align-items: center;
+          justify-content: center;
 
-          <div style={warningFooterStyle}>
-            SYSTEM_STATUS: TARGET_LOCKED
+          position: relative;
+          overflow: visible;
+        }
+      `}</style>
+
+      <div
+        ref={stageRef}
+        className="resultai-viewport"
+        style={{ ["--resultai-scale"]: scale }}
+      >
+        <div className="resultai-sizer">
+          <div className="resultai-root">
+            <div style={containerStyle}>
+              {/* 상단 판결 컨테이너 */}
+              <div style={verdictContainerStyle}>
+                <div style={topLineStyle} />
+
+                <div style={{ position: "relative", zIndex: 1 }}>
+                  <div style={systemMsgStyle}>
+                    Analysis Complete // Execution Authorized
+                  </div>
+
+                  <div style={verdictLabelStyle}>최종 제거 대상 확정</div>
+
+                  <div style={targetNameStyle}>DEAD: {titleName}</div>
+
+                  <div style={warningFooterStyle}>
+                    SYSTEM_STATUS: TARGET_LOCKED
+                  </div>
+                </div>
+
+                <div style={bottomLineStyle} />
+              </div>
+
+              {/* AI 판결 근거 컨테이너 */}
+              {showSummary && (
+                <div style={reasonContainerStyle}>
+                  <div style={scanLineStyle} />
+
+                  <div style={reasonHeaderStyle}>
+                    <span>[LOG_ID: AI-{logId}]</span>
+                    <span>JUDGEMENT_REASON_V2.0</span>
+                  </div>
+
+                  <span style={analysisTagStyle}>[ 분석결과 ]</span>
+
+                  <div style={{ marginBottom: "10px" }} />
+
+                  {/* ✅ 기존 reasonContentStyle은 미사용이었는데,
+                      타이핑 텍스트가 줄바꿈/가독성 떨어질 수 있어서,
+                      원하면 아래 span에 reasonContentStyle을 병합해도 됨. */}
+                  <span style={typingTextStyle}>{summaryText}</span>
+                </div>
+              )}
+            </div>
           </div>
         </div>
-
-        <div style={bottomLineStyle} />
       </div>
-
-      {/* AI 판결 근거 컨테이너 */}
-      {showSummary && (
-        <div style={reasonContainerStyle}>
-          {/* 스캔 라인 */}
-          <div style={scanLineStyle} />
-
-          <div style={reasonHeaderStyle}>
-            <span>[LOG_ID: AI-{logId}]</span>
-            <span>JUDGEMENT_REASON_V2.0</span>
-          </div>
-
-          {/* 상단 태그 */}
-          <span style={analysisTagStyle}>[ 분석결과 ]</span>
-                  
-          <div style={{ marginBottom: '10px' }}></div>
-          
-          <span style={typingTextStyle}>
-            {summaryText}
-          </span>
-        </div>
-      )}
     </div>
   );
 }
@@ -123,136 +269,135 @@ export default function ResultAi() {
 // Styles
 // =========================
 const containerStyle = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: '20px',
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: "20px",
   fontFamily: "'Courier New', monospace",
-  color: '#ff0000',
-  marginTop: '80px',
-  padding: '40px',
-  background: 'rgba(10, 0, 0, 0.95)',
-  boxShadow: '0 0 30px rgba(255, 0, 0, 0.2)',
+  color: "#ff0000",
+  marginTop: "80px",
+  padding: "40px",
+  background: "rgba(10, 0, 0, 0.95)",
+  boxShadow: "0 0 30px rgba(255, 0, 0, 0.2)",
 };
 
 const verdictContainerStyle = {
-  width: '900px',
-  textAlign: 'center',
-  position: 'relative',
-  padding: '40px 0',
+  width: "900px",
+  textAlign: "center",
+  position: "relative",
+  padding: "40px 0",
 };
 
 const topLineStyle = {
-  width: '100%',
-  height: '2px',
-  background: 'linear-gradient(90deg, transparent, #ff0000, transparent)',
-  boxShadow: '0 0 15px #ff0000',
-  position: 'absolute',
+  width: "100%",
+  height: "2px",
+  background: "linear-gradient(90deg, transparent, #ff0000, transparent)",
+  boxShadow: "0 0 15px #ff0000",
+  position: "absolute",
   left: 0,
   top: 0,
 };
 
 const bottomLineStyle = {
-  width: '100%',
-  height: '2px',
-  background: 'linear-gradient(90deg, transparent, #ff0000, transparent)',
-  boxShadow: '0 0 15px #ff0000',
-  position: 'absolute',
+  width: "100%",
+  height: "2px",
+  background: "linear-gradient(90deg, transparent, #ff0000, transparent)",
+  boxShadow: "0 0 15px #ff0000",
+  position: "absolute",
   left: 0,
   bottom: 0,
 };
 
 const systemMsgStyle = {
-  fontSize: '1.2rem',
-  letterSpacing: '10px',
-  marginBottom: '20px',
-  color: '#880000',
-  textTransform: 'uppercase',
+  fontSize: "1.2rem",
+  letterSpacing: "10px",
+  marginBottom: "20px",
+  color: "#880000",
+  textTransform: "uppercase",
 };
 
 const verdictLabelStyle = {
-  fontSize: '1.5rem',
-  marginBottom: '10px',
-  color: '#ffffff',
-  textShadow: '0 0 5px #ff0000',
+  fontSize: "1.5rem",
+  marginBottom: "10px",
+  color: "#ffffff",
+  textShadow: "0 0 5px #ff0000",
 };
 
 const targetNameStyle = {
-  fontSize: '4rem',
+  fontSize: "4rem",
   fontWeight: 900,
-  textTransform: 'uppercase',
-  color: '#ff0000',
-  textShadow: '0 0 20px #ff0000, 0 0 50px #ff0000',
-  margin: '15px 0',
-  animation: 'glitch-blink 0.4s step-end infinite',
+  textTransform: "uppercase",
+  color: "#ff0000",
+  textShadow: "0 0 20px #ff0000, 0 0 50px #ff0000",
+  margin: "15px 0",
+  animation: "glitch-blink 0.4s step-end infinite",
 };
 
 const warningFooterStyle = {
-  marginTop: '20px',
-  fontSize: '1rem',
-  color: '#440000',
-  letterSpacing: '5px',
+  marginTop: "20px",
+  fontSize: "1rem",
+  color: "#440000",
+  letterSpacing: "5px",
 };
 
 const reasonContainerStyle = {
-  width: '800px',
-  background: 'rgba(20, 0, 0, 0.6)',
-  border: '1px solid rgba(255, 0, 0, 0.3)',
-  borderRadius: '4px',
-  padding: '25px',
-  position: 'relative',
-  boxShadow: 'inset 0 0 20px rgba(255, 0, 0, 0.1)',
-  overflow: 'hidden',
-  animation: 'fadeIn 1.5s ease-out',
+  width: "800px",
+  background: "rgba(20, 0, 0, 0.6)",
+  border: "1px solid rgba(255, 0, 0, 0.3)",
+  borderRadius: "4px",
+  padding: "25px",
+  position: "relative",
+  boxShadow: "inset 0 0 20px rgba(255, 0, 0, 0.1)",
+  overflow: "hidden",
+  animation: "fadeIn 1.5s ease-out",
 };
 
 const scanLineStyle = {
-  position: 'absolute',
+  position: "absolute",
   top: 0,
   left: 0,
-  width: '100%',
-  height: '2px',
-  background: 'rgba(255, 0, 0, 0.2)',
-  boxShadow: '0 0 10px #ff0000',
-  animation: 'scan 4s linear infinite',
+  width: "100%",
+  height: "2px",
+  background: "rgba(255, 0, 0, 0.2)",
+  boxShadow: "0 0 10px #ff0000",
+  animation: "scan 4s linear infinite",
 };
 
 const reasonHeaderStyle = {
-  fontSize: '0.9rem',
-  color: '#ff0000',
+  fontSize: "0.9rem",
+  color: "#ff0000",
   opacity: 0.7,
-  borderBottom: '1px solid rgba(255, 0, 0, 0.2)',
-  paddingBottom: '10px',
-  marginBottom: '20px',
-  display: 'flex',
-  justifyContent: 'space-between',
+  borderBottom: "1px solid rgba(255, 0, 0, 0.2)",
+  paddingBottom: "10px",
+  marginBottom: "20px",
+  display: "flex",
+  justifyContent: "space-between",
 };
 
 const reasonContentStyle = {
-  fontSize: '1.1rem',
+  fontSize: "1.1rem",
   lineHeight: 1.8,
-  color: '#ffcccc',
-  textAlign: 'left',
-  wordBreak: 'keep-all',
+  color: "#ffcccc",
+  textAlign: "left",
+  wordBreak: "keep-all",
 };
 
 const analysisTagStyle = {
-  display: 'inline-block',
-  padding: '2px 8px',
-  background: 'rgba(255, 0, 0, 0.2)',
-  fontSize: '0.8rem',
-  marginRight: '10px',
-  borderRadius: '2px',
-  verticalAlign: 'middle',
+  display: "inline-block",
+  padding: "2px 8px",
+  background: "rgba(255, 0, 0, 0.2)",
+  fontSize: "0.8rem",
+  marginRight: "10px",
+  borderRadius: "2px",
+  verticalAlign: "middle",
 };
 
 const typingTextStyle = {
-  borderRight: '2px solid #ff0000',
-  animation: 'caret 0.8s infinite',
+  borderRight: "2px solid #ff0000",
+  animation: "caret 0.8s infinite",
 };
 
 const animationStyles = `
-
   @keyframes pulse {
     0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.5; }
     50% { transform: translate(-50%, -50%) scale(1.08); opacity: 0.7; }

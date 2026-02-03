@@ -35,6 +35,48 @@ export const DeviceSettingModal = ({
   const analyserRef = useRef(null);
   const animationFrameRef = useRef(null);
 
+  /* =========================================================
+     ✅ 반응형 Scale (고정 캔버스 + transform scale)
+     - "높이 기준" 우선으로 줄어들고, 가로도 넘치면 제한
+     ========================================================= */
+  const BASE_W = 920; // .a601-terminal width: min(920px, 100%)
+  const BASE_H = 720; // ✅ 고정 캔버스 높이(안전값). 필요시 680~760 조절 가능
+  const FIXED_PADDING = 20; // overlay padding과 맞춤
+  const MIN_SCALE = 0.6;
+
+  const viewportRef = useRef(null);
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const el = viewportRef.current;
+    if (!el) return;
+
+    const ro = new ResizeObserver((entries) => {
+      const cr = entries[0]?.contentRect;
+      if (!cr) return;
+
+      const w = cr.width;
+      const h = cr.height;
+
+      const availW = Math.max(0, w - FIXED_PADDING * 2);
+      const availH = Math.max(0, h - FIXED_PADDING * 2);
+
+      // ✅ 높이 기준 우선 + 가로 제한
+      const sByH = availH / BASE_H;
+      const sByW = availW / BASE_W;
+
+      const raw = Math.min(sByH, sByW, 1);
+      const next = Math.max(raw, MIN_SCALE);
+
+      setScale((prev) => (Math.abs(prev - next) < 0.001 ? prev : next));
+    });
+
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isOpen]);
+
   // ✅ 모달 open 시 "현재 상태"로 초기화
   useEffect(() => {
     if (!isOpen) return;
@@ -44,7 +86,6 @@ export const DeviceSettingModal = ({
     setSelectedVideoDevice(currentSelectedVideoDevice);
     setSelectedAudioDevice(currentSelectedAudioDevice);
 
-    // 드롭다운 닫기
     setShowVideoDevices(false);
     setShowAudioDevices(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -56,7 +97,6 @@ export const DeviceSettingModal = ({
 
     const getDevices = async () => {
       try {
-        // 권한 요청 (label 확보 목적)
         const stream = await navigator.mediaDevices.getUserMedia({
           video: true,
           audio: true,
@@ -71,7 +111,6 @@ export const DeviceSettingModal = ({
         setVideoDevices(videoInputs);
         setAudioInputDevices(audioInputs);
 
-        // ✅ 현재 선택 기기가 목록에 없으면 fallback
         setSelectedVideoDevice((prev) => {
           const wanted = prev ?? currentSelectedVideoDevice;
           if (wanted && videoInputs.some((d) => d.deviceId === wanted))
@@ -111,17 +150,13 @@ export const DeviceSettingModal = ({
     };
 
     const startVideo = async () => {
-      // OFF면 정리하고 끝
       if (!videoEnabled) {
         stopVideoStream();
         return;
       }
-
-      // videoEnabled ON인데도 아직 video element가 렌더 전일 수 있음 → 안전하게 대기
       if (!selectedVideoDevice) return;
 
       try {
-        // 기존 스트림 있으면 정리
         stopVideoStream();
 
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -131,7 +166,6 @@ export const DeviceSettingModal = ({
           audio: false,
         });
 
-        // ✅ await 이후 레이스 방지
         if (cancelled || !isOpen || !videoRef.current) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -142,7 +176,6 @@ export const DeviceSettingModal = ({
       } catch (error) {
         console.error("❌ 카메라 접근 실패:", error);
         alert("카메라 접근 권한이 필요합니다.");
-        // 실패 시 상태도 OFF로
         setVideoEnabled(false);
         stopVideoStream();
       }
@@ -277,16 +310,50 @@ export const DeviceSettingModal = ({
           position: fixed;
           inset: 0;
           z-index: 9999;
+
+          /* ✅ 스크롤 가능(모달이 커질 때) */
+          overflow: auto;
+
           display: flex;
           align-items: center;
           justify-content: center;
+
           background: rgba(0,0,0,0.78);
           backdrop-filter: blur(10px);
-          padding: 20px;
+
+          padding: ${FIXED_PADDING}px;
+
+          /* ✅ 스크롤 시에도 중앙 유지 감(여유공간 있을 때) */
+          box-sizing: border-box;
         }
 
+        /* ✅ 중앙/스케일 기준 박스: 실제 viewport 사이즈 측정용 */
+        .a601-viewport {
+          width: 100%;
+          min-height: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        /* ✅ 스케일된 점유 영역 */
+        .a601-sizer {
+          width: calc(${BASE_W}px * var(--a601-scale, 1));
+          height: calc(${BASE_H}px * var(--a601-scale, 1));
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        /* ✅ 고정 캔버스 */
         .a601-terminal {
-          width: min(920px, 100%);
+          width: ${BASE_W}px;
+          /* ✅ 고정 높이(스케일 기준). 내부 내용은 그대로 */
+          box-sizing: border-box;
+
+          transform: scale(var(--a601-scale, 1));
+          transform-origin: center center;
+
           background: var(--color-panel-metal, #1a1010);
           border: 4px solid #331111;
           border-image: linear-gradient(to bottom right, #662222, #220505, #662222) 1;
@@ -319,7 +386,6 @@ export const DeviceSettingModal = ({
         }
 
         .a601-title {
-          font-family: 'Orbitron', 'Noto Sans KR', sans-serif;
           margin: 0;
           font-size: 1.35rem;
           color: var(--color-neon-white, #fff0f0);
@@ -342,7 +408,6 @@ export const DeviceSettingModal = ({
           white-space: nowrap;
         }
         .a601-mini-btn:active {
-          font-family: 'Orbitron', 'Noto Sans KR', sans-serif;
           transform: translateY(4px);
           border-bottom-width: 2px;
           box-shadow: 0 2px 5px rgba(0,0,0,0.5);
@@ -376,7 +441,7 @@ export const DeviceSettingModal = ({
           display: grid;
           grid-template-columns: 1fr 360px;
           gap: 14px;
-          align-items: center; /* ✅ 중앙 */
+          align-items: center;
         }
 
         .a601-leftBox { min-height: 0; }
@@ -409,13 +474,12 @@ export const DeviceSettingModal = ({
           color: rgba(255,255,255,0.85);
         }
 
-        /* ✅ 카메라 오른쪽 영역: 세로 중앙 */
         .a601-rightCol {
           padding: 12px;
           display: flex;
           flex-direction: column;
           gap: 10px;
-          justify-content: center; /* ✅ 중앙 */
+          justify-content: center;
           min-height: 0;
         }
 
@@ -429,7 +493,7 @@ export const DeviceSettingModal = ({
         .a601-dropdown {
           position: relative;
           flex: 1;
-          min-width: 0; /* ✅ ellipsis를 위해 중요 */
+          min-width: 0;
         }
 
         .a601-dropdown-btn {
@@ -447,7 +511,7 @@ export const DeviceSettingModal = ({
           justify-content: space-between;
           gap: 10px;
           font-size: 0.9rem;
-          min-width: 0; /* ✅ ellipsis */
+          min-width: 0;
         }
         .a601-dropdown-btn:active {
           transform: translateY(4px);
@@ -455,7 +519,6 @@ export const DeviceSettingModal = ({
           box-shadow: 0 2px 5px rgba(0,0,0,0.5);
         }
 
-        /* ✅ 메뉴 폭: 바깥 div에 맞춤 */
         .a601-dropdown-menu {
           position: absolute;
           top: calc(100% + 10px);
@@ -469,7 +532,6 @@ export const DeviceSettingModal = ({
           overflow: auto;
         }
 
-        /* ✅ 목록 아이템도 ... 처리 */
         .a601-menu-item {
           width: 100%;
           text-align: left;
@@ -527,6 +589,7 @@ export const DeviceSettingModal = ({
           transition: width 120ms linear;
         }
 
+        /* ✅ 모바일에서는 레이아웃 자체도 한 줄로 (scale + 구조 둘 다 적용) */
         @media (max-width: 900px) {
           .a601-split { grid-template-columns: 1fr; }
           .a601-toggle-btn { width: 120px; }
@@ -535,203 +598,224 @@ export const DeviceSettingModal = ({
       `}</style>
 
       <div className="a601-modal-overlay" role="dialog" aria-modal="true">
-        <div className="a601-terminal">
-          <div className="a601-modal-header">
-            <h2 className="a601-title">DEVICE SETUP</h2>
-            <button
-              type="button"
-              className="a601-mini-btn"
-              onClick={handleCloseApply}
-            >
-              CLOSE
-            </button>
-          </div>
+        {/* ✅ viewport 측정용 wrapper */}
+        <div
+          ref={viewportRef}
+          className="a601-viewport"
+          style={{ ["--a601-scale"]: scale }}
+        >
+          {/* ✅ 스케일 점유 영역 */}
+          <div className="a601-sizer">
+            <div className="a601-terminal">
+              <div className="a601-modal-header">
+                <h2 className="a601-title">DEVICE SETUP</h2>
+                <button
+                  type="button"
+                  className="a601-mini-btn"
+                  onClick={handleCloseApply}
+                >
+                  CLOSE
+                </button>
+              </div>
 
-          <div className="a601-stack">
-            {/* CAMERA */}
-            <div className="a601-section">
-              <div className="a601-section-title">CAMERA</div>
+              <div className="a601-stack">
+                {/* CAMERA */}
+                <div className="a601-section">
+                  <div className="a601-section-title">CAMERA</div>
 
-              <div className="a601-split">
-                <div className="a601-leftBox">
-                  <div className="a601-video-box">
-                    {!videoEnabled ? (
-                      <div className="a601-empty">
-                        <VideoCameraAddOutlined style={{ fontSize: 52 }} />
+                  <div className="a601-split">
+                    <div className="a601-leftBox">
+                      <div className="a601-video-box">
+                        {!videoEnabled ? (
+                          <div className="a601-empty">
+                            <VideoCameraAddOutlined style={{ fontSize: 52 }} />
+                          </div>
+                        ) : (
+                          <video
+                            ref={videoRef}
+                            autoPlay
+                            playsInline
+                            muted
+                            className="a601-video"
+                          />
+                        )}
                       </div>
-                    ) : (
-                      <video
-                        ref={videoRef}
-                        autoPlay
-                        playsInline
-                        muted
-                        className="a601-video"
-                      />
-                    )}
+                    </div>
+
+                    <div className="a601-rightCol">
+                      <div className="a601-controlRow">
+                        <div className="a601-dropdown">
+                          <button
+                            type="button"
+                            className="a601-dropdown-btn"
+                            onClick={() => {
+                              setShowVideoDevices((v) => !v);
+                              setShowAudioDevices(false);
+                            }}
+                          >
+                            <span
+                              style={{
+                                flex: 1,
+                                minWidth: 0,
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                                textAlign: "left",
+                              }}
+                              title={getDeviceName(
+                                selectedVideoDevice,
+                                videoDevices,
+                              )}
+                            >
+                              🎥{" "}
+                              {getDeviceName(selectedVideoDevice, videoDevices)}
+                            </span>
+                            {showVideoDevices ? (
+                              <UpOutlined />
+                            ) : (
+                              <DownOutlined />
+                            )}
+                          </button>
+
+                          {showVideoDevices && (
+                            <div className="a601-dropdown-menu">
+                              {videoDevices.map((d) => (
+                                <button
+                                  key={d.deviceId}
+                                  type="button"
+                                  onClick={() =>
+                                    handleVideoDeviceChange(d.deviceId)
+                                  }
+                                  className={`a601-menu-item ${
+                                    selectedVideoDevice === d.deviceId
+                                      ? "active"
+                                      : ""
+                                  }`}
+                                  title={
+                                    d.label ||
+                                    `카메라 ${videoDevices.indexOf(d) + 1}`
+                                  }
+                                >
+                                  {d.label ||
+                                    `카메라 ${videoDevices.indexOf(d) + 1}`}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          className={`a601-toggle-btn ${videoEnabled ? "on" : ""}`}
+                          onClick={() => {
+                            setShowVideoDevices(false);
+                            setVideoEnabled((v) => !v);
+                          }}
+                        >
+                          {videoEnabled ? "CAM ON" : "CAM OFF"}
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                <div className="a601-rightCol">
-                  <div className="a601-controlRow">
-                    <div className="a601-dropdown">
-                      <button
-                        type="button"
-                        className="a601-dropdown-btn"
-                        onClick={() => {
-                          setShowVideoDevices((v) => !v);
-                          setShowAudioDevices(false);
-                        }}
-                      >
-                        {/* ✅ 버튼 텍스트 ... 처리 */}
-                        <span
-                          style={{
-                            flex: 1,
-                            minWidth: 0,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                            textAlign: "left",
-                          }}
-                          title={getDeviceName(
-                            selectedVideoDevice,
-                            videoDevices,
-                          )}
-                        >
-                          🎥 {getDeviceName(selectedVideoDevice, videoDevices)}
-                        </span>
-                        {showVideoDevices ? <UpOutlined /> : <DownOutlined />}
-                      </button>
+                {/* MIC */}
+                <div className="a601-section">
+                  <div className="a601-section-title">MIC</div>
 
-                      {showVideoDevices && (
-                        <div className="a601-dropdown-menu">
-                          {videoDevices.map((d) => (
-                            <button
-                              key={d.deviceId}
-                              type="button"
-                              onClick={() =>
-                                handleVideoDeviceChange(d.deviceId)
-                              }
-                              className={`a601-menu-item ${
-                                selectedVideoDevice === d.deviceId
-                                  ? "active"
-                                  : ""
-                              }`}
-                              title={
-                                d.label ||
-                                `카메라 ${videoDevices.indexOf(d) + 1}`
-                              }
-                            >
-                              {d.label ||
-                                `카메라 ${videoDevices.indexOf(d) + 1}`}
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                  <div className="a601-split">
+                    <div className="a601-leftBox">
+                      <div className="a601-meter">
+                        <div
+                          className="a601-meter-bar"
+                          style={{ width: `${audioEnabled ? audioLevel : 0}%` }}
+                        />
+                      </div>
                     </div>
 
-                    <button
-                      type="button"
-                      className={`a601-toggle-btn ${videoEnabled ? "on" : ""}`}
-                      onClick={() => {
-                        setShowVideoDevices(false);
-                        setVideoEnabled((v) => !v);
-                      }}
-                    >
-                      {videoEnabled ? "CAM ON" : "CAM OFF"}
-                    </button>
+                    <div className="a601-rightCol">
+                      <div className="a601-controlRow">
+                        <div className="a601-dropdown">
+                          <button
+                            type="button"
+                            className="a601-dropdown-btn"
+                            onClick={() => {
+                              setShowAudioDevices((v) => !v);
+                              setShowVideoDevices(false);
+                            }}
+                          >
+                            <span
+                              style={{
+                                flex: 1,
+                                minWidth: 0,
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                                textAlign: "left",
+                              }}
+                              title={getDeviceName(
+                                selectedAudioDevice,
+                                audioInputDevices,
+                              )}
+                            >
+                              🎤{" "}
+                              {getDeviceName(
+                                selectedAudioDevice,
+                                audioInputDevices,
+                              )}
+                            </span>
+                            {showAudioDevices ? (
+                              <UpOutlined />
+                            ) : (
+                              <DownOutlined />
+                            )}
+                          </button>
+
+                          {showAudioDevices && (
+                            <div className="a601-dropdown-menu">
+                              {audioInputDevices.map((d) => (
+                                <button
+                                  key={d.deviceId}
+                                  type="button"
+                                  onClick={() =>
+                                    handleAudioDeviceChange(d.deviceId)
+                                  }
+                                  className={`a601-menu-item ${
+                                    selectedAudioDevice === d.deviceId
+                                      ? "active"
+                                      : ""
+                                  }`}
+                                  title={d.label || "마이크"}
+                                >
+                                  {d.label || "마이크"}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          className={`a601-toggle-btn ${audioEnabled ? "on" : ""}`}
+                          onClick={() => {
+                            setShowAudioDevices(false);
+                            setAudioEnabled((v) => !v);
+                          }}
+                        >
+                          {audioEnabled ? "MIC ON" : "MIC OFF"}
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
+              {/* stack end */}
             </div>
-
-            {/* MIC */}
-            <div className="a601-section">
-              <div className="a601-section-title">MIC</div>
-
-              <div className="a601-split">
-                <div className="a601-leftBox">
-                  <div className="a601-meter">
-                    <div
-                      className="a601-meter-bar"
-                      style={{ width: `${audioEnabled ? audioLevel : 0}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="a601-rightCol">
-                  <div className="a601-controlRow">
-                    <div className="a601-dropdown">
-                      <button
-                        type="button"
-                        className="a601-dropdown-btn"
-                        onClick={() => {
-                          setShowAudioDevices((v) => !v);
-                          setShowVideoDevices(false);
-                        }}
-                      >
-                        {/* ✅ 버튼 텍스트 ... 처리 */}
-                        <span
-                          style={{
-                            flex: 1,
-                            minWidth: 0,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                            textAlign: "left",
-                          }}
-                          title={getDeviceName(
-                            selectedAudioDevice,
-                            audioInputDevices,
-                          )}
-                        >
-                          🎤{" "}
-                          {getDeviceName(
-                            selectedAudioDevice,
-                            audioInputDevices,
-                          )}
-                        </span>
-                        {showAudioDevices ? <UpOutlined /> : <DownOutlined />}
-                      </button>
-
-                      {showAudioDevices && (
-                        <div className="a601-dropdown-menu">
-                          {audioInputDevices.map((d) => (
-                            <button
-                              key={d.deviceId}
-                              type="button"
-                              onClick={() =>
-                                handleAudioDeviceChange(d.deviceId)
-                              }
-                              className={`a601-menu-item ${
-                                selectedAudioDevice === d.deviceId
-                                  ? "active"
-                                  : ""
-                              }`}
-                              title={d.label || "마이크"}
-                            >
-                              {d.label || "마이크"}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      className={`a601-toggle-btn ${audioEnabled ? "on" : ""}`}
-                      onClick={() => {
-                        setShowAudioDevices(false);
-                        setAudioEnabled((v) => !v);
-                      }}
-                    >
-                      {audioEnabled ? "MIC ON" : "MIC OFF"}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            {/* terminal end */}
           </div>
+          {/* sizer end */}
         </div>
+        {/* viewport end */}
       </div>
     </>
   );
