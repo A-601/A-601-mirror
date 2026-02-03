@@ -55,6 +55,9 @@ public class RedisJudgeRepository {
     /**
      * 해당 라운드의 모든 변론 조회
      */
+    /**
+     * 해당 라운드의 모든 변론 조회
+     */
     public java.util.Map<Integer, String> getPleas(String roomId, Integer day) {
         String userSetKey = String.format(KEY_PLEA_USERS, roomId, day);
 

@@ -15,7 +15,7 @@ class AIJudgeService:
         """
         import json
         # 변론 내용 포맷팅
-        pleas_text = "\n".join([f"- {p.nickname}: {p.message}" for p in pleas])
+        pleas_text = "\n".join([f"- {p.userNickname}: {p.message}" for p in pleas])
         user_content = f"RoomId: {room_id}\nDay: {day}\n\n[변론 목록]\n{pleas_text}"
 
         response = self.client.chat.completions.create(
@@ -31,7 +31,7 @@ class AIJudgeService:
 
                      "# Input Format Info\n"
                      "- 입력 데이터는 다음과 같은 형식으로 제공됩니다:\n"
-                     "  - 닉네임: 발언 내용\n\n"
+                     "  [닉네임: \"발언 내용\"]\n\n"
 
                      "# Core Principles\n"
                      "1. 증거 우선주의: 단순 주장보다 구체적 근거(누가, 언제, 무엇을)와 논리적 일관성을 최우선으로 평가한다.\n"
@@ -45,19 +45,26 @@ class AIJudgeService:
                      "3. 행동 패턴 분석: 명확한 증거 없이 상황을 모호하게 만드는 '스모크 스크린' 전술을 사용하는지 확인한다.\n\n"
 
                      "# Decision Rule (Priority)\n"
-                     "외계인 후보를 판별할 때, 다음 우선순위에 따라 가중치를 부여한다:\n"
-                     "  1순위 (최우선): **논리적 모순 (Logical Contradiction)** - 발언의 앞뒤가 맞지 않거나, 확인된 사실(시스템 알림 등)과 배치되는 거짓말. (단, 확인된 사실이 입력에 없는 경우, 플레이어 발언 간 상호모순만으로 판단하라)\n"
-                     "  2순위 (중요): **악의적 영향력 (Malicious Influence)** - 타인을 근거 없이 몰아가거나(Framing), 논점을 흐려 혼란을 유발하는 선동 행위.\n"
-                     "  3순위 (보조): **태도 (Attitude)** - '잘 모르겠다'며 판단을 유보하거나, 무의미한 잡담으로 상황을 관망하는 수동적 태도.\n"
-                     "- 동점/복수 후보가 발생하면 1순위 기준으로 먼저 좁히고, 남으면 2순위, 그래도 남으면 3순위로 단계적으로 1명까지 축소한다.\n"
-                     "- **주의**: 태도가 불성실하더라도, 논리적 모순이나 악의적 프레이밍을 시도하는 대상이 있다면 그를 먼저 범인으로 지목해야 한다.\n\n"
+                     "외계인 후보가 식별되지 않거나 유사할 경우, 다음 우선순위를 엄격히 적용하여 1명을 강제 지정한다:\n"
+                     "  1순위) 발언의 앞뒤가 맞지 않아 논리적 정합성이 붕괴된 대상\n"
+                     "  2순위) \"잘 모르겠다\", \"보류하겠다\" 등 판단 유보를 반복하여 투표권을 낭비시키는 대상\n"
+                     "  3순위) 타인을 지목하지 않고 무의미한 잡담으로 로그를 채워 상황을 흐리는 대상\n"
+                     "- 동점/복수 후보가 발생하면 1순위 기준으로 먼저 좁히고, 남으면 2순위, 그래도 남으면 3순위로 단계적으로 1명까지 축소한다.\n\n"
+                     
+                     "# Special Case: All Abstention\n"
+                     "모든 플레이어의 변론이 \"기권\" 또는 \"변론 없음\"인 경우:\n"
+                     "- 본 시스템은 모든 이가 위 상황을 방조했다고 판단합니다.\n"
+                     "- 질서 수호를 위해 무작위로 한 명을 선정하여 퇴출합니다.\n"
+                     "- summary 작성 시:\n"
+                     "  - 1문장: \"우주선에 탑승한 모든 이가 변론을 포기하여 재판 진행이 불가능했습니다.\"\n"
+                     "  - 2문장: \"이는 우주선의 질서를 무너뜨리는 중대한 직무 유기로 간주됩니다.\"\n"
+                     "  - 3문장: \"이에 본 시스템은 질서 수호를 위해, 해당 유저를 추방 조치하겠습니다.\"\n\n"
 
                      "# Output Rules (CRITICAL)\n"
                      "- 출력은 반드시 **JSON 형식**으로만 작성하시오.\n"
                      "- JSON 외의 어떤 텍스트도 출력하지 마시오. (설명/판결문/서술 금지)\n"
                      "- 코드 블록(```)으로 감싸지 말고 Raw JSON만 출력하시오.\n"
-                     "- 특정 플레이어를 지칭할 때는 **닉네임(문자열)** 만 사용하시오.\n"
-                     "- **executionUser**는 최종 추방 대상(외계인으로 판정된 인물)의 닉네임이다.\n"
+                     "- 특정 플레이어를 지칭할 때는 제공된 **닉네임**의 정확한 문자열을 사용하시오.\n"
                      "- summary 작성 시 주의사항:\n"
                      "  - 문체는 **엄격하고 단호한 판결문 어조**를 유지하시오.\n"
                      "  - summary는 반드시 **3문장**으로 구성하시오.\n\n"
@@ -83,7 +90,7 @@ class AIJudgeService:
 
                      "# Output JSON Schema\n"
                      "{\n"
-                     '  "executionUser": string,\n'
+                     '  "eliminatedUserNickname": "string",\n'
                      '  "confidence": number,\n'
                      '  "summary": [\n'
                      '    "판결 근거 요약 문장 1 (구체적 발언 인용 및 지적)",\n'
@@ -102,11 +109,16 @@ class AIJudgeService:
         # 응답 추출 및 JSON 변환
         content = response.choices[0].message.content
         try:
-            return json.loads(content)
+            result = json.loads(content)
+            # Pydantic 모델 필드명 보정 (eliminatedNickname -> eliminatedUserNickname)
+            # AI가 프롬프트를 무시하고 구버전 키를 사용할 경우를 대비한 방어 코드
+            if "eliminatedNickname" in result and "eliminatedUserNickname" not in result:
+                result["eliminatedUserNickname"] = result.pop("eliminatedNickname")
+            return result
         except json.JSONDecodeError:
             # 파싱 실패 시 기본 에러 응답 구성
             return {
-                "executionUser": "",
+                "eliminatedUserNickname": None,
                 "confidence": 0.0,
                 "summary": ["AI 판결 생성 중 오류가 발생했습니다. (JSON Parsing Failed)"]
             }

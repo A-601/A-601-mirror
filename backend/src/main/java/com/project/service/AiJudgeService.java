@@ -13,15 +13,19 @@ import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import org.springframework.http.converter.StringHttpMessageConverter;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
 
 @Slf4j
 @Service
@@ -30,10 +34,9 @@ public class AiJudgeService {
 
     private final RedisJudgeRepository redisJudgeRepository;
     private final RedisRoomRepository redisRoomRepository;
-    private final RestTemplate restTemplate;
+    // private final RestTemplate restTemplate; // Removed unused field
     private final SimpMessagingTemplate messagingTemplate;
-    private final ObjectMapper objectMapper; // JSON 변환용 (디버깅/로그)
-    private final RoomBroadcastService roomBroadcastService;
+    private final ObjectMapper objectMapper;
 
     @Value("${ai.server.url:http://localhost:8000}")
     private String aiServerUrl;
@@ -55,9 +58,7 @@ public class AiJudgeService {
         boolean isNew = redisJudgeRepository.savePlea(roomId, day, userId, message);
 
         if (isNew) {
-            log.info("✅ [AiJudge] 변론 저장 성공 (신규) - userId: {}", userId);
-
-            // 2. 현재 생존자 수 조회 (Redis 스냅샷성 데이터)
+            // 2. 현재 생존자 수 조회
             long aliveCount = countAlivePlayers(roomId);
 
             // 3. 현재 제출된 변론 수 조회
@@ -65,10 +66,11 @@ public class AiJudgeService {
 
             log.info("📊 [AiJudge] 진행 현황 - 생존자: {}, 제출: {}/{}", aliveCount, pleaCount, aliveCount);
 
-            // 타임아웃까지 대기 (전원 제출해도 즉시 진행하지 않음)
-            log.info("⏳ [AiJudge] 변론 제출 완료. 타임아웃까지 대기 ({}/{}명)", pleaCount, aliveCount);
-        } else {
-            log.warn("⚠️ [AiJudge] 중복 제출 무시 - userId: {} (이미 제출함)", userId);
+            // 4. 전원 제출 시 트리거 (Fast-Path)
+            if (pleaCount == aliveCount && aliveCount > 0) {
+                log.info("⚡ [AiJudge] 전원 제출 완료! ({}명) - 판결 요청 예약", aliveCount);
+                tryTriggerJudgement(roomId, day);
+            }
         }
     }
 
@@ -92,7 +94,7 @@ public class AiJudgeService {
         // 2. 분산 락 시도 (단일 실행 보장)
         Boolean locked = redisJudgeRepository.tryLock(roomId, day);
         if (Boolean.FALSE.equals(locked)) {
-            log.info("🔒 [AiJudge] 다른 프로세스가 판결을 진행 중입니다. - roomId: {}, day: {}", roomId, day);
+            log.debug("🔒 [AiJudge] 다른 프로세스가 판결을 진행 중입니다. - roomId: {}, day: {}", roomId, day);
             return;
         }
 
@@ -157,55 +159,46 @@ public class AiJudgeService {
      * 실제 AI 서버 호출 및 결과 처리
      */
     private void requestJudgement(String roomId, Integer day) {
-        log.info("🚀 [AiJudge] 판결 요청 시작 - roomId: {}, day: {}", roomId, day);
+        String topic = "/topic/room/" + roomId;
 
         try {
-            // 1. 유저 정보 조회 (닉네임 매핑용)
-            Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
-            if (players == null || players.isEmpty()) {
-                log.error("❌ [AiJudge] 방 참가자 정보 없음 - roomId: {}", roomId);
-                sendBroadcast("참가자 정보를 찾을 수 없습니다.", roomId, day, "NO_PLAYER_DATA");
-                return;
-            }
+            // 1. 미제출자 자동 기권 처리
+            ensureAllPleasSubmitted(roomId, day);
 
-            // 2. 변론 데이터 수집 (Redis: userId -> message Map)
-            Map<Integer, String> rawPleas = redisJudgeRepository.getPleas(roomId, day);
-            if (rawPleas.isEmpty()) {
+            // 2. 변론 데이터 수집
+            Map<Integer, String> pleaMap = redisJudgeRepository.getPleas(roomId, day);
+            if (pleaMap.isEmpty()) {
                 log.error("❌ [AiJudge] 변론 데이터 없음! 판결 불가.");
                 sendBroadcast("변론 데이터가 없습니다.", roomId, day, "NO_PLEA_DATA");
                 return;
             }
 
-            // 3. DTO 변환 (UserId -> Nickname) 및 [FIX] 사망자 필터링
-            List<JudgePleaDto> pleas = new ArrayList<>();
-            for (Map.Entry<Integer, String> entry : rawPleas.entrySet()) {
-                Integer uid = entry.getKey();
-                String msg = entry.getValue();
-                String uidStr = String.valueOf(uid);
-
-                RoomPlayer player = players.get(uidStr);
-                if (player != null) {
-                    // [FIX] 사망자 변론 제외 (좀비 데이터 방지)
-                    if (player.isAlive()) {
-                        pleas.add(JudgePleaDto.builder()
-                                .nickname(player.getNickname())
-                                .message(msg)
-                                .build());
-                    } else {
-                        log.warn("💀 [AiJudge] 사망자 변론 제외 - userId: {}, nickname: {}", uid, player.getNickname());
-                    }
-                } else {
-                    log.warn("⚠️ [AiJudge] 변론 제출자 정보 없음 - userId: {}", uid);
-                }
+            // 3. 닉네임 정보 조회 (플레이어 목록)
+            Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
+            if (players == null || players.isEmpty()) {
+                log.error("❌ [AiJudge] 플레이어 정보 없음! 판결 불가.");
+                sendBroadcast("플레이어 정보가 없습니다.", roomId, day, "NO_PLAYER_DATA");
+                return;
             }
 
-            log.info("📋 [AiJudge] AI 전송용 변론 목록 구성 완료 - {}명 (전체 데이터: {}건)", pleas.size(), rawPleas.size());
+            // 4. 요청 DTO 생성 (UserId -> Nickname 매핑)
+            List<JudgePleaDto> pleaDtos = new ArrayList<>();
+            for (Map.Entry<Integer, String> entry : pleaMap.entrySet()) {
+                Integer uid = entry.getKey();
+                String msg = entry.getValue();
+                RoomPlayer player = players.get(String.valueOf(uid));
 
-            // 4. 요청 DTO 생성
+                String nickname = (player != null) ? player.getNickname() : "Unknown(" + uid + ")";
+                pleaDtos.add(JudgePleaDto.builder()
+                        .userNickname(nickname)
+                        .message(msg)
+                        .build());
+            }
+
             JudgeRequestDto requestDto = JudgeRequestDto.builder()
                     .roomId(roomId)
                     .day(day)
-                    .pleas(pleas)
+                    .pleas(pleaDtos)
                     .build();
 
             // 5. AI 서버 호출 (Retry 로직 포함)
@@ -217,74 +210,54 @@ public class AiJudgeService {
                 return;
             }
 
-            String executionUser = response.getExecutionUser();
-            log.info("📥 [AiJudge] AI 서버 응답 수신 - target: {}, confidence: {}",
-                    executionUser, response.getConfidence());
-
-            // 6. 결과 유효성 검증 (닉네임으로 대상 찾기)
-            RoomPlayer targetPlayer = null;
-            // 닉네임으로 유저 찾기 (순회)
-            for (RoomPlayer p : players.values()) {
-                if (p.getNickname().equals(executionUser)) {
-                    targetPlayer = p;
-                    break;
-                }
-            }
-
-            // 지목된 대상이 없거나, 이미 죽은 상태라면 무효 처리
-            if (targetPlayer == null || !targetPlayer.isAlive()) {
-                log.error("❌ [AiJudge] 유효하지 않은 대상 지목 - Nickname: {} (존재: {}, 생존: {})",
-                        executionUser,
-                        targetPlayer != null,
-                        false);
-                sendBroadcast("유효하지 않은 대상이 지목되었습니다.", roomId, day, "INVALID_TARGET");
+            // 6. 결과 처리: 닉네임 -> UserId 확인 (유효성 검증)
+            String eliminatedNickname = response.getEliminatedUserNickname();
+            if (eliminatedNickname == null) {
+                log.error("❌ [AiJudge] AI 응답 닉네임 누락");
+                sendBroadcast("AI 응답 형식이 올바르지 않습니다.", roomId, day, "INVALID_AI_RESPONSE");
                 return;
             }
 
-            // 7. 결과 저장
+            // 닉네임으로 플레이어 찾기
+            RoomPlayer targetPlayer = players.values().stream()
+                    .filter(p -> eliminatedNickname.equals(p.getNickname()))
+                    .findFirst()
+                    .orElse(null);
+
+            if (targetPlayer == null || !targetPlayer.isAlive()) {
+                log.error("❌ [AiJudge] 유효하지 않은 대상 지목 - Nickname: {} (Found: {})",
+                        eliminatedNickname, (targetPlayer != null));
+                sendBroadcast("유효하지 않은 대상(" + eliminatedNickname + ")이 지목되었습니다.", roomId, day,
+                        "INVALID_TARGET");
+                return;
+            }
+
+            // 7. 결과 저장 (Broadcast 전 저장)
             redisJudgeRepository.saveResult(roomId, day, response);
-            log.info("💾 [AiJudge] 판결 결과 Redis 저장 완료");
-            log.info("📜 [AiJudge] 판결문 요약: {}", response.getSummary());
 
-            // 8. 결과 브로드캐스트 (AIRESULT Spec 반영)
-            // {
-            // "type" : "AIRESULT"
-            // "executionUser" : "고요한 연구원"
-            // "summary" : [ ... ]
-            // }
-            // Build AIRESULT message using AiResultMessageDto and send as top-level fields
-            AiResultMessageDto resultDto = AiResultMessageDto.builder()
-                    .executionUser(targetPlayer.getNickname())
-                    .summary(response.getSummary())
-                    .build();
+            // 8. 결과 브로드캐스트
+            Map<String, Object> data = new HashMap<>();
+            data.put("status", "DONE");
+            data.put("roomId", roomId);
+            data.put("day", day);
 
-            AiResultEnvelopeDto envelopeDto = AiResultEnvelopeDto.builder()
-                    .type(MessageType.AI_RESULT)
-                    .executionUser(resultDto.getExecutionUser())
-                    .summary(resultDto.getSummary())
-                    .build();
+            // [Frontend Contract] executionUser: "기존 닉네임" (문자열)
+            data.put("executionUser", targetPlayer.getNickname());
 
-            // Use RoomBroadcastService to send AIRESULT
-            roomBroadcastService.broadcastAiResult(roomId, envelopeDto);
+            data.put("confidence", response.getConfidence());
+            data.put("summary", response.getSummary());
 
-            log.info("✅ [AiJudge] 판결 완료 및 전송 - Target: {}", targetPlayer.getNickname());
+            data.put("issuedAt", java.time.ZonedDateTime.now()
+                    .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
 
-            // 9. 처형 로직 수행 (기존 로직 유지)
-            // Redis에 사망 업데이트 반영 (isAlive = false)
-            targetPlayer.setAlive(false);
-            redisRoomRepository.addPlayer(roomId, targetPlayer);
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("type", "AI_RESULT");
+            payload.put("data", data);
 
-            // 타겟 제거 로직 브로드캐스트 (PlayerDeath)
-            PlayerDeathData deathData = PlayerDeathData.builder()
-                    .userId(targetPlayer.getUserId())
-                    .reason(DeathReason.EXECUTION)
-                    .scenario("AI 판결문에 따라 처형되었습니다.")
-                    .build();
+            messagingTemplate.convertAndSend(topic, payload);
 
-            roomBroadcastService.broadcastPlayerDeath(roomId, PlayerDeathResponse.builder()
-                    .type(MessageType.PLAYER_DEATH)
-                    .data(deathData)
-                    .build());
+            log.info("✅ [AiJudge] 판결 완료 및 전송 - Target: {}(ID:{})", targetPlayer.getNickname(),
+                    targetPlayer.getUserId());
 
         } catch (Exception e) {
             log.error("💥 [AiJudge] 판결 생성 중 치명적 오류", e);
@@ -297,7 +270,11 @@ public class AiJudgeService {
     }
 
     private JudgeResponseDto callAiServerWithRetry(JudgeRequestDto requestDto) {
-        String url = aiServerUrl + "/api/games/judgeCreate";
+        String baseUrl = (aiServerUrl != null && aiServerUrl.endsWith("/"))
+                ? aiServerUrl.substring(0, aiServerUrl.length() - 1)
+                : aiServerUrl;
+        String url = baseUrl + "/api/games/judgeCreate";
+
         int maxRetries = 1;
 
         log.info("🌐 [AiJudge] AI 서버 URL: {}", url);
@@ -314,35 +291,42 @@ public class AiJudgeService {
             return null;
         }
 
-        org.springframework.http.HttpEntity<JudgeRequestDto> entity = new org.springframework.http.HttpEntity<>(
-                requestDto, headers);
-
         for (int i = 0; i <= maxRetries; i++) {
             try {
-                log.info("🔄 [AiJudge] AI 서버 호출 시도 {}/{}", i + 1, maxRetries + 1);
-
-                org.springframework.http.ResponseEntity<JudgeResponseDto> responseEntity = restTemplate.exchange(
-                        url,
-                        org.springframework.http.HttpMethod.POST,
-                        entity,
-                        JudgeResponseDto.class);
-
-                JudgeResponseDto response = responseEntity.getBody();
-
-                if (response != null) {
-                    log.info("✅ [AiJudge] AI 서버 응답 성공 - target: {}, confidence: {}",
-                            response.getExecutionUser(),
-                            response.getConfidence());
-                    return response;
-                } else {
-                    log.warn("⚠️ [AiJudge] AI 서버 응답이 null");
+                String payload;
+                try {
+                    payload = objectMapper.writeValueAsString(requestDto);
+                } catch (JsonProcessingException e) {
+                    log.error("❌ [AiJudge] 요청 JSON 생성 실패", e);
+                    return null;
                 }
 
+                // Explicitly set Charset to UTF-8
+                // Headers
+                HttpHeaders retryHeaders = new HttpHeaders();
+                retryHeaders.setContentType(MediaType.APPLICATION_JSON);
+                retryHeaders.setAccept(List.of(MediaType.APPLICATION_JSON));
+
+                // Entity
+                HttpEntity<String> retryEntity = new HttpEntity<>(payload, retryHeaders);
+                log.info("📤 [AiJudge] AI 서버 요청 - URL: {}, Body: {}", url, payload);
+
+                // Use postForEntity with a FRESH RestTemplate to avoid global config issues
+                RestTemplate localRestTemplate = new RestTemplate();
+                localRestTemplate.getMessageConverters()
+                        .add(0, new StringHttpMessageConverter(StandardCharsets.UTF_8));
+
+                ResponseEntity<JudgeResponseDto> response = localRestTemplate.postForEntity(
+                        url,
+                        retryEntity,
+                        JudgeResponseDto.class);
+
+                log.info("✅ [AiJudge] AI 서버 응답 성공 - Status: {}", response.getStatusCode());
+                return response.getBody();
+
             } catch (org.springframework.web.client.HttpClientErrorException e) {
-                log.error("❌ [AiJudge] 클라이언트 오류 ({}): {}\n응답 Body: {}",
-                        e.getStatusCode(),
-                        e.getMessage(),
-                        e.getResponseBodyAsString());
+                log.error("❌ [AiJudge] 클라이언트 오류 (4xx) - {}", e.getMessage());
+                log.error("❌ [AiJudge] 응답 본문: {}", e.getResponseBodyAsString());
                 return null;
 
             } catch (org.springframework.web.client.HttpServerErrorException e) {
@@ -365,9 +349,13 @@ public class AiJudgeService {
                 waitBeforeRetry(i);
 
             } catch (RestClientException e) {
-                log.error("❌ [AiJudge] 알 수 없는 오류 (시도 {}/{}): {}", i + 1, maxRetries + 1, e.getMessage(), e);
-
-                if (i == maxRetries) {
+                log.warn("⚠️ [AiJudge] AI 서버 호출 실패 (시도 {}/{}) - {}", i + 1, maxRetries + 1, e.getMessage());
+                if (i == maxRetries)
+                    return null;
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
                     return null;
                 }
                 waitBeforeRetry(i);
@@ -409,8 +397,8 @@ public class AiJudgeService {
         payload.put("type", "JUDGMENT_ERROR"); // 명확히 에러임을 표시
         payload.put("data", data);
 
-        String roomTopic = "/topic/room/" + roomId;
-        messagingTemplate.convertAndSend(roomTopic, payload);
+        String topic = "/topic/room/" + roomId;
+        messagingTemplate.convertAndSend(topic, payload);
     }
 
     private long countAlivePlayers(String roomId) {
@@ -422,11 +410,43 @@ public class AiJudgeService {
                 .count();
     }
 
+    private void ensureAllPleasSubmitted(String roomId, Integer day) {
+        Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
+        if (players == null || players.isEmpty()) {
+            log.warn("⚠️ [AiJudge] 플레이어 목록 없음 - roomId: {}", roomId);
+            return;
+        }
+
+        Map<Integer, String> submittedPleas = redisJudgeRepository.getPleas(roomId, day);
+        Set<Integer> submittedUserIds = submittedPleas.keySet();
+
+        int abstentionCount = 0;
+        for (RoomPlayer player : players.values()) {
+            Integer userId = Integer.parseInt(player.getUserId());
+            if (player.isAlive() && !submittedUserIds.contains(userId)) {
+                redisJudgeRepository.savePlea(roomId, day, userId, "기권");
+                abstentionCount++;
+                log.info("✅ [AiJudge] 자동 기권 처리 - userId: {}, nickname: {}", player.getUserId(), player.getNickname());
+            }
+        }
+
+        if (abstentionCount > 0) {
+            log.info("📝 [AiJudge] 총 {}명 자동 기권 처리 완료", abstentionCount);
+        }
+    }
+
     /**
-     * 게임 종료 시 Redis 데이터 정리 위임
+     * 게임 종료 시 관련 데이터 정리 (락 해제 등)
      */
-    public void clearGameData(String roomId, int maxDay) {
-        log.info("🧹 [AiJudge] 게임 종료 - Redis 데이터 정리 시작 (roomId: {}, maxDay: {})", roomId, maxDay);
-        redisJudgeRepository.clearData(roomId, maxDay);
+    public void clearGameData(String roomId, int currentTurn) {
+        try {
+            // 1. 현재 턴의 락 해제
+            redisJudgeRepository.releaseLock(roomId, currentTurn);
+            // 2. (Optional) 해당 게임의 변론 데이터 등은 TTL로 자동 만료되므로 굳이 즉시 삭제 안해도 됨.
+            // 필요하다면 redisJudgeRepository.deletePleas(roomId, currentTurn) 등을 구현 가능.
+            log.info("🧹 [AiJudge] 게임 종료 데이터 정리 완료 - roomId: {}", roomId);
+        } catch (Exception e) {
+            log.warn("⚠️ [AiJudge] 데이터 정리 중 오류", e);
+        }
     }
 }
