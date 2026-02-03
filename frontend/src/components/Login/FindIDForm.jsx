@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { findidManager } from '../../hooks/user/findidManager'
 
@@ -95,6 +95,23 @@ export default function FindIdForm() {
     const [foundId, setFoundId] = useState('')
     const [showResult, setShowResult] = useState(false)
 
+    // 뷰포트 기반 스케일 계산
+    const [scale, setScale] = useState(1)
+    const baseWidth = 600
+    const baseHeight = 800
+
+    useEffect(() => {
+        const updateScale = () => {
+            const scaleX = window.innerWidth / baseWidth
+            const scaleY = window.innerHeight / baseHeight
+            const newScale = Math.min(1, scaleX, scaleY)
+            setScale(newScale)
+        }
+        updateScale()
+        window.addEventListener('resize', updateScale)
+        return () => window.removeEventListener('resize', updateScale)
+    }, [])
+
     const isValidEmail = (value) => {
         const v = (value ?? '').trim()
         return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
@@ -185,7 +202,13 @@ export default function FindIdForm() {
 
     return (
         // items-start를 유지하되 전체적인 max-width를 조절합니다.
-        <div className="flex flex-col items-start w-full px-4 sm:px-8">
+        <div
+            className="flex flex-col items-center w-full px-4 overflow-y-auto"
+            style={{
+                transform: `scale(${scale})`,
+                transformOrigin: 'top center',
+            }}
+        >
             <div
                 className={UI.title.className}
                 style={{ ...UI.title.style, width: '100%', maxWidth: `${UI.field.maxWidth}px`, marginBottom: "60px" }}
