@@ -67,6 +67,10 @@ const LobbyVideoGrid = memo(
       return (deadUserIds || []).includes(me);
     }, [myUserId, deadUserIds]);
 
+    const deadSet = useMemo(() => {
+      return new Set((deadUserIds || []).map((x) => String(x).trim()));
+    }, [deadUserIds]);
+
     const participants = useMemo(() => {
       const arr = Array.isArray(participantsProp) ? participantsProp : null;
       if (arr && arr.length > 0 && arr.every(isLiveKitParticipant)) {
@@ -75,27 +79,18 @@ const LobbyVideoGrid = memo(
       return lkParticipants;
     }, [participantsProp, lkParticipants]);
 
+    /**
+     * ✅ 변경: 이제 dead를 필터로 제거하지 않음
+     * - 사망자도 “칸”은 유지되어야 하고,
+     * - UserCam에서 dead.webp로 대체 표시
+     */
     const visibleParticipants = useMemo(() => {
-      if (isMeDead) return participants;
-
-      const deadSet = new Set((deadUserIds || []).map((x) => String(x).trim()));
-      if (deadSet.size === 0) return participants;
-
-      return (participants || []).filter((lk, idx) => {
-        const identity =
-          String(lk?.identity ?? "").trim() || `Player${idx + 1}`;
-
-        const tileUserId = String(
-          (userList || []).find((u) => String(u?.nickName ?? "") === identity)
-            ?.userId ?? "",
-        ).trim();
-
-        if (!tileUserId) return true;
-        return !deadSet.has(tileUserId);
-      });
-    }, [participants, isMeDead, deadUserIds, userList]);
+      return participants || [];
+    }, [participants]);
 
     const gridCols = maxPlayers === 6 ? 3 : 4;
+
+    // ✅ 진짜 빈칸만 WAITING (참가자 수 기준)
     const emptySlots = Math.max(0, maxPlayers - visibleParticipants.length);
 
     const getIsReady = (identity) => {
@@ -180,6 +175,9 @@ const LobbyVideoGrid = memo(
               ?.userId ?? "",
           ).trim();
 
+          // ✅ 타일이 “사망자”인지 판정
+          const isDeadTile = Boolean(tileUserId && deadSet.has(tileUserId));
+
           const isSelected =
             (selectedKey && identity === selectedKey) ||
             (selectedKey && tileUserId && tileUserId === selectedKey);
@@ -230,7 +228,8 @@ const LobbyVideoGrid = memo(
               cctvIsAlien={Boolean(cctvResultAlien)}
               isAllyAlien={isAllyAlien}
               isSecurityPicked={isSecurityPicked}
-              theme={theme} // ✅ morning/night 반영
+              theme={theme}
+              isDead={isDeadTile} // ✅ 추가
             />
           );
         })}
