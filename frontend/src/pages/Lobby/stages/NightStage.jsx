@@ -672,7 +672,8 @@ export default function NightStage() {
                   onClose={() => {}}
                   onSendMessage={sendMessageSafe}
                   currentUserId={myIdentity || "unknown"}
-                  disabled={isMeDead || roleType !== "ALIEN"}
+                  disabled={!isMeDead && roleType !== "ALIEN"}
+                  isDead={isMeDead}
                   theme="night"
                 />
               </div>
