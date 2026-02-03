@@ -29,8 +29,18 @@ export default function NightStage() {
     return String(userIdToIdentity(me) || "").trim();
   }, [myUserId, userIdToIdentity]);
 
+  const myRole = useAppStore((s) => s.myRole);
+
+  // ✅✅✅ 핵심: role 정규화(안내창 매칭 실패 방지)
+  const roleType = useMemo(() => {
+    return String(myRole ?? "HUMAN")
+      .trim()
+      .toUpperCase();
+  }, [myRole]);
+
   const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
     currentUserId: myIdentity || "unknown",
+    canReceive: roleType === "ALIEN",
   });
 
   const deadUserIds = useAppStore((s) => s.deadUserIds);
@@ -55,15 +65,6 @@ export default function NightStage() {
     const b = String(roomInfo?.roomId ?? "").trim();
     return b || "";
   }, [roomIdFromStore, roomInfo?.roomId]);
-
-  const myRole = useAppStore((s) => s.myRole);
-
-  // ✅✅✅ 핵심: role 정규화(안내창 매칭 실패 방지)
-  const roleType = useMemo(() => {
-    return String(myRole ?? "HUMAN")
-      .trim()
-      .toUpperCase();
-  }, [myRole]);
 
   // ✅✅✅ night 진입 트리거 (안내창 3초 보장)
   const currentStage = useAppStore((s) => s.currentStage);
@@ -671,7 +672,7 @@ export default function NightStage() {
                   onClose={() => {}}
                   onSendMessage={sendMessageSafe}
                   currentUserId={myIdentity || "unknown"}
-                  disabled={isMeDead}
+                  disabled={isMeDead || roleType !== "ALIEN"}
                   theme="night"
                 />
               </div>
