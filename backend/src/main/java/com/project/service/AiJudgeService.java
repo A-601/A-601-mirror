@@ -252,13 +252,6 @@ public class AiJudgeService {
             targetPlayer.setAlive(false);
             redisRoomRepository.addPlayer(roomId, targetPlayer);
 
-            // LiveKit 차단
-            try {
-                liveKitService.blockParticipantPubSub(roomId, targetPlayer.getNickname(), false, true);
-            } catch (Exception e) {
-                log.error("Failed to block LiveKit for executed user: {}", targetPlayer.getUserId());
-            }
-
             // 사형 브로드캐스트
             String deathScenario = "AI 판결로 인해 처형되었습니다.";
             if (response.getSummary() != null && !response.getSummary().isEmpty()) {
