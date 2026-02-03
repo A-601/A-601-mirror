@@ -24,17 +24,15 @@ export default function EditRoomModal({
   useEffect(() => {
     if (!isOpen) return;
 
-    //  상위(roomInfo) 값으로 초기화
     const max = Number(initialMaxUsers);
     setRoomCapacity([6, 8].includes(max) ? max : 6);
     setIsPrivate(Boolean(initialIsPrivate));
-    setPin(Boolean(initialIsPrivate) ? String(initialPin ?? "") : "");
+    setPin(initialIsPrivate ? String(initialPin ?? "") : "");
 
     setIsSubmitting(false);
     setError("");
   }, [isOpen, initialMaxUsers, initialIsPrivate, initialPin]);
 
-  // --- 이하 로직은 기존과 동일 ---
   const handleClose = () => {
     setError("");
     setIsSubmitting(false);
@@ -46,12 +44,16 @@ export default function EditRoomModal({
     const privateFlag = Boolean(isPrivate);
     const pinStr = String(pin ?? "").trim();
 
-    if (!Number.isInteger(maxUsers)) throw new Error("방 정원(maxUsers)은 정수여야 합니다.");
-    if (![6, 8].includes(maxUsers)) throw new Error("방 정원(maxUsers)은 6 또는 8이어야 합니다.");
+    if (!Number.isInteger(maxUsers))
+      throw new Error("방 정원(maxUsers)은 정수여야 합니다.");
+    if (![6, 8].includes(maxUsers))
+      throw new Error("방 정원(maxUsers)은 6 또는 8이어야 합니다.");
 
     if (privateFlag) {
-      if (!pinStr) throw new Error("비공개방(isPrivate=true)일 때 pin은 필수입니다.");
-      if (!/^\d{4}$/.test(pinStr)) throw new Error("PIN은 숫자 4자리로 입력해주세요.");
+      if (!pinStr)
+        throw new Error("비공개방(isPrivate=true)일 때 pin은 필수입니다.");
+      if (!/^\d{4}$/.test(pinStr))
+        throw new Error("PIN은 숫자 4자리로 입력해주세요.");
       return { maxUsers, isPrivate: true, pin: pinStr };
     }
 
@@ -83,108 +85,313 @@ export default function EditRoomModal({
 
   if (!isOpen) return null;
 
-  const inputBgStyle =
-    "bg-[#0c0713]/60 backdrop-blur-sm rounded-[10px] border border-[#ff0000]/30 shadow-inner focus:border-[#ff0000]/60 focus:shadow-[0_0_10px_rgba(255,0,0,0.3)] outline-none transition-all";
-  const labelStyle = "w-[100px] font-normal text-white text-[22px] text-left";
-  const inputWidthStyle = "w-[380px]";
-  const buttonBaseStyle =
-    "w-[182px] h-[54px] rounded-[10px] border border-[#ff0000]/20 font-medium text-[22px] transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]";
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
-      <div
-        className="relative bg-[#0c0713e6] rounded-[24px] border border-[#ff0000] shadow-[0px_0px_40px_rgba(83,7,14,0.6)] p-[40px] flex flex-col items-center justify-center"
-        style={{ width: "700px", height: "600px" }}
-      >
-        <form onSubmit={handleSubmit} className="flex flex-col gap-[22px] items-center w-full">
-          <div className="flex items-center justify-center w-full gap-[20px]">
-            <label className={labelStyle}>방 이름</label>
-            <div className={`${inputWidthStyle} h-[52px] px-[15px] flex items-center text-white text-[18px] ${inputBgStyle} border-2 opacity-90`}>
-              {String(currentTitle ?? "")}
+    <>
+      <style>{`
+        .a601-modal-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 9999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: rgba(0,0,0,0.78);
+          backdrop-filter: blur(10px);
+          padding: 24px;
+        }
+
+        .a601-terminal {
+          width: min(500px, 100%);
+          background: var(--color-panel-metal, #1a1010);
+          border: 4px solid #331111;
+          border-image: linear-gradient(to bottom right, #662222, #220505, #662222) 1;
+          box-shadow: inset 0 0 50px rgba(0,0,0,0.8), 0 0 30px rgba(255,0,0,0.15);
+          padding: 20px;
+          position: relative;
+        }
+
+        .a601-terminal::before,
+        .a601-terminal::after {
+          content: '';
+          position: absolute;
+          width: 15px;
+          height: 15px;
+          background: #220505;
+          border: 2px solid #552222;
+          box-shadow: inset 2px 2px 5px rgba(0,0,0,0.8);
+        }
+        .a601-terminal::before { top: 10px; left: 10px; }
+        .a601-terminal::after  { top: 10px; right: 10px; }
+
+        .a601-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-end;
+          padding-bottom: 10px;
+          border-bottom: 2px solid rgba(255,0,0,0.2);
+          margin-bottom: 16px;
+          gap: 16px;
+        }
+
+        .a601-title {
+          margin: 0;
+          font-size: 1.4rem;
+          color: var(--color-neon-white, #fff0f0);
+          text-shadow: 0 0 15px rgba(255,0,0,0.75);
+          letter-spacing: 1px;
+          font-family: "Orbitron","Noto Sans KR",sans-serif;
+        }
+
+        .a601-sub {
+          font-size: 0.85rem;
+          color: rgba(255,255,255,0.75);
+        }
+
+        .a601-mini-btn {
+          padding: 10px 12px;
+          background: linear-gradient(to bottom, #331111, #110505);
+          border: 2px solid #552222;
+          color: #fff;
+          font-size: 0.9rem;
+          cursor: pointer;
+          border-bottom: 4px solid #000;
+          box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+          transition: 0.1s;
+          white-space: nowrap;
+        }
+        .a601-mini-btn:active {
+          transform: translateY(4px);
+          border-bottom-width: 2px;
+          box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+        }
+
+        .a601-form {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+
+        .a601-row {
+          display: grid;
+          grid-template-columns: 140px 1fr;
+          gap: 14px;
+          align-items: center;
+        }
+
+        .a601-label {
+          color: rgba(255,255,255,0.85);
+          font-size: 1rem;
+          letter-spacing: 0.3px;
+        }
+
+        .a601-readonly {
+          height: 46px;
+          display: flex;
+          align-items: center;
+          padding: 0 12px;
+          background: rgba(10,5,5,0.88);
+          border: 1px solid rgba(255,0,0,0.35);
+          box-shadow: inset 0 0 18px rgba(0,0,0,0.6);
+          color: rgba(255,255,255,0.9);
+        }
+
+        .a601-toggle-group {
+          display: flex;
+          gap: 18px;
+          flex-wrap: wrap;
+        }
+
+        .a601-chip {
+          min-width: 140px;
+          padding: 10px 12px;
+          background: linear-gradient(to bottom, #331111, #110505);
+          border: 2px solid #552222;
+          border-bottom: 4px solid #000;
+          color: rgba(255,255,255,0.9);
+          cursor: pointer;
+          box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+          transition: 0.1s;
+          text-align: center;
+        }
+        .a601-chip:active {
+          transform: translateY(4px);
+          border-bottom-width: 2px;
+          box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+        }
+        .a601-chip.active {
+          background: linear-gradient(to bottom, #550000, #220000);
+          border-color: rgba(255,0,0,0.95);
+          text-shadow: 0 0 5px rgba(255,0,0,0.65);
+        }
+        .a601-chip:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+
+        .a601-input {
+          height: 46px;
+          padding: 0 12px;
+          background: rgba(10,5,5,0.88);
+          border: 1px solid rgba(255,0,0,0.35);
+          box-shadow: inset 0 0 18px rgba(0,0,0,0.6);
+          color: rgba(255,255,255,0.9);
+          outline: none;
+        }
+        .a601-input:focus {
+          border-color: rgba(255,0,0,0.75);
+          box-shadow: inset 0 0 18px rgba(0,0,0,0.6), 0 0 12px rgba(255,0,0,0.18);
+        }
+
+        .a601-error {
+          color: rgba(255,107,107,0.95);
+          text-align: center;
+          font-size: 0.95rem;
+        }
+
+        .a601-actions {
+          display: flex;
+          justify-content: center;
+          gap: 14px;
+          margin-top: 6px;
+        }
+
+        .a601-phys-btn {
+          width: 240px;
+          padding: 10px 12px;
+          background: linear-gradient(to bottom, #331111, #110505);
+          border: 2px solid #552222;
+          border-bottom: 4px solid #000;
+          color: white;
+          font-size: 1.05rem;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+          transition: 0.1s;
+          user-select: none;
+        }
+        .a601-phys-btn:active {
+          transform: translateY(4px);
+          border-bottom-width: 2px;
+          box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+        }
+        .a601-phys-btn.primary {
+          background: linear-gradient(to bottom, #550000, #220000);
+          border-color: rgba(255,0,0,0.95);
+          text-shadow: 0 0 5px rgba(255,0,0,0.65);
+        }
+        .a601-phys-btn:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+        .a601-phys-btn:disabled:active {
+          transform: none;
+          border-bottom-width: 4px;
+          box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+        }
+
+        @media (max-width: 780px) {
+          .a601-row { grid-template-columns: 1fr; }
+          .a601-actions { flex-direction: column; }
+          .a601-phys-btn { width: 100%; }
+          .a601-chip { flex: 1; min-width: 120px; }
+        }
+      `}</style>
+
+      <div className="a601-modal-overlay" role="dialog" aria-modal="true">
+        <div className="a601-terminal">
+          <div className="a601-header">
+            <div>
+              <h2 className="a601-title">ROOM SETTINGS</h2>
             </div>
           </div>
 
-          <div className="flex items-center justify-center w-full gap-[20px]">
-            <span className={labelStyle}>방 인원</span>
-            <div className="flex gap-[16px] w-[380px]">
-              {capacityOptions.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setRoomCapacity(option.value)}
-                  disabled={isSubmitting}
-                  className={`${buttonBaseStyle} flex-1 ${
-                    roomCapacity === option.value
-                      ? "bg-gradient-to-br from-[#cc0000] to-[#8b0000] border-[#ff0000] text-white shadow-[0_0_15px_rgba(255,0,0,0.4)]"
-                      : "bg-[#1a0b16]/70 border-[#d50a0a8a] text-[#ffffff33]"
-                  } border-2`}
-                >
-                  {option.label}
-                </button>
-              ))}
+          <form className="a601-form" onSubmit={handleSubmit}>
+            <div className="a601-row">
+              <div className="a601-label">방 이름</div>
+              <div className="a601-readonly">{String(currentTitle ?? "")}</div>
             </div>
-          </div>
 
-          <div className="flex items-center justify-center w-full gap-[20px]">
-            <span className={labelStyle}>잠금</span>
-            <div className="flex gap-[16px] w-[380px]">
-              {["공개", "비공개"].map((type) => {
-                const isSelected = type === "비공개" ? isPrivate : !isPrivate;
-                return (
+            <div className="a601-row">
+              <div className="a601-label">방 인원</div>
+              <div className="a601-toggle-group">
+                {capacityOptions.map((opt) => (
                   <button
-                    key={type}
+                    key={opt.value}
                     type="button"
-                    onClick={() => setIsPrivate(type === "비공개")}
+                    className={`a601-chip ${roomCapacity === opt.value ? "active" : ""}`}
+                    onClick={() => setRoomCapacity(opt.value)}
                     disabled={isSubmitting}
-                    className={`${buttonBaseStyle} flex-1 border-2 ${
-                      isSelected
-                        ? "bg-gradient-to-br from-[#cc0000] to-[#8b0000] border-[#ff0000] text-white shadow-[0_0_15px_rgba(255,0,0,0.4)]"
-                        : "bg-[#1a0b16]/70 border-[#d50a0a8a] text-[#ffffff33]"
-                    }`}
                   >
-                    {type}
+                    {opt.label}
                   </button>
-                );
-              })}
+                ))}
+              </div>
             </div>
-          </div>
 
-          <div className={`flex items-center justify-center w-full gap-[20px] transition-all duration-300 ${isPrivate ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
-            <label className={labelStyle}>PIN</label>
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={4}
-              value={pin}
-              placeholder="숫자 4자리"
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-              className={`${inputWidthStyle} h-[52px] px-[15px] text-white text-[18px] placeholder:opacity-70 ${inputBgStyle} border-2`}
-              disabled={!isPrivate || isSubmitting}
-            />
-          </div>
+            <div className="a601-row">
+              <div className="a601-label">잠금</div>
+              <div className="a601-toggle-group">
+                <button
+                  type="button"
+                  className={`a601-chip ${!isPrivate ? "active" : ""}`}
+                  onClick={() => setIsPrivate(false)}
+                  disabled={isSubmitting}
+                >
+                  공개
+                </button>
+                <button
+                  type="button"
+                  className={`a601-chip ${isPrivate ? "active" : ""}`}
+                  onClick={() => setIsPrivate(true)}
+                  disabled={isSubmitting}
+                >
+                  비공개
+                </button>
+              </div>
+            </div>
 
-          {!!error && <div className="w-full text-center text-[16px] text-[#ff6b6b]">{error}</div>}
+            {isPrivate && (
+              <div className="a601-row">
+                <div className="a601-label">PIN</div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={pin}
+                  placeholder="숫자 4자리"
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                  className="a601-input"
+                  disabled={isSubmitting}
+                />
+              </div>
+            )}
 
-          <div className="flex justify-center gap-[30px] mt-[10px]">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={isSubmitting}
-              className="w-[160px] h-[56px] rounded-[10px] border border-solid border-[#ff1c1c] shadow-[0px_4px_33.1px_20px_#f8747433] bg-[radial-gradient(50%_50%_at_49%_50%,rgba(180,0,0,0.7)_4%,rgba(90,3,9,1)_29%,rgba(12,7,19,1)_100%)] font-medium text-white text-[22px] disabled:opacity-50"
-            >
-              취소
-            </button>
+            {!!error && <div className="a601-error">{error}</div>}
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-[160px] h-[56px] rounded-[10px] border border-solid border-[#ff1c1c] bg-gradient-to-b from-[#ff0000] via-[#890309] to-[#0c0713] text-white text-[22px] font-medium shadow-[0px_0px_20px_#f87474] disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isSubmitting ? "수정중..." : "수정완료"}
-            </button>
-          </div>
-        </form>
+            <div className="a601-actions">
+              <button
+                type="button"
+                className="a601-phys-btn"
+                onClick={handleClose}
+                disabled={isSubmitting}
+              >
+                취소
+              </button>
+
+              <button
+                type="submit"
+                className="a601-phys-btn primary"
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? "수정중..." : "수정완료"}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

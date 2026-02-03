@@ -1,58 +1,93 @@
 export default function logoutModal({ isOpen, onClose, onConfirm }) {
-    if (!isOpen) return null;
+  if (!isOpen) return null;
 
-    
-    const buttonStyle = `
-        w-[160px] h-[48px] rounded-[10px]
-        border border-[#ff1c1c]
-        text-white text-[22px] font-bold
-        bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
-        shadow-[0_0_20px_rgba(255,0,0,0.4)]
-        transition-all hover:scale-105 hover:brightness-125 active:scale-95
-    `;
+  const buttonStyle = `
+    w-[140px] h-[44px] rounded-[6px]
+    border-2 border-[#ff0000]
+    text-[#fff0f0] text-[18px] font-black tracking-wide
+    bg-[linear-gradient(to_bottom,#550000,#220000)]
+    shadow-[inset_0_0_10px_rgba(0,0,0,0.8),0_0_20px_rgba(255,0,0,0.4)]
+    transition-all
+    hover:bg-[linear-gradient(to_bottom,#770000,#330000)]
+    hover:shadow-[0_0_30px_rgba(255,0,0,0.6)]
+    hover:scale-105
+    active:translate-y-[2px]
+    active:scale-95
+  `;
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
-            {/* Modal Box: 가로 500px, 세로 280px로 축소 */}
-            <div
-                className="relative bg-[#0c0713e6] rounded-[20px] border border-[#ff0000]
-                           shadow-[0px_0px_30px_rgba(83,7,14,0.6)]
-                           p-[30px] flex flex-col items-center justify-center"
-                style={{ width: "500px", height: "280px" }}
-            >
-                {/* 닫기(X) 버튼: 위치와 크기 미세 조정 */}
-                <button
-                    onClick={onClose}
-                    className="
-                        absolute top-2 right-6
-                        text-white/40 text-[40px]
-                        cursor-pointer
-                        transition-all duration-200
-                        hover:text-[#ff0000]
-                        hover:drop-shadow-[0_0_10px_rgba(255,0,0,0.8)]
-                        active:scale-90
-                    "
-                    aria-label="close"
-                >
-                    ×
-                </button>
+  return (
+    <div
+      className="
+        fixed inset-0 z-50
+        flex items-center justify-center
+        bg-black/80
+      "
+    >
+      <div
+        className="
+          relative
+          bg-[#1a1010]
+          rounded-[10px]
+          border-[3px] border-[#331111]
+          shadow-[inset_0_0_40px_rgba(0,0,0,0.85),0_0_30px_rgba(255,0,0,0.25)]
+          flex flex-col items-center justify-center
+        "
+        style={{ width: "380px", height: "200px" }}
+      >
+        {/* scanline 효과 */}
+        <div
+          className="
+            pointer-events-none
+            absolute inset-0
+            opacity-30
+          "
+          style={{
+            background:
+              "repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(0,0,0,0.3) 3px, rgba(0,0,0,0.4) 4px)",
+          }}
+        />
 
-                {/* 중앙 메시지: 텍스트 크기를 36px -> 28px로 조절 */}
-                <div className="flex flex-col items-center justify-center flex-1">
-                    <p className="text-white text-[28px] font-black tracking-wide">
-                        로그아웃하시겠습니까?
-                    </p>
-                </div>
+        {/* 닫기 버튼 */}
+        <button
+          onClick={onClose}
+          className="
+            absolute top-2 right-4
+            font-['Orbitron']
+            text-[#ff0000]/60 text-[28px]
+            cursor-pointer
+            transition-all
+            hover:text-[#ff0000]
+            hover:drop-shadow-[0_0_12px_rgba(255,0,0,0.9)]
+            active:scale-90
+          "
+          aria-label="close"
+        >
+          ×
+        </button>
 
-                <div className="!mb-[40px]"> 
-                    <button
-                        onClick={onConfirm}
-                        className={buttonStyle}
-                    >
-                        네
-                    </button>
-                </div>
-            </div>
+        {/* 메시지 */}
+        <div className="flex flex-col items-center justify-center flex-1 z-10">
+          <p
+            className="
+              text-[#fff0f0]
+              text-[22px]
+              font-black
+              tracking-widest
+              font-['Orbitron']
+              drop-shadow-[0_0_12px_rgba(255,0,0,0.6)]
+            "
+          >
+            로그아웃하시겠습니까?
+          </p>
         </div>
-    );
+
+        {/* 확인 버튼 */}
+        <div className="mb-[20px] z-10">
+          <button onClick={onConfirm} className={buttonStyle}>
+            네
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }

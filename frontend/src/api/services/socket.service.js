@@ -1,151 +1,114 @@
-import { Client } from '@stomp/stompjs'
-import SockJS from 'sockjs-client'
+import { Client } from "@stomp/stompjs";
+import SockJS from "sockjs-client";
 
-const SOCKET_URL = import.meta.env.VITE_WS_URL || 'http://localhost:8080/ws-stomp'
+const SOCKET_URL =
+  import.meta.env.VITE_WS_URL || "http://localhost:8080/ws-stomp";
 
 class SocketService {
   constructor() {
-    this.client = null
-    this.subscriptions = new Map()
-    this.messageHandlers = new Map() // 외부에서 핸들러 등록 (현재 미사용)
+    this.client = null;
+    this.subscriptions = new Map();
   }
 
   connect({ accessToken, roomId, password, onConnected, onError }) {
     this.client = new Client({
-      webSocketFactory: () => {
-        return new SockJS(SOCKET_URL)
-      },
+      webSocketFactory: () => new SockJS(SOCKET_URL),
       connectHeaders: {
         Authorization: `Bearer ${accessToken}`,
         roomId,
-        password: password || '',
+        password: password || "",
       },
       reconnectDelay: 5000,
-      // debug: (msg) => console.log('[stomp debug]', msg), // 필요 시 활성화
-    })
+    });
 
-    this.client.onConnect = (frame) => {
-      onConnected?.()
-    }
+    this.client.onConnect = () => {
+      onConnected?.();
+    };
 
     this.client.onStompError = (frame) => {
-      console.error('[ws] onStompError ❌', {
+      console.error("[ws] onStompError ❌", {
         headers: frame?.headers,
         body: frame?.body,
-      })
-      onError?.(frame)
-    }
+      });
+      onError?.(frame);
+
+      // ✅ stomp error도 “끊김”으로 간주
+      window.dispatchEvent(new Event("ws-disconnected"));
+    };
 
     this.client.onWebSocketError = (evt) => {
-      console.error('[ws] onWebSocketError ❌', evt)
-    }
+      console.error("[ws] onWebSocketError ❌", evt);
+      window.dispatchEvent(new Event("ws-disconnected"));
+    };
 
     this.client.onWebSocketClose = (evt) => {
-      console.warn('[ws] onWebSocketClose ⚠️', {
+      console.warn("[ws] onWebSocketClose ⚠️", {
         code: evt?.code,
         reason: evt?.reason,
         wasClean: evt?.wasClean,
-      })
-    }
+      });
 
-    this.client.activate()
+      // ✅ close는 무조건 튀겨내기 트리거
+      window.dispatchEvent(new Event("ws-disconnected"));
+    };
+
+    this.client.activate();
   }
 
   subscribe(topic, handler) {
-    if (!topic) {
-      console.warn('[ws] subscribe() topic is empty')
-      return null
-    }
+    if (!topic) return null;
+    if (!this.client) return null;
+    if (!this.client.connected) return null;
 
-    if (!this.client) {
-      console.warn('[ws] subscribe() skipped: client is null:', topic)
-      return null
-    }
-
-    if (!this.client.connected) {
-      console.warn('[ws] subscribe() skipped: not connected yet:', topic)
-      return null
-    }
-
-    // 구독 시점 로그
-    console.log('[ws] subscribe OK ✅', topic)
-
-    // 중복 구독 방지(선택): 같은 topic을 또 구독하려는 경우 기존 구독 해제 후 재구독
     if (this.subscriptions.has(topic)) {
-      console.warn('[ws] subscribe() duplicate topic -> replace:', topic)
       try {
-        this.subscriptions.get(topic)?.unsubscribe?.()
-      } catch (e) {
-        console.warn('[ws] unsubscribe failed (ignored):', e)
-      }
-      this.subscriptions.delete(topic)
+        this.subscriptions.get(topic)?.unsubscribe?.();
+      } catch {}
+      this.subscriptions.delete(topic);
     }
 
     const subscription = this.client.subscribe(topic, (message) => {
-      const raw = message?.body
-
+      const raw = message?.body;
       try {
-        const parsed = JSON.parse(raw)
-
-        handler(parsed)
+        handler(JSON.parse(raw));
       } catch (e) {
-        console.error('[ws] recv parse fail ❌', { topic, raw, error: e })
+        console.error("[ws] recv parse fail ❌", { topic, raw, error: e });
       }
-    })
+    });
 
-    this.subscriptions.set(topic, subscription)
-    return subscription
+    this.subscriptions.set(topic, subscription);
+    return subscription;
   }
 
   publish(destination, body = {}) {
-    if (!destination) {
-      console.warn('[ws] publish() destination is empty')
-      return
-    }
-
-    if (!this.client) {
-      console.warn('[ws] publish() skipped: client is null:', destination)
-      return
-    }
-
-    if (!this.client.connected) {
-      console.warn('[ws] publish() skipped: not connected yet:', destination)
-      return
-    }
-
-    // 전송 로그
-    console.log('[ws] publish 🚀', { destination, body })
+    if (!destination) return;
+    if (!this.client) return;
+    if (!this.client.connected) return;
 
     this.client.publish({
       destination,
       body: JSON.stringify(body),
-    })
+    });
   }
 
   disconnect() {
-
-    this.subscriptions.forEach((sub, topic) => {
+    this.subscriptions.forEach((sub) => {
       try {
-        sub.unsubscribe()
-      } catch (e) {
-        console.warn('[ws] unsubscribe failed (ignored):', topic, e)
-      }
-    })
-
-    this.subscriptions.clear()
+        sub.unsubscribe();
+      } catch {}
+    });
+    this.subscriptions.clear();
 
     try {
-      this.client?.deactivate()
-    } catch (e) {
-      console.warn('[ws] deactivate failed (ignored):', e)
-    }
+      this.client?.deactivate();
+    } catch {}
 
-    this.client = null
+    this.client = null;
   }
 
   get isConnected() {
-    return this.client?.connected ?? false
+    return this.client?.connected ?? false;
   }
 }
 
-export const socketService = new SocketService()
+export const socketService = new SocketService();

@@ -1,9 +1,11 @@
 // src/components/InGame/speakAi.jsx
 import { useCallback, useEffect, useState } from 'react'
 import SpeechRecognition, { useSpeechRecognition } from 'react-speech-recognition'
-import aiImg from '../../assets/ai_pulse.webp'
 
-export default function SpeakAi({ onBack }) {
+// 배경 이미지 임포트 (경로는 프로젝트 구조에 맞게 조정하세요)
+import AiImg from '../../assets/ai_pulse.webp';
+
+export default function SpeakAi() {
     const [isListening, setIsListening] = useState(false)
 
     const {
@@ -13,95 +15,172 @@ export default function SpeakAi({ onBack }) {
         isMicrophoneAvailable,
     } = useSpeechRecognition()
 
-    const btnClass = `
-        w-[240px] h-[60px]
-        border border-[#ff0000]
-        shadow-[inset_0_0_18px_6px_rgba(255,0,0,0.22)]
-        text-white text-[18px] font-semibold
-        transition-all
-        hover:shadow-[0_0_18px_rgba(255,0,0,0.55)]
-        hover:scale-105
-        active:scale-95
-    `
-
-    const panelClass = `
-        w-[700px] h-[500px]
-        border border-[#ff0000]
-        shadow-[inset_0_0_25px_10px_rgba(255,0,0,0.25)]
-        flex items-center justify-center
-        relative
-        overflow-hidden
-    `
-
-    // transcript를 계속 저장 (Timer 만료 시 AiContainer가 읽음)
     useEffect(() => {
         sessionStorage.setItem('speakText', (transcript || '').trim())
     }, [transcript])
 
-    // SpeakAi가 뜨면 바로 인식 시작
     const startAutoListening = useCallback(async () => {
-        if (!browserSupportsSpeechRecognition) {
-        console.warn('[STT] 브라우저 미지원')
-        return
-        }
-        if (!isMicrophoneAvailable) {
-        console.warn('[STT] 마이크 사용 불가/권한 없음')
-        return
-        }
+        if (!browserSupportsSpeechRecognition) return
+        if (!isMicrophoneAvailable) return
 
         resetTranscript()
         try {
-        await SpeechRecognition.startListening({ continuous: true, language: 'ko-KR' })
-        setIsListening(true)
-        console.log('[STT] listening started (auto)')
+            await SpeechRecognition.startListening({ continuous: true, language: 'ko-KR' })
+            setIsListening(true)
         } catch (e) {
-        console.error('[STT] startListening failed:', e)
+            console.error('[STT] startListening failed:', e)
         }
     }, [browserSupportsSpeechRecognition, isMicrophoneAvailable, resetTranscript])
 
     useEffect(() => {
         startAutoListening()
         return () => {
-        SpeechRecognition.stopListening()
-        setIsListening(false)
+            SpeechRecognition.stopListening()
+            setIsListening(false)
         }
     }, [startAutoListening])
 
+    // 스타일 정의
+    const cardStyle = {
+        width: '600px',
+        height: '550px',
+        border: '1px solid #ff0000',
+        background: 'rgba(20, 0, 0, 0.9)',
+        padding: '20px',
+        display: 'flex',
+        flexDirection: 'column',
+        boxShadow: '0 0 15px rgba(255, 0, 0, 0.2)',
+        fontFamily: "'Orbitron', sans-serif",
+        color: '#ff0000',
+        position: 'relative', // 배경 이미지 배치를 위해 추가
+        overflow: 'hidden',    // 이미지가 넘치지 않게 추가
+    }
+
+    const headerStyle = {
+        fontSize: '1.2rem',
+        fontWeight: 'bold',
+        borderBottom: '2px solid #ff0000',
+        paddingBottom: '10px',
+        marginBottom: '20px',
+        display: 'flex',
+        justifyContent: 'space-between',
+        position: 'relative',
+        zIndex: 1, // 텍스트를 이미지 위로
+    }
+
+    const voiceAreaStyle = {
+        flexGrow: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        alignItems: 'center',
+        border: '1px dashed rgba(136, 0, 0, 0.5)',
+        marginBottom: '10px',
+        position: 'relative',
+        zIndex: 1, // 텍스트를 이미지 위로
+        backgroundColor: 'rgba(0, 0, 0, 0.3)', // 가독성을 위한 살짝 어두운 배경
+        backdropFilter: 'blur(2px)',           // 배경 이미지 은은하게 블러
+    }
+
+    const submitBtnStyle = {
+        marginTop: '20px',
+        padding: '15px',
+        background: 'transparent',
+        border: '1px solid #ff5555',
+        color: '#ff0000',
+        cursor: 'pointer',
+        fontWeight: 'bold',
+        transition: '0.3s',
+        position: 'relative',
+        zIndex: 1,
+    }
+
+    const barStyle = (delay) => ({
+        width: '4px',
+        background: '#ff0000',
+        animation: 'wave 1s ease-in-out infinite',
+        animationDelay: delay,
+    })
+
     return (
-        <div className="flex flex-col items-center gap-6">
-        <div className={panelClass}>
-            <img src={aiImg} alt="AI" className="w-[700px] h-auto object-contain" />
+        <div style={cardStyle}>
+            {/* 배경 이미지 추가 */}
+            <img 
+                src={AiImg} 
+                alt="AI background" 
+                style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    width: '120%',
+                    height: 'auto',
+                    opacity: 0.55, // 은은하게 깔리도록 투명도 조절
+                    pointerEvents: 'none',
+                    zIndex: 0,
+                    filter: 'grayscale(1) contrast(1.2)', // 분위기에 맞춰 흑백/대비 조절
+                    animation: 'spinRight 20s linear infinite'
+                }}
+            />
 
-            {/* 자막 표시 */}
-            <div
-            className="
-                absolute bottom-0 left-0 right-0
-                bg-black/55
-                border-t border-[#ff0000]/40
-                p-3
-                text-white text-[14px]
-            "
-            >
-            <div className="text-[#ff0000] font-semibold mb-1">
-                {isListening ? '음성 인식 중...' : '음성 인식 대기'}
-            </div>
-            <div className="whitespace-pre-wrap">{transcript || '말해보세요.'}</div>
-            </div>
-        </div>
+            <style>{`
+                @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+                @keyframes wave {
+                    0%, 100% { height: 10px; }
+                    50% { height: 50px; }
+                }
+                @keyframes spinRight {
+                    from {
+                        transform: translate(-50%, -50%) rotate(0deg);
+                    }
+                    to {
+                        transform: translate(-50%, -50%) rotate(360deg);
+                    }
+                }
+            `}</style>
 
-        {/* 제출 버튼 제거, 뒤로가기만 유지 */}
-        <div className="flex items-center gap-4">
-            <button
-            className={btnClass}
-            onClick={() => {
-                SpeechRecognition.stopListening()
-                setIsListening(false)
-                onBack?.()
-            }}
-            >
-            뒤로가기
-            </button>
-        </div>
+            <div style={headerStyle}>
+                <span>[ 음성 증언 ]</span>
+                <span>TYPE: AUDIO</span>
+            </div>
+
+            <p style={{ fontSize: '0.8rem', marginBottom: '15px', position: 'relative', zIndex: 1 }}>
+                목소리의 파형을 통해 진실을 분석합니다.
+            </p>
+
+            <div style={voiceAreaStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', height: '60px' }}>
+                    <div style={barStyle('0.1s')} />
+                    <div style={barStyle('0.3s')} />
+                    <div style={barStyle('0.2s')} />
+                    <div style={barStyle('0.4s')} />
+                    <div style={barStyle('0.1s')} />
+                    <div style={barStyle('0.5s')} />
+                </div>
+                <span style={{ marginTop: '20px', fontSize: '0.9rem' }}>
+                    {isListening ? 'RECORDING...' : 'WAITING...'}
+                </span>
+                
+                {transcript && (
+                    <div style={{
+                        marginTop: '15px',
+                        padding: '10px',
+                        fontSize: '0.8rem',
+                        color: '#ff0000',
+                        maxHeight: '100px',
+                        overflow: 'auto',
+                        textAlign: 'center',
+                    }}>
+                        {transcript}
+                    </div>
+                )}
+            </div>
+
+            <div style={{ fontSize: '0.7rem', color: '#880000', marginTop: '5px', position: 'relative', zIndex: 1 }}>
+                주파수 변동성 감지 모드 활성
+            </div>
+
+
         </div>
     )
 }

@@ -1,17 +1,16 @@
 // src/components/Login/MypageForm.jsx
-import { useMemo, useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { userService } from "../../api/services/user.service";
 
 import aiImg from "../../assets/ai.webp";
 
-import SelectProfileModal from "../../components/modal/selectProfileModal";
-import ChangePwdModal from "../../components/modal/changePwdModal";
-import UserExitModal from "../../components/modal/userExitModal";
 import { useNavigate } from "react-router-dom";
+import ChangePwdModal from "../../components/modal/changePwdModal";
+import SelectProfileModal from "../../components/modal/selectProfileModal";
 
 function usePreloadImages(urls, enabled = true) {
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState([]); 
+  const [failed, setFailed] = useState([]);
 
   useEffect(() => {
     if (!enabled) {
@@ -31,7 +30,6 @@ function usePreloadImages(urls, enabled = true) {
 
     const preloadOne = async (url) => {
       try {
-        // 1) load
         await new Promise((resolve, reject) => {
           const im = new Image();
           im.onload = resolve;
@@ -39,7 +37,6 @@ function usePreloadImages(urls, enabled = true) {
           im.src = url;
         });
 
-        // 2) decode (지원 시)
         const im2 = new Image();
         im2.src = url;
         if (im2.decode) {
@@ -64,13 +61,11 @@ function usePreloadImages(urls, enabled = true) {
         if (r.status === "fulfilled") {
           if (!r.value?.ok) failedUrls.push(r.value?.url);
         } else {
-          // promise reject
-          // 여기서는 어떤 url이었는지 알기 어려우니 넘어가도 됨
+          // noop
         }
       }
 
       setFailed(failedUrls);
-
       setReady(true);
     })();
 
@@ -83,7 +78,6 @@ function usePreloadImages(urls, enabled = true) {
 }
 
 export default function MypageForm() {
-  // 프로필 데이터 상태
   const [profileData, setProfileData] = useState({
     nickname: "",
     total_games: 0,
@@ -100,16 +94,14 @@ export default function MypageForm() {
   const [isEditingNickname, setIsEditingNickname] = useState(false);
   const [draftNickname, setDraftNickname] = useState("");
 
-  const goToMain= ()=>{
-    navigate("/main")
-  }
+  const goToMain = () => {
+    navigate("/main");
+  };
 
   useEffect(() => {
     fetchProfile();
-
   }, []);
 
-  // 프로필 조회
   const fetchProfile = async () => {
     try {
       setIsLoading(true);
@@ -134,18 +126,16 @@ export default function MypageForm() {
   const { nickname, total_games, wins_alien, wins_human, profile_image_id } =
     profileData;
 
-  // 비밀번호 변경 모달
   const [isChangePwdModalOpen, setIsChangePwdModalOpen] = useState(false);
 
-  // 회원 탈퇴 모달
+  // 회원 탈퇴 모달 (기능 유지용 - 현재 UI에 안 쓰더라도 상태는 유지)
   const [isUserExitModalOpen, setIsUserExitModalOpen] = useState(false);
 
-  // 동적으로 이미지 불러오기 (빌드 환경에서도 안전)
   const getProfileImageById = (id) => {
     try {
       return new URL(`../../assets/${id}.webp`, import.meta.url).href;
     } catch {
-      return new URL(`../../assets/1.webp`, import.meta.url).href; // 기본값
+      return new URL(`../../assets/1.webp`, import.meta.url).href;
     }
   };
 
@@ -153,62 +143,28 @@ export default function MypageForm() {
     return getProfileImageById(profile_image_id);
   }, [profile_image_id]);
 
-  // 선택 가능한 프로필 이미지 목록
   const profileImages = useMemo(
     () =>
       Array.from({ length: 8 }, (_, i) => ({
         id: i + 1,
         src: getProfileImageById(i + 1),
       })),
-    []
+    [],
   );
-
 
   const statAlienSrc = useMemo(() => getProfileImageById(2), []);
   const statHumanSrc = useMemo(() => getProfileImageById(3), []);
 
   const preloadTargets = useMemo(() => {
-    // 필요하면 profileImages 전체를 preload 대상에 넣을 수도 있음(모달 열 때 깜빡임 제거)
-    // 여기서는 "마이페이지 화면에 보이는 것 + 모달 8개"까지 한 번에 처리
     const modalAll = profileImages.map((p) => p.src);
     return [profileImageSrc, aiImg, statAlienSrc, statHumanSrc, ...modalAll];
   }, [profileImageSrc, profileImages, statAlienSrc, statHumanSrc]);
 
-  // 프로필 데이터가 준비된 뒤에 이미지 preload 시작
-  const { ready: imagesReady } = usePreloadImages(
-    preloadTargets,
-    !isLoading
-  );
-
-  const inputWidthStyle = "w-[520px]";
-  const inputBgStyle =
-    "bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.18)_0%,rgba(19,7,29,1)_50%,rgba(12,7,19,1)_100%)] border-[#ff0000]/25 focus:border-[#ff0000]/70 outline-none";
-
-  const buttonStyle = `
-    w-[200px] h-[55px] rounded-[10px]
-    border border-[#ff1c1c]
-    text-white text-[28px] font-bold
-    bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
-    shadow-[0_0_25px_rgba(255,0,0,0.5)]
-    transition-all hover:scale-105 hover:brightness-125 active:scale-95
-  `;
-
-  const editButtonStyle = `
-    w-[140px] h-[55px] rounded-[10px]
-    border border-[#ff1c1c]
-    text-white text-[24px] font-bold
-    bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
-    shadow-[0_0_25px_rgba(255,0,0,0.5)]
-    transition-all hover:scale-105 hover:brightness-125 active:scale-95
-  `;
-
-  const statRowTextStyle = "text-white text-[28px] font-bold";
-  const statValueTextStyle = "text-[#ff1c1c] text-[28px] font-black";
+  const { ready: imagesReady } = usePreloadImages(preloadTargets, !isLoading);
 
   const openProfileModal = () => setIsProfileModalOpen(true);
   const closeProfileModal = () => setIsProfileModalOpen(false);
 
-  // 프로필 이미지 선택
   const handleProfileSelect = async (pickedId) => {
     try {
       await userService.updateProfileImage(pickedId);
@@ -230,7 +186,6 @@ export default function MypageForm() {
     setIsEditingNickname(false);
   };
 
-  // 닉네임 변경 제출
   const onNicknameEditSubmit = async () => {
     if (!draftNickname.trim()) {
       alert("닉네임을 입력해주세요.");
@@ -246,14 +201,12 @@ export default function MypageForm() {
       await userService.updateNickname(draftNickname);
       setProfileData((prev) => ({ ...prev, nickname: draftNickname }));
       setIsEditingNickname(false);
-      console.log("닉네임이 변경되었습니다.");
     } catch (error) {
       console.error("닉네임 변경 실패:", error);
       alert("닉네임 변경에 실패했습니다.");
     }
   };
 
-  // 비밀번호 변경 버튼 클릭 -> 모달 오픈
   const onPasswordChange = () => {
     setIsChangePwdModalOpen(true);
   };
@@ -262,54 +215,292 @@ export default function MypageForm() {
     setIsChangePwdModalOpen(false);
   };
 
-  // 회원 탈퇴 버튼 클릭 -> 모달 오픈
-  const onWithdraw = () => {
-    setIsUserExitModalOpen(true);
-  };
-
-  const closeUserExitModal = () => {
-    setIsUserExitModalOpen(false);
-  };
-
-  // 로딩(프로필 API) 또는 이미지 준비 전에는 "로딩 화면" 유지
   if (isLoading || !imagesReady) {
     return (
       <div className="w-full flex items-center justify-center py-20">
-        <p className="text-white text-[24px]">로딩 중...</p>
+        <p
+          className="
+            text-[#ff0000] text-[24px]
+            font-['Share_Tech_Mono',monospace]
+            drop-shadow-[0_0_10px_rgba(255,0,0,0.35)]
+          "
+        >
+          로딩 중...
+        </p>
       </div>
     );
   }
 
+  /* =========================
+   * demo.html 테마 스타일 세트
+   * + ✅ 모든 round 제거(각진 UI)
+   * ========================= */
+
+  const inputBgStyle = `
+    bg-[rgba(20,0,0,0.60)]
+    border border-[rgba(255,0,0,0.20)]
+    shadow-[inset_0_0_30px_rgba(255,0,0,0.20)]
+    focus-within:border-[rgba(255,0,0,0.70)]
+    focus-within:shadow-[inset_0_0_30px_rgba(255,0,0,0.28),_0_0_18px_rgba(255,0,0,0.18)]
+    outline-none
+    rounded-none
+  `;
+
+  const buttonStyle = `
+    relative overflow-hidden
+    w-[200px] h-[55px]
+    rounded-none
+    border-2 border-[#ff0000]
+    bg-transparent
+    text-[#ff0000] text-[22px] font-bold
+    shadow-[0_0_15px_rgba(255,0,0,0.20)]
+    transition-all duration-300
+    hover:bg-[rgba(255,0,0,0.20)]
+    hover:shadow-[0_0_20px_rgba(255,0,0,0.55)]
+    active:scale-95
+    before:content-['']
+    before:absolute before:top-0 before:left-[-120%]
+    before:w-full before:h-full
+    before:bg-[linear-gradient(90deg,transparent,rgba(255,0,0,0.45),transparent)]
+    before:transition-all before:duration-500
+    hover:before:left-[120%]
+  `;
+
+  const changebuttonStyle = `
+    relative overflow-hidden
+    w-[150px] h-[55px]
+    rounded-none
+    border-2 border-[#ff0000]
+    bg-transparent
+    text-[#ff0000] text-[22px] font-bold
+    shadow-[0_0_15px_rgba(255,0,0,0.20)]
+    transition-all duration-300
+    hover:bg-[rgba(255,0,0,0.20)]
+    hover:shadow-[0_0_20px_rgba(255,0,0,0.55)]
+    active:scale-95
+    before:content-['']
+    before:absolute before:top-0 before:left-[-120%]
+    before:w-full before:h-full
+    before:bg-[linear-gradient(90deg,transparent,rgba(255,0,0,0.45),transparent)]
+    before:transition-all before:duration-500
+    hover:before:left-[120%]
+  `;
+
+  const editButtonStyle = `
+    relative overflow-hidden
+    w-[70px] h-[55px]
+    rounded-none
+    border-2 border-[#ff0000]
+    bg-transparent
+    text-[#ff0000] text-[18px] font-bold
+    shadow-[0_0_12px_rgba(255,0,0,0.18)]
+    transition-all duration-300
+    hover:bg-[rgba(255,0,0,0.20)]
+    hover:shadow-[0_0_18px_rgba(255,0,0,0.50)]
+    active:scale-95
+    before:content-['']
+    before:absolute before:top-0 before:left-[-120%]
+    before:w-full before:h-full
+    before:bg-[linear-gradient(90deg,transparent,rgba(255,0,0,0.45),transparent)]
+    before:transition-all before:duration-500
+    hover:before:left-[120%]
+  `;
+
+  const statRowTextStyle = `
+    text-[#fff0f0] text-[26px]
+    font-['Orbitron',sans-serif]
+    tracking-wide
+    drop-shadow-[0_0_8px_rgba(255,255,255,0.18)]
+  `;
+  const statValueTextStyle = `
+    text-[#ff0000] text-[28px]
+    font-['Share_Tech_Mono',monospace]
+    drop-shadow-[0_0_12px_rgba(255,0,0,0.35)]
+  `;
+
   return (
-    <div className="w-full flex flex-col items-center gap-[30px]">
-      {/* 프로필 이미지 */}
-      <div className="mb-12">
-        <div
-          onClick={openProfileModal}
-          className={`
-            relative cursor-pointer transition-all duration-300 ease-out
-            w-[130px] h-[130px] rounded-full border-2 flex items-center justify-center overflow-hidden
-            ${
-              selectedId === profile_image_id
-                ? "border-[#ff0000] scale-115 shadow-[0_0_20px_rgba(255,0,0,0.9)]"
-                : "border-[#ff0000]/20 hover:border-[#ff0000]/60 scale-100"
-            }
-          `}
-          title="프로필 선택"
-        >
-          <img
-            src={profileImageSrc}
-            alt="profile"
-            className="w-[90%] h-[90%] rounded-full object-cover"
-            draggable={false}
-          />
+    <div className="w-full h-full flex justify-center">
+      <div className="flex items-start gap-[65px]">
+        {/* =====================
+          왼쪽 : 프로필 이미지
+        ===================== */}
+        <div className="flex items-center justify-center h-full">
+          <div
+            onClick={openProfileModal}
+            className={`
+              group relative cursor-pointer
+              transition-all duration-300 ease-out
+              w-[220px] h-[220px]
+              rounded-none
+              flex items-center justify-center overflow-hidden
+
+              hover:-translate-y-[6px]
+              hover:shadow-[0_25px_40px_rgba(255,0,0,0.20)]
+              hover:border-2
+
+              ${
+                selectedId === profile_image_id
+                  ? "border-[#ff0000] scale-110 shadow-[0_0_30px_rgba(255,0,0,0.65)]"
+                  : "border-[#ff0000]/20 hover:border-[#ff0000]/70"
+              }
+            `}
+          >
+            <img
+              src={profileImageSrc}
+              alt="profile"
+              className="w-[90%] h-[90%] rounded-none object-cover"
+              draggable={false}
+            />
+
+            {/* Hover Edit Overlay */}
+            <div
+              className="
+                pointer-events-none
+                absolute inset-0
+                rounded-none
+                bg-black/80
+                flex items-center justify-center
+                opacity-0
+                transition-opacity duration-300
+                group-hover:opacity-100
+              "
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#ff0000"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-[52px] h-[52px] drop-shadow-[0_0_12px_rgba(255,0,0,0.70)]"
+              >
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        {/* =====================
+          오른쪽 : 나머지 영역
+        ===================== */}
+        <div className="flex flex-col items-center justify-center h-full gap-[20px]">
+          {/* 닉네임 영역 */}
+          <div className="flex items-center gap-[20px]">
+            {!isEditingNickname ? (
+              <div
+                className={`
+                  w-[260px] h-[55px] !pl-[12px]
+                  flex items-center
+                  text-[#fff0f0] text-[26px]
+                  font-['Orbitron',sans-serif]
+                  tracking-wide
+                  ${inputBgStyle}
+                `}
+              >
+                {nickname}
+              </div>
+            ) : (
+              <input
+                value={draftNickname}
+                onChange={(e) => setDraftNickname(e.target.value)}
+                className={`
+                  w-[260px] h-[55px] !pl-[12px]
+                  flex items-center
+                  text-[#fff0f0] text-[26px]
+                  font-['Orbitron',sans-serif]
+                  tracking-wide
+                  ${inputBgStyle}
+                `}
+                autoFocus
+              />
+            )}
+
+            {!isEditingNickname ? (
+              <button
+                onClick={onNicknameEditStart}
+                className={changebuttonStyle}
+              >
+                변경
+              </button>
+            ) : (
+              <div className="flex gap-[10px]">
+                <button
+                  onClick={onNicknameEditSubmit}
+                  className={editButtonStyle}
+                >
+                  변경
+                </button>
+                <button
+                  onClick={onNicknameEditCancel}
+                  className={editButtonStyle}
+                >
+                  취소
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 전적/통계 */}
+          <div
+            className={`
+              relative overflow-hidden
+              w-[430px] h-[250px]
+              flex flex-col items-center justify-center gap-[20px]
+              ${inputBgStyle}
+            `}
+          >
+            {/* 스캔라인 오버레이 */}
+            <div
+              className="
+                pointer-events-none
+                absolute inset-0
+                opacity-30
+                bg-[repeating-linear-gradient(to_bottom,transparent_0px,transparent_2px,rgba(0,0,0,0.30)_3px,rgba(0,0,0,0.40)_4px)]
+              "
+            />
+            <div
+              className="
+                pointer-events-none
+                absolute inset-0
+                opacity-40
+                bg-[linear-gradient(to_right,rgba(255,0,0,0.05),transparent)]
+              "
+            />
+
+            <div className="relative z-[1] flex items-center justify-center gap-[57px]">
+              <span className={statRowTextStyle}>Total Game :</span>
+              <span className={statValueTextStyle}>{total_games}</span>
+            </div>
+
+            <div className="relative z-[1] flex items-center justify-center gap-[70px]">
+              <span className={statRowTextStyle}>Alien Wins :</span>
+              <span className={statValueTextStyle}>{wins_alien}</span>
+            </div>
+
+            <div className="relative z-[1] flex items-center justify-center gap-[40px]">
+              <span className={statRowTextStyle}>Human Wins :</span>
+              <span className={statValueTextStyle}>{wins_human}</span>
+            </div>
+          </div>
+
+          {/* 하단 버튼 */}
+          <div className="flex gap-[30px]">
+            <button onClick={onPasswordChange} className={buttonStyle}>
+              비밀번호변경
+            </button>
+            <button onClick={goToMain} className={buttonStyle}>
+              돌아가기
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* 프로필 모달 */}
+      {/* 모달들 */}
       {isProfileModalOpen && (
         <SelectProfileModal
-          isOpen={isProfileModalOpen}
+          isOpen
           onClose={closeProfileModal}
           profileImages={profileImages}
           selectedId={selectedId}
@@ -317,142 +508,16 @@ export default function MypageForm() {
         />
       )}
 
-      {/* 비밀번호 변경 모달 */}
       {isChangePwdModalOpen && (
         <ChangePwdModal
-          isOpen={isChangePwdModalOpen}
+          isOpen
           onClose={closeChangePwdModal}
           onSubmit={async (data) => {
-            try {
-              await userService.changePassword(data.password);
-              console.log("비밀번호가 변경되었습니다.");
-              closeChangePwdModal();
-            } catch (error) {
-              console.error("비밀번호 변경 실패:", error);
-              alert("비밀번호 변경에 실패했습니다.");
-            }
+            await userService.changePassword(data.password);
+            closeChangePwdModal();
           }}
         />
       )}
-
-      {/* 회원 탈퇴 모달 */}
-      {isUserExitModalOpen && (
-        <UserExitModal
-          isOpen={isUserExitModalOpen}
-          onClose={closeUserExitModal}
-          onConfirm={async () => {
-            try {
-              await userService.withdrawUser();
-              console.log(`회원탈퇴가 완료되었습니다.`);
-
-              // 토큰 제거 및 로그인 페이지로 이동
-              sessionStorage.removeItem("access_token");
-              window.location.href = "/login";
-            } catch (error) {
-              console.error("회원 탈퇴 실패:", error);
-              alert("회원 탈퇴에 실패했습니다.");
-            }
-          }}
-        />
-      )}
-
-      {/* 닉네임 영역 */}
-      <div className="flex items-center justify-center w-full gap-[20px] mb-8">
-        {!isEditingNickname ? (
-          <div
-            className={`${inputWidthStyle} w-[447.39px] h-[55px] px-[15px] text-white text-[28px] ${inputBgStyle} border-2 rounded-[10px] flex items-center`}
-          >
-            {nickname}
-          </div>
-        ) : (
-          <input
-            value={draftNickname}
-            onChange={(e) => setDraftNickname(e.target.value)}
-            className={`${inputWidthStyle} w-[320px] md:w-[435px] h-[55px] px-[15px] text-white text-[28px] ${inputBgStyle} border-2 rounded-[10px] flex items-center`}
-            autoFocus
-          />
-        )}
-
-        {!isEditingNickname ? (
-          <button onClick={onNicknameEditStart} className={buttonStyle}>
-            닉네임 변경
-          </button>
-        ) : (
-          <div className="flex items-center gap-[14px]">
-            <button onClick={onNicknameEditSubmit} className={editButtonStyle}>
-              변경하기
-            </button>
-            <button onClick={onNicknameEditCancel} className={editButtonStyle}>
-              취소
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* 전적/통계 */}
-      <div className="flex items-start justify-center w-full gap-[20px] mb-10">
-        <div
-          className={`${inputWidthStyle} w-[750px] h-[280px] ${inputBgStyle} border-2 rounded-[10px] pl-43`}
-        >
-          <div className="flex items-center gap-[25px] !ml-35">
-            <img
-              src={aiImg}
-              alt="ai"
-              className="w-[90px] h-[90px] object-contain"
-              draggable={false}
-            />
-            <span className={statRowTextStyle}>Total Game :</span>
-            <span className={statValueTextStyle}>{total_games}</span>
-          </div>
-
-          <div className="flex items-center gap-[25px] !ml-35">
-            {/* /src/assets/... 대신 번들 경로(getProfileImageById) 사용 */}
-            <img
-              src={statAlienSrc}
-              alt="alien"
-              className="w-[90px] h-[90px] object-contain"
-              draggable={false}
-            />
-            <span className={statRowTextStyle}>Alien Wins :</span>
-            <span className={statValueTextStyle}>{wins_alien}</span>
-          </div>
-
-          <div className="flex items-center gap-[25px] !ml-35">
-            <img
-              src={statHumanSrc}
-              alt="researcher"
-              className="w-[90px] h-[90px] object-contain"
-              draggable={false}
-            />
-            <span className={statRowTextStyle}>Human Wins :</span>
-            <span className={statValueTextStyle}>{wins_human}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 하단 버튼 */}
-      <div className="flex items-center justify-center w-full gap-[30px]">
-        <button onClick={onPasswordChange} className={buttonStyle}>
-          비밀번호변경
-        </button>
-
-        <button onClick={goToMain} className={buttonStyle}>
-          돌아가기
-        </button>
-      </div>
-      
-      <div className="flex items-center justify-center w-full !-mt-2">
-        <button 
-          onClick={onWithdraw}
-          className="
-            text-white/40 text-[14px] font-normal
-            hover:text-white/70 hover:underline
-            transition-all duration-200
-          "
-        >
-          회원탈퇴
-        </button>
-      </div>
     </div>
   );
 }

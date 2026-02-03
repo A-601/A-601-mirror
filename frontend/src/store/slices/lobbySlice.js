@@ -1,229 +1,305 @@
 // src/store/slices/lobbySlice.js
 
-const STAGES = ['lobby', 'role', 'morning', 'night', 'ai', 'pirate', 'result', 'ending']
+// ✅ 프로젝트에서 이미 쓰는 STAGES가 있다면 그대로 두고 아래 항목만 추가하면 됨.
+const STAGES = [
+  "lobby",
+  "role",
+  "morning",
+  "night",
+  "ai",
+  "waiting", // ✅ JUDGMENT 대기
+  "judgment", // ✅ AI_RESULT 결과
+  "pirate",
+  "result",
+  "ending",
+];
 
+// ✅✅ 중요:
+// store/index.js 에서 `import { createLobbySlice } from "./slices/lobbySlice";` 를 쓰고 있으므로
+// 이 파일은 반드시 `createLobbySlice` named export 를 제공해야 함.
 export const createLobbySlice = (set, get) => ({
-  // ==========================
-  // State
-  // ==========================
+  // =========================
+  // Base Lobby/Game State
+  // =========================
   roomInfo: {
     hostId: null,
-    title: '',
+    title: "",
     currentUsers: 0,
     maxUsers: 8,
-    status: 'WAITING',
+    status: "WAITING",
   },
 
   userList: [],
-
+  myInfo: null,
   myUserId: null,
+
+  // =========================
+  // Connection / Chat
+  // =========================
+  isConnected: false,
+  isConnecting: false,
+  messages: [],
+  error: null,
+
+  // =========================
+  // Game state
+  // =========================
+  isGameStarted: false,
   myRole: null,
+
+  // ✅ ALIEN일 때 다른 ALIEN userId(서버 GAME_START.another)
   anotherAlien: null,
 
-  isGameStarted: false,
-  currentStage: 'lobby',
-  currentTurn: 1, // ⭐ 현재 턴 수 (day)
+  currentStage: "lobby",
+  currentTurn: 1,
 
-  // ✅ GAME_PHASE duration(ms) → Timer seconds
+  // Timer
   phaseSeconds: 60,
-  timerEndMs: null, // ✅ 서버 타이머 종료 시간 (timestamp)
+  timerEndMs: null,
 
-  // ✅ Roll 인트로(5초) 게이트용
+  // intro / pending
   isIntroRoleShowing: false,
   pendingStage: null,
 
-  // ✅ PirateResult 표시용
+  // Pirate (결과/타겟)
   pirateTargetUserId: null,
   pirateTargetName: null,
 
-  // ✅ NightResult 표시용 (night 끝나고 10초 결과 화면)
+  // Night result
   nightResultScenario: null,
   nightResultReason: null,
   nightResultUserId: null,
   nightResultUserName: null,
 
-  // ✅ GAME_OVER(Ending) 표시용
+  // AI pick highlight
+  alienPickTargetUserId: null,
+
+  // Death list
+  deadUserIds: [],
+
+  // ✅ AI_RESULT 저장 (ResultAi에서 표시)
+  judgeResult: null,
+
+  // Game over
   gameOverWinnerTeam: null,
   gameOverUserList: [],
 
-  // ✅ ALIEN_PICK 하이라이트용 (개인 메시지로 옴)
-  alienPickTargetUserId: null,
+  // =========================
+  // Setters
+  // =========================
 
-  isConnected: false,
-  isConnecting: false,
-  error: null,
-
-  messages: [],
-
-  // ==========================
-  // Actions
-  // ==========================
-  setRoomInfo: (partial) => {
-    set((state) => ({
-      roomInfo: {
-        ...state.roomInfo,
-        ...(partial ?? {}),
-      },
-    }))
+  // ✅ merge로 안전하게 (HOST_CHANGED 같은 부분 업데이트 대응)
+  setRoomInfo: (roomInfo) => {
+    const prev = get().roomInfo || {};
+    const next =
+      roomInfo && typeof roomInfo === "object"
+        ? { ...prev, ...roomInfo }
+        : prev;
+    set({ roomInfo: next });
   },
 
-  updateRoomStatus: (data) => {
+  setUserList: (userList) =>
+    set({ userList: Array.isArray(userList) ? userList : [] }),
+  setMyInfo: (myInfo) => set({ myInfo: myInfo ?? null }),
+
+  // ✅✅ myUserId는 sessionStorage에도 저장(재접속/새로고침 안정)
+  setMyUserId: (myUserId) => {
+    const v = String(myUserId ?? "").trim();
+    if (v) sessionStorage.setItem("userId", v);
+    set({ myUserId: v || null });
+  },
+
+  setConnected: (v) => set({ isConnected: Boolean(v) }),
+  setConnecting: (v) => set({ isConnecting: Boolean(v) }),
+  setError: (err) => set({ error: err ?? null }),
+
+  addMessage: (msg) => set({ messages: [...(get().messages || []), msg] }),
+  clearMessages: () => set({ messages: [] }),
+
+  // ✅ 호환: lobby.service.js 에서 addChatMessage를 호출하는 경우가 있어서 alias 제공
+  addChatMessage: (msg) => set({ messages: [...(get().messages || []), msg] }),
+
+  setStage: (stage) => {
+    const next = STAGES.includes(stage) ? stage : "lobby";
+    sessionStorage.setItem("stage", next);
+    set({ currentStage: next });
+  },
+
+  setPendingStage: (stage) => set({ pendingStage: stage ?? null }),
+
+  setCurrentTurn: (turn) => {
+    const t = Number(turn);
+    if (Number.isFinite(t) && t >= 1) {
+      sessionStorage.setItem("currentTurn", String(t));
+      set({ currentTurn: t });
+    }
+  },
+
+  setPhaseSeconds: (seconds) => {
+    const s = Number(seconds);
+    if (!Number.isFinite(s) || s <= 0) return;
+    set({ phaseSeconds: Math.max(1, Math.floor(s)) });
+  },
+
+  setTimerEndMs: (ms) => {
+    const v = Number(ms);
+    if (!Number.isFinite(v) || v <= 0) {
+      set({ timerEndMs: null });
+      return;
+    }
+    set({ timerEndMs: v });
+  },
+
+  setIntroRoleShowing: (v) => set({ isIntroRoleShowing: Boolean(v) }),
+
+  setMyRole: (role) => {
+    const r = role ? String(role) : null;
+    sessionStorage.setItem("role", r ?? "");
+    set({ myRole: r });
+  },
+
+  setAnotherAlien: (userId) => {
+    const uid = userId ? String(userId).trim() : "";
+    sessionStorage.setItem("anotherAlien", uid);
+    set({ anotherAlien: uid || null });
+  },
+
+  setAlienPickTargetUserId: (uid) =>
+    set({ alienPickTargetUserId: uid ?? null }),
+
+  addDeadUserId: (uid) => {
+    const id = String(uid ?? "").trim();
+    if (!id) return;
+    const prev = get().deadUserIds || [];
+    if (prev.includes(id)) return;
+    set({ deadUserIds: [...prev, id] });
+  },
+
+  setJudgeResult: (payload) => set({ judgeResult: payload ?? null }),
+
+setPirateResult: ({ userId } = {}) => {
+    // 현재 스토어의 userList에서 해당 userId를 가진 사용자 객체 찾기
+    const state = get();
+    const targetUser = (state.userList || []).find(
+      (u) => String(u.userId ?? u.id) === String(userId)
+    );
+
+    // 찾은 사용자의 닉네임 추출 (다양한 필드명 대응)
+    const targetName = targetUser?.nickname || targetUser?.nickName || targetUser?.name || null;
+
     set({
-      roomInfo: {
-        hostId: data.hostId,
-        title: data.title,
-        currentUsers: data.currentUsers,
-        maxUsers: data.maxUsers,
-        status: data.status,
-      },
-      userList: data.userList || [],
-    })
+      pirateTargetUserId: userId ?? null,
+      pirateTargetName: targetName,
+    });
   },
 
-  // ✅ GAME_START(개인) → role 저장 + stage=role
-  setGameStarted: (data) => {
-    const role = data?.role ?? null
-    const another = data?.another || null
+  clearPirateResult: () =>
+    set({
+      pirateTargetUserId: null,
+      pirateTargetName: null,
+    }),
 
-    sessionStorage.setItem('role', role ?? '')
-    sessionStorage.setItem('stage', 'role')
+  // =========================
+  // ✅✅ COMPAT: GAME_STATUS handler
+  // =========================
+  updateRoomStatus: (data) => {
+    if (!data || typeof data !== "object") return;
+
+    const prev = get().roomInfo || {};
+
+    const currentUsers = Number(data.currentUsers);
+    const maxUsers = Number(data.maxUsers);
+
+    const nextRoomInfo = {
+      ...prev,
+      hostId: data.hostId ?? prev.hostId ?? null,
+      title: data.title ?? prev.title ?? "",
+      currentUsers: Number.isFinite(currentUsers)
+        ? currentUsers
+        : (prev.currentUsers ?? 0),
+      maxUsers: Number.isFinite(maxUsers) ? maxUsers : (prev.maxUsers ?? 8),
+      status: data.status ?? prev.status ?? "WAITING",
+    };
+
+    set({
+      roomInfo: nextRoomInfo,
+      userList: Array.isArray(data.userList)
+        ? data.userList
+        : get().userList || [],
+    });
+  },
+
+  // =========================
+  // GAME_START handler
+  // =========================
+  setGameStarted: (data) => {
+    const role = data?.role ?? null;
+    const another = String(data?.another ?? "").trim();
+
+    sessionStorage.setItem("role", role ?? "");
+    sessionStorage.setItem("stage", "role");
+    sessionStorage.setItem("anotherAlien", another ?? "");
 
     set({
       isGameStarted: true,
       myRole: role,
-      anotherAlien: another,
-      currentStage: 'role',
+      anotherAlien: another || null,
+      currentStage: "role",
 
       isIntroRoleShowing: true,
       pendingStage: null,
 
       alienPickTargetUserId: null,
+      deadUserIds: [],
+
+      pirateTargetUserId: null,
+      pirateTargetName: null,
 
       nightResultScenario: null,
       nightResultReason: null,
       nightResultUserId: null,
       nightResultUserName: null,
+
+      judgeResult: null,
 
       gameOverWinnerTeam: null,
       gameOverUserList: [],
-    })
+    });
   },
 
-  setStage: (stage) => {
-    const next = String(stage ?? '').trim()
-    if (!STAGES.includes(next)) return
-    sessionStorage.setItem('stage', next)
-    set({ currentStage: next })
-  },
-
-  setPhaseSeconds: (sec) => {
-    const n = Number(sec)
-    if (!Number.isFinite(n)) return
-    set({ phaseSeconds: Math.max(1, Math.floor(n)) })
-  },
-
-  setTimerEndMs: (ms) => {
-    const n = Number(ms)
-    if (!Number.isFinite(n)) return
-    set({ timerEndMs: n })
-  },
-
-  // ⭐ 턴 수 설정
-  setCurrentTurn: (turn) => {
-    const n = Number(turn)
-    if (!Number.isFinite(n) || n < 1) return
-    set({ currentTurn: Math.floor(n) })
-    sessionStorage.setItem('currentTurn', String(Math.floor(n)))
-  },
-
-  setPendingStage: (stage) => {
-    const next = String(stage ?? '').trim()
-    if (!STAGES.includes(next)) return
-    set({ pendingStage: next })
-  },
-
-  finishIntroRole: () =>
-    set({
-      isIntroRoleShowing: false,
-      pendingStage: null,
-    }),
-
-  // ✅ PLAYER_DEATH(PIRATEKILL)
-  startPirateResult: ({ targetUserId, targetName }) => {
-    const tid = String(targetUserId ?? '').trim()
-    const tname = String(targetName ?? '').trim() || '누군가'
-
-    set({
-      pirateTargetUserId: tid || null,
-      pirateTargetName: tname,
-      currentStage: 'pirate',
-    })
-  },
-
-  completePirateResult: () => {
-    const s = get()
-    const next = s.pendingStage || 'night'
-
-    set({
-      currentStage: next,
-      pendingStage: null,
-      pirateTargetUserId: null,
-      pirateTargetName: null,
-    })
-  },
-
-  // ✅ 밤 결과
-  startNightResult: ({ scenario, reason, userId, userName }) => {
-    set({
-      nightResultScenario: String(scenario ?? '').trim() || null,
-      nightResultReason: reason != null ? String(reason) : null,
-      nightResultUserId: userId != null ? String(userId) : null,
-      nightResultUserName: String(userName ?? '').trim() || null,
-      currentStage: 'result',
-    })
-  },
-
-  completeNightResult: () => {
-    const s = get()
-    const next = s.pendingStage || 'morning'
-
-    set({
-      currentStage: next,
-      pendingStage: null,
-
-      nightResultScenario: null,
-      nightResultReason: null,
-      nightResultUserId: null,
-      nightResultUserName: null,
-    })
-  },
-
-  // ✅ GAME_OVER → ending
+  // =========================
+  // Ending
+  // =========================
   startEnding: ({ winnerTeam, userList }) => {
+    sessionStorage.setItem("stage", "ending");
     set({
-      gameOverWinnerTeam: String(winnerTeam ?? '').trim() || null,
+      currentStage: "ending",
+      gameOverWinnerTeam: winnerTeam ?? null,
       gameOverUserList: Array.isArray(userList) ? userList : [],
-      currentStage: 'ending',
-    })
-    sessionStorage.setItem('stage', 'ending')
+    });
   },
 
-  // ✅ (핵심) 7초 후 ending 종료 → lobby (게임 상태를 확실히 초기화)
+  // ✅ 7초 후 호출: lobby로 돌아가며 “게임 내부 정보” 정리
   completeEnding: () => {
-    sessionStorage.removeItem('role')
-    sessionStorage.setItem('stage', 'lobby')
+    sessionStorage.removeItem("role");
+    sessionStorage.removeItem("currentTurn");
+    sessionStorage.removeItem("anotherAlien");
+    sessionStorage.setItem("stage", "lobby");
 
     set({
-      currentStage: 'lobby',
+      currentStage: "lobby",
       isGameStarted: false,
 
-      // ✅ 게임 관련 상태 싹 초기화 (morning 튐 방지)
       myRole: null,
       anotherAlien: null,
       isIntroRoleShowing: false,
       pendingStage: null,
 
-      // ✅ 결과/타겟/엔딩 데이터 정리
+      currentTurn: 1,
+
+      phaseSeconds: 60,
+      timerEndMs: null,
+
       pirateTargetUserId: null,
       pirateTargetName: null,
 
@@ -232,47 +308,38 @@ export const createLobbySlice = (set, get) => ({
       nightResultUserId: null,
       nightResultUserName: null,
 
+      alienPickTargetUserId: null,
+      deadUserIds: [],
+
+      judgeResult: null,
+
       gameOverWinnerTeam: null,
       gameOverUserList: [],
-
-      alienPickTargetUserId: null,
-    })
+    });
   },
 
-  setAlienPickTarget: (targetUserId) => {
-    const tid = String(targetUserId ?? '').trim()
-    set({ alienPickTargetUserId: tid || null })
-  },
-
-  clearAlienPickTarget: () => set({ alienPickTargetUserId: null }),
-
-  addChatMessage: (message) => {
-    set((state) => ({
-      messages: [...state.messages.slice(-99), message],
-    }))
-  },
-
-  setMyUserId: (userId) => {
-    if (userId) sessionStorage.setItem('userId', userId)
-    set({ myUserId: userId })
-  },
-
-  setConnecting: () => set({ isConnecting: true, error: null }),
-  setConnected: () => set({ isConnected: true, isConnecting: false }),
-  setDisconnected: () => set({ isConnected: false, isConnecting: false }),
-  setError: (error) => set({ error, isConnecting: false }),
-
+  // =========================
+  // Session Restore
+  // =========================
   restoreFromSession: () => {
-    const userId = sessionStorage.getItem('userId')
-    const role = sessionStorage.getItem('role') || null
-    const stage = sessionStorage.getItem('stage') || 'lobby'
-    const turn = sessionStorage.getItem('currentTurn')
+    const userId = sessionStorage.getItem("userId");
+    const role = sessionStorage.getItem("role") || null;
+    const stageRaw = sessionStorage.getItem("stage") || "lobby";
+    const turn = sessionStorage.getItem("currentTurn");
+    const anotherAlien = sessionStorage.getItem("anotherAlien") || null;
+
+    // ✅ role이 없는데 stage만 남아있으면 로비로 정리
+    const stage = role ? stageRaw : "lobby";
 
     set({
       myUserId: userId || null,
+
       myRole: role,
-      currentStage: STAGES.includes(stage) ? stage : 'lobby',
+      anotherAlien: anotherAlien || null,
+
+      currentStage: STAGES.includes(stage) ? stage : "lobby",
       currentTurn: turn ? parseInt(turn, 10) : 1,
+
       isGameStarted: Boolean(role),
 
       isIntroRoleShowing: false,
@@ -286,26 +353,60 @@ export const createLobbySlice = (set, get) => ({
       nightResultUserId: null,
       nightResultUserName: null,
 
+      alienPickTargetUserId: null,
+      deadUserIds: [],
+
+      judgeResult: null,
+
       gameOverWinnerTeam: null,
       gameOverUserList: [],
-
-      alienPickTargetUserId: null,
-    })
+    });
   },
 
+  // =========================
+  // Night Result helpers
+  // =========================
+  setNightResult: ({ scenario, reason, userId, userName } = {}) =>
+    set({
+      nightResultScenario: scenario ?? null,
+      nightResultReason: reason ?? null,
+      nightResultUserId: userId ?? null,
+      nightResultUserName: userName ?? null,
+    }),
+
+  clearNightResult: () =>
+    set({
+      nightResultScenario: null,
+      nightResultReason: null,
+      nightResultUserId: null,
+      nightResultUserName: null,
+    }),
+
+  // =========================
+  // Hard Reset (방 나가기 등)
+  // =========================
   resetLobby: () => {
-    sessionStorage.removeItem('role')
-    sessionStorage.removeItem('stage')
-    sessionStorage.removeItem('currentTurn')
-    sessionStorage.setItem('stage', 'lobby')
+    sessionStorage.removeItem("role");
+    sessionStorage.removeItem("stage");
+    sessionStorage.removeItem("currentTurn");
+    sessionStorage.removeItem("anotherAlien");
+    sessionStorage.setItem("stage", "lobby");
 
     set({
-      roomInfo: { hostId: null, title: '', currentUsers: 0, maxUsers: 8, status: 'WAITING' },
+      roomInfo: {
+        hostId: null,
+        title: "",
+        currentUsers: 0,
+        maxUsers: 8,
+        status: "WAITING",
+      },
       userList: [],
+      myInfo: null,
+
       myRole: null,
       anotherAlien: null,
       isGameStarted: false,
-      currentStage: 'lobby',
+      currentStage: "lobby",
       currentTurn: 1,
 
       phaseSeconds: 60,
@@ -321,15 +422,21 @@ export const createLobbySlice = (set, get) => ({
       nightResultUserId: null,
       nightResultUserName: null,
 
+      alienPickTargetUserId: null,
+      deadUserIds: [],
+
+      judgeResult: null,
+
       gameOverWinnerTeam: null,
       gameOverUserList: [],
-
-      alienPickTargetUserId: null,
 
       isConnected: false,
       isConnecting: false,
       messages: [],
       error: null,
-    })
+    });
   },
-})
+});
+
+// (선택) 과거 코드 호환용
+export const lobbySlice = createLobbySlice;
