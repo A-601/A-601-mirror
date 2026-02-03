@@ -170,7 +170,7 @@ export default function GameMain() {
             </div>
 
             {/* 방 목록 컨테이너 */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar" style={{ position: 'relative' }}>
+            <div className="flex-1" style={{ position: 'relative', overflow: 'hidden' }}>
               <RoomListContainer
                 searchKeyword={searchKeyword}
                 refreshKey={refreshKey}
