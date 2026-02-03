@@ -2,7 +2,7 @@ export default function logoutModal({ isOpen, onClose, onConfirm }) {
   if (!isOpen) return null;
 
   const buttonStyle = `
-    w-[140px] h-[44px] rounded-[6px]
+    w-[140px] h-[44px]
     border-2 border-[#ff0000]
     text-[#fff0f0] text-[18px] font-black tracking-wide
     bg-[linear-gradient(to_bottom,#550000,#220000)]
@@ -27,12 +27,16 @@ export default function logoutModal({ isOpen, onClose, onConfirm }) {
         className="
           relative
           bg-[#1a1010]
-          rounded-[10px]
           border-[3px] border-[#331111]
           shadow-[inset_0_0_40px_rgba(0,0,0,0.85),0_0_30px_rgba(255,0,0,0.25)]
-          flex flex-col items-center justify-center
+          flex flex-col items-center
+          pt-[40px] pb-[25px]
         "
-        style={{ width: "380px", height: "200px" }}
+        style={{
+          width: "380px",
+          height: "200px",
+          borderImage: 'linear-gradient(to bottom right, #662222, #220505, #662222) 1',
+        }}
       >
         {/* scanline 효과 */}
         <div
@@ -82,7 +86,7 @@ export default function logoutModal({ isOpen, onClose, onConfirm }) {
         </div>
 
         {/* 확인 버튼 */}
-        <div className="mb-[20px] z-10">
+        <div className="z-10 translate-y-[-10px]">
           <button onClick={onConfirm} className={buttonStyle}>
             네
           </button>

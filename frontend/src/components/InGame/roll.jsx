@@ -1,5 +1,5 @@
 // src/components/InGame/roll.jsx
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const ROLE_MAP = {
   ALIEN: {
@@ -73,6 +73,46 @@ export default function Roll({ roleType = "HUMAN", onClose, theme = "red" }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
+  /* =========================================================
+     ✅ MorningStage와 동일한 “고정 캔버스 + scale” 반응형
+     - 기존 terminal(507x601)을 "원본 캔버스"로 두고
+       overlay 안에서 scale로만 줄임
+     ========================================================= */
+  const BASE_W = 507;
+  const BASE_H = 601;
+  const FIXED_PADDING = 18; // 기존 overlay padding과 동일하게 유지
+  const MIN_SCALE = 0.6;
+
+  const overlayRef = useRef(null);
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    const el = overlayRef.current;
+    if (!el) return;
+
+    const ro = new ResizeObserver((entries) => {
+      const cr = entries[0]?.contentRect;
+      if (!cr) return;
+
+      const w = cr.width;
+      const h = cr.height;
+
+      const availW = Math.max(0, w - FIXED_PADDING * 2);
+      const availH = Math.max(0, h - FIXED_PADDING * 2);
+
+      const sByW = availW / BASE_W;
+      const sByH = availH / BASE_H;
+
+      const raw = Math.min(sByW, sByH, 1);
+      const next = Math.max(raw, MIN_SCALE);
+
+      setScale((prev) => (Math.abs(prev - next) < 0.001 ? prev : next));
+    });
+
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   return (
     <>
       <style>{`
@@ -80,10 +120,16 @@ export default function Roll({ roleType = "HUMAN", onClose, theme = "red" }) {
           position: fixed;
           inset: 0;
           z-index: 9999;
+
+          /* ✅ 기존 유지 */
           display: flex;
           align-items: center;
           justify-content: center;
-          padding: 18px;
+
+          padding: ${FIXED_PADDING}px;
+
+          /* ✅ overlay 자체는 절대 스크롤 안 생기게 */
+          overflow: hidden;
         }
 
         .a601-roll-backdrop{
@@ -99,12 +145,27 @@ export default function Roll({ roleType = "HUMAN", onClose, theme = "red" }) {
           backdrop-filter: blur(10px);
         }
 
+        /* ✅✅ MorningStage처럼: scale된 점유영역(중앙정렬용 sizer) */
+        .a601-roll-sizer{
+          width: calc(${BASE_W}px * var(--roll-scale, 1));
+          height: calc(${BASE_H}px * var(--roll-scale, 1));
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          position: relative;
+          z-index: 10;
+          pointer-events: auto;
+        }
+
+        /* ✅ "원본 캔버스(507x601)" 자체는 고정 크기 */
         .a601-roll-terminal{
           position: relative;
-          width: 507px;
-          max-width: calc(100vw - 36px);
-          height: 601px;
-          max-height: calc(100vh - 36px);
+          width: ${BASE_W}px;
+          height: ${BASE_H}px;
+
+          /* ✅ 핵심: 안의 모든 요소는 스케일로만 줄어든다 */
+          transform: scale(var(--roll-scale, 1));
+          transform-origin: center center;
 
           background: ${
             isMorning
@@ -142,6 +203,10 @@ export default function Roll({ roleType = "HUMAN", onClose, theme = "red" }) {
           display: flex;
           flex-direction: column;
           gap: 14px;
+
+          /* ✅ 기존의 max-width/height로 레이아웃 바뀌는 것 방지 */
+          max-width: none;
+          max-height: none;
         }
 
         .a601-roll-terminal::before,
@@ -369,61 +434,69 @@ export default function Roll({ roleType = "HUMAN", onClose, theme = "red" }) {
           font-family: "Noto Sans KR", sans-serif;
         }
 
+        /* ✅ 기존 mobile media는 "레이아웃 변경"이라서 제거/무력화.
+           스케일로만 처리해야 MorningStage처럼 일관됨.
+           (원하면 아래를 완전히 지워도 됨) */
         @media (max-width: 520px){
           .a601-roll-terminal{
-            width: calc(100vw - 36px);
-            height: auto;
+            width: ${BASE_W}px;
+            height: ${BASE_H}px;
           }
-          .a601-roll-roleName{ font-size: 34px; }
-          .a601-roll-imageFrame{ width: 170px; height: 245px; }
+          .a601-roll-roleName{ font-size: 40px; }
+          .a601-roll-imageFrame{ width: 180px; height: 200px; }
         }
       `}</style>
 
       <div
+        ref={overlayRef}
         className="a601-roll-overlay"
         role="dialog"
         aria-modal="true"
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) onClose?.();
         }}
+        style={{ ["--roll-scale"]: scale }}
       >
         <div className="a601-roll-backdrop" />
 
-        <div className="relative z-10 a601-roll-terminal">
-          <div className="a601-roll-header">
-            <h2 className="a601-roll-title">ROLE ASSIGNMENT</h2>
-            <button
-              type="button"
-              className="a601-roll-close"
-              onClick={onClose}
-              aria-label="닫기"
-            >
-              CLOSE
-            </button>
-          </div>
-
-          <div className="a601-roll-body">
-            <div className="a601-roll-role">
-              <div className="a601-roll-roleName">{role.name}</div>
-
-              <div className="a601-roll-imageFrame">
-                <img
-                  src={imageSrc}
-                  alt={role.name}
-                  className="a601-roll-image"
-                />
-              </div>
+        {/* ✅✅ scale 점유영역 + 원본 캔버스 */}
+        <div className="a601-roll-sizer">
+          <div className="a601-roll-terminal">
+            <div className="a601-roll-header">
+              <h2 className="a601-roll-title">ROLE ASSIGNMENT</h2>
+              <button
+                type="button"
+                className="a601-roll-close"
+                onClick={onClose}
+                aria-label="닫기"
+              >
+                CLOSE
+              </button>
             </div>
 
-            <div className="a601-roll-sections">
-              <div className="a601-roll-section">
-                <div className="a601-roll-sectionHead">[승리 조건]</div>
-                <div className="a601-roll-sectionText">{role.win}</div>
+            <div className="a601-roll-body">
+              <div className="a601-roll-role">
+                <div className="a601-roll-roleName">{role.name}</div>
+
+                <div className="a601-roll-imageFrame">
+                  <img
+                    src={imageSrc}
+                    alt={role.name}
+                    className="a601-roll-image"
+                  />
+                </div>
               </div>
 
-              <div className="a601-roll-section">
-                <div className="a601-roll-sectionHead">[능력]</div>
-                <div className="a601-roll-sectionText">{role.ability}</div>
+              <div className="a601-roll-sections">
+                <div className="a601-roll-section">
+                  <div className="a601-roll-sectionHead">[승리 조건]</div>
+                  <div className="a601-roll-sectionText">{role.win}</div>
+                </div>
+
+                <div className="a601-roll-section">
+                  <div className="a601-roll-sectionHead">[능력]</div>
+                  <div className="a601-roll-sectionText">{role.ability}</div>
+                </div>
               </div>
             </div>
           </div>

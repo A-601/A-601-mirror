@@ -45,22 +45,17 @@ export default function Ending() {
   const winnerTeam = useAppStore((s) => s.gameOverWinnerTeam);
   const gameOverUserList = useAppStore((s) => s.gameOverUserList);
 
-  // ✅ 결과 화면 종료(=다음 stage로 전환) 트리거
+  // ✅ 결과 화면 종료 트리거
   const completeEnding = useAppStore((s) => s.completeEnding);
 
   const winner = /alien/i.test(String(winnerTeam ?? "")) ? "alien" : "citizen";
 
-  // ✅ 1) 영상이 끝났는지
   const [videoDone, setVideoDone] = useState(false);
-
-  // ✅ 2) 결과 UI가 "최소 5초"는 보여졌는지
   const [resultMinShownDone, setResultMinShownDone] = useState(false);
 
   const exitTimerRef = useRef(null);
 
-  // =========================
-  // ✅ (추가) 영상 중 4초 뒤 자막(타이핑)
-  // =========================
+  // ✅ 영상 중 4초 뒤 자막(타이핑)
   const subtitleTimerRef = useRef(null);
   const typingTimerRef = useRef(null);
 
@@ -75,9 +70,48 @@ export default function Ending() {
   }, [winner]);
 
   const subtitleColor = useMemo(() => {
-    // ALIEN: 붉은 / HUMAN: 노랑-주황
     return winner === "alien" ? "#ff3333" : "#ffb020";
   }, [winner]);
+
+  /* =========================================================
+     ✅ Morning/Night 동일 반응형 (고정 캔버스 + scale)
+     - Ending은 fixed overlay 이므로: viewport(전체) → sizer → root(1280x760 고정) 구조로 감싼다.
+     - 기존 modalBoxClass(1200 제한)도 유지되는데, root 안에 들어가므로 전체가 축소/확대됨.
+     ========================================================= */
+  const BASE_W = 1280;
+  const BASE_H = 760;
+  const FIXED_PADDING = 30;
+  const MIN_SCALE = 0.6;
+
+  const stageRef = useRef(null);
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+
+    const ro = new ResizeObserver((entries) => {
+      const cr = entries[0]?.contentRect;
+      if (!cr) return;
+
+      const w = cr.width;
+      const h = cr.height;
+
+      const availW = Math.max(0, w - FIXED_PADDING * 2);
+      const availH = Math.max(0, h - FIXED_PADDING * 2);
+
+      const sByH = availH / BASE_H;
+      const sByW = availW / BASE_W;
+
+      const raw = Math.min(sByH, sByW, 1);
+      const next = Math.max(raw, MIN_SCALE);
+
+      setScale((prev) => (Math.abs(prev - next) < 0.001 ? prev : next));
+    });
+
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // 승리팀 바뀌면(새 게임 결과) 영상부터 다시 + 자막 상태도 리셋
   useEffect(() => {
@@ -102,14 +136,12 @@ export default function Ending() {
     }
   }, [winnerTeam]);
 
-  // 어떤 영상을 틀지
   const introVideoSrc = useMemo(() => {
     return winner === "alien" ? testAlien : testHuman;
   }, [winner]);
 
-  // ✅ 영상 시작될 때(=src 바뀔 때) 4초 타이머로 자막 등장
+  // ✅ 영상 시작될 때 4초 타이머로 자막 등장
   useEffect(() => {
-    // 결과 UI로 넘어간 상태면(=videoDone) 자막 필요 없음
     if (videoDone) return;
 
     setShowSubtitle(false);
@@ -131,7 +163,7 @@ export default function Ending() {
     };
   }, [introVideoSrc, videoDone]);
 
-  // ✅ 타이핑 애니메이션 (NightResultStage 방식)
+  // ✅ 타이핑 애니메이션
   useEffect(() => {
     if (!showSubtitle || !subtitleText) return;
 
@@ -217,13 +249,11 @@ export default function Ending() {
 
   const count = players.length;
 
-  // ✅ 영상 끝나면 무조건 결과 UI
   const showResultUI = videoDone;
 
-  // ✅ 결과 UI가 뜬 뒤 "최소 5초" 보장 후에 completeEnding() 호출
+  // ✅ 결과 UI가 뜬 뒤 "최소 5초" 보장 후 completeEnding() 호출
   useEffect(() => {
     if (!showResultUI) return;
-
     if (exitTimerRef.current) return;
 
     exitTimerRef.current = setTimeout(() => {
@@ -243,234 +273,289 @@ export default function Ending() {
     };
   }, [showResultUI, completeEnding]);
 
-  const modalBoxClass = `origin-center w-[95%] h-[85%] max-w-[1200px] rounded-xl overflow-hidden relative`;
+  const modalBoxClass =
+    "origin-center w-[95%] h-[85%] max-w-[1200px] rounded-xl overflow-hidden relative";
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center z-50">
-      {/* ✅ 배경은 항상 동일 */}
+    <div className="fixed inset-0 z-50">
+      <style>{`
+        /* ✅✅✅ 동일 패턴: overlay viewport */
+        .ending-viewport {
+          width: 100%;
+          height: 100%;
+          min-height: 0;
+          box-sizing: border-box;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          padding: ${FIXED_PADDING}px;
+          overflow: visible;
+          position: relative;
+        }
+
+        .ending-sizer {
+          width: calc(${BASE_W}px * var(--ending-scale, 1));
+          height: calc(${BASE_H}px * var(--ending-scale, 1));
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          position: relative;
+        }
+
+        .ending-root {
+          width: ${BASE_W}px;
+          height: ${BASE_H}px;
+
+          transform: scale(var(--ending-scale, 1));
+          transform-origin: center center;
+
+          display: flex;
+          align-items: center;
+          justify-content: center;
+
+          position: relative;
+          overflow: visible;
+        }
+      `}</style>
+
+      {/* ✅ 배경은 항상 동일(스케일 밖) */}
       <div className="absolute inset-0 bg-black" />
 
-      {/* ✅ 영상/결과UI 모두 같은 사이즈 박스에 넣음 */}
-      {!videoDone ? (
-        <div className={`${modalBoxClass} z-[60]`}>
-          <style>{`
-            @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;800&display=swap');
+      {/* ✅ viewport 기준(ResizeObserver) */}
+      <div
+        ref={stageRef}
+        className="ending-viewport"
+        style={{ ["--ending-scale"]: scale }}
+      >
+        <div className="ending-sizer">
+          <div className="ending-root">
+            {/* ✅ 영상/결과UI 모두 같은 사이즈 박스에 넣음 */}
+            {!videoDone ? (
+              <div className={`${modalBoxClass} z-[60]`}>
+                <style>{`
+                  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;800&display=swap');
 
-            @keyframes subtitleFadeIn {
-              from { opacity: 0; transform: translateY(10px); }
-              to { opacity: 1; transform: translateY(0); }
-            }
-            @keyframes blinkCaret {
-              from, to { border-color: transparent; }
-              50% { border-color: ${subtitleColor}; }
-            }
-          `}</style>
+                  @keyframes subtitleFadeIn {
+                    from { opacity: 0; transform: translateY(10px); }
+                    to { opacity: 1; transform: translateY(0); }
+                  }
+                  @keyframes blinkCaret {
+                    from, to { border-color: transparent; }
+                    50% { border-color: ${subtitleColor}; }
+                  }
+                `}</style>
 
-          <video
-            key={introVideoSrc}
-            src={introVideoSrc}
-            autoPlay
-            playsInline
-            onEnded={() => setVideoDone(true)}
-            onError={() => setVideoDone(true)}
-            className="w-full h-full object-cover"
-          />
+                <video
+                  key={introVideoSrc}
+                  src={introVideoSrc}
+                  autoPlay
+                  playsInline
+                  onEnded={() => setVideoDone(true)}
+                  onError={() => setVideoDone(true)}
+                  className="w-full h-full object-cover"
+                />
 
-          {/* ✅ 4초 뒤부터 나오는 하단 그라데이션(가독성) */}
-          {showSubtitle && (
-            <div
-              style={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: "34%",
-                background:
-                  "linear-gradient(to top, rgba(0,0,0,0.90) 0%, rgba(0,0,0,0.65) 45%, rgba(0,0,0,0) 100%)",
-                pointerEvents: "none",
-              }}
-            />
-          )}
+                {/* ✅ 4초 뒤부터 나오는 하단 그라데이션(가독성) */}
+                {showSubtitle && (
+                  <div
+                    style={{
+                      position: "absolute",
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: "34%",
+                      background:
+                        "linear-gradient(to top, rgba(0,0,0,0.90) 0%, rgba(0,0,0,0.65) 45%, rgba(0,0,0,0) 100%)",
+                      pointerEvents: "none",
+                    }}
+                  />
+                )}
 
-          {/* ✅ 4초 뒤부터 타이핑 자막 */}
-          {showSubtitle && (
-            <div
-              style={{
-                position: "absolute",
-                left: "50%",
-                bottom: "64px",
-                transform: "translateX(-50%)",
-                zIndex: 10,
-                textAlign: "center",
-                padding: "18px 28px",
-                pointerEvents: "none",
-                animation: "subtitleFadeIn 0.45s ease-out both",
-              }}
-            >
+                {/* ✅ 4초 뒤부터 타이핑 자막 */}
+                {showSubtitle && (
+                  <div
+                    style={{
+                      position: "absolute",
+                      left: "50%",
+                      bottom: "64px",
+                      transform: "translateX(-50%)",
+                      zIndex: 10,
+                      textAlign: "center",
+                      padding: "18px 28px",
+                      pointerEvents: "none",
+                      animation: "subtitleFadeIn 0.45s ease-out both",
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontFamily: "'Orbitron','Malgun Gothic',sans-serif",
+                        fontSize: "28px",
+                        fontWeight: 800,
+                        letterSpacing: "2px",
+                        whiteSpace: "nowrap",
+                        color: subtitleColor,
+                        textShadow:
+                          winner === "alien"
+                            ? "0 0 20px rgba(255,51,51,0.65), 0 2px 6px rgba(0,0,0,0.85)"
+                            : "0 0 20px rgba(255,176,32,0.55), 0 2px 6px rgba(0,0,0,0.85)",
+                        borderRight: subtitleTypingDone
+                          ? "none"
+                          : `3px solid ${subtitleColor}`,
+                        animation: subtitleTypingDone
+                          ? "none"
+                          : "blinkCaret 0.6s step-end infinite",
+                        paddingRight: subtitleTypingDone ? 0 : 8,
+                      }}
+                    >
+                      {displayedSubtitle}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
               <div
+                className={`${modalBoxClass} z-[60] p-10 text-white text-center flex flex-col justify-center ${
+                  winner === "alien" ? "modal-alien" : "modal-human"
+                }`}
+                onClick={(e) => e.stopPropagation()}
                 style={{
-                  fontFamily: "'Orbitron','Malgun Gothic',sans-serif",
-                  fontSize: "28px",
-                  fontWeight: 800,
-                  letterSpacing: "2px",
-                  whiteSpace: "nowrap",
-                  color: subtitleColor,
-                  textShadow:
-                    winner === "alien"
-                      ? "0 0 20px rgba(255,51,51,0.65), 0 2px 6px rgba(0,0,0,0.85)"
-                      : "0 0 20px rgba(255,176,32,0.55), 0 2px 6px rgba(0,0,0,0.85)",
-                  borderRight: subtitleTypingDone
-                    ? "none"
-                    : `3px solid ${subtitleColor}`,
-                  animation: subtitleTypingDone
-                    ? "none"
-                    : "blinkCaret 0.6s step-end infinite",
-                  paddingRight: subtitleTypingDone ? 0 : 8,
+                  backgroundColor: "transparent",
+                  animationName: "modalPop",
+                  animationDuration: "420ms",
+                  animationTimingFunction: "cubic-bezier(.2,.9,.2,1)",
+                  animationFillMode: "both",
                 }}
               >
-                {displayedSubtitle}
-              </div>
-            </div>
-          )}
-        </div>
-      ) : (
-        <div
-          className={`${modalBoxClass} z-[60] p-10 text-white text-center flex flex-col justify-center ${
-            winner === "alien" ? "modal-alien" : "modal-human"
-          }`}
-          onClick={(e) => e.stopPropagation()}
-          style={{
-            backgroundColor: "transparent",
-            animationName: "modalPop",
-            animationDuration: "420ms",
-            animationTimingFunction: "cubic-bezier(.2,.9,.2,1)",
-            animationFillMode: "both",
-          }}
-        >
-          <style>{`
-            @keyframes modalPop {0%{opacity:0;transform:translateY(18px) scale(.96)}60%{transform:translateY(-6px) scale(1.02)}100%{opacity:1;transform:translateY(0) scale(1)}}
-            @keyframes avatarPop {0%{opacity:0;transform:translateY(18px) scale(.92)}60%{opacity:1;transform:translateY(-6px) scale(1.02)}100%{opacity:1;transform:translateY(0) scale(1)}}
-            @keyframes alienPulse {from{transform:scale(1);box-shadow:0 0 0 rgba(113,12,4,0)}to{transform:scale(1.03);box-shadow:0 20px 60px rgba(113,12,4,0.18)}}
-            @keyframes humanPulse {from{transform:scale(1);box-shadow:0 0 0 rgba(255,200,80,0)}to{transform:scale(1.025);box-shadow:0 22px 64px rgba(255,200,80,0.12)}}
-            @keyframes spotlightIn {0%{opacity:0;transform:translateX(-50%) scale(.48)}50%{opacity:0.8;transform:translateX(-50%) scale(1.18)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
-            @keyframes xPop {0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}60%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}100%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}}
-          `}</style>
+                <style>{`
+                  @keyframes modalPop {0%{opacity:0;transform:translateY(18px) scale(.96)}60%{transform:translateY(-6px) scale(1.02)}100%{opacity:1;transform:translateY(0) scale(1)}}
+                  @keyframes avatarPop {0%{opacity:0;transform:translateY(18px) scale(.92)}60%{opacity:1;transform:translateY(-6px) scale(1.02)}100%{opacity:1;transform:translateY(0) scale(1)}}
+                  @keyframes alienPulse {from{transform:scale(1);box-shadow:0 0 0 rgba(113,12,4,0)}to{transform:scale(1.03);box-shadow:0 20px 60px rgba(113,12,4,0.18)}}
+                  @keyframes humanPulse {from{transform:scale(1);box-shadow:0 0 0 rgba(255,200,80,0)}to{transform:scale(1.025);box-shadow:0 22px 64px rgba(255,200,80,0.12)}}
+                  @keyframes spotlightIn {0%{opacity:0;transform:translateX(-50%) scale(.48)}50%{opacity:0.8;transform:translateX(-50%) scale(1.18)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
+                  @keyframes xPop {0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}60%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}100%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}}
+                `}</style>
 
-          {winner === "alien" ? (
-            <div
-              style={{
-                position: "absolute",
-                left: "50%",
-                top: "-40px",
-                transform: "translateX(-50%)",
-                width: "110%",
-                height: "420px",
-                pointerEvents: "none",
-                borderRadius: "50%",
-                filter: "blur(36px) saturate(80%)",
-                background: "transparent",
-              }}
-            />
-          ) : (
-            <div
-              style={{
-                position: "absolute",
-                left: "50%",
-                top: "-40px",
-                transform: "translateX(-50%)",
-                width: "110%",
-                height: "420px",
-                pointerEvents: "none",
-                borderRadius: "50%",
-                filter: "blur(40px) saturate(120%)",
-                background: "transparent",
-                animationName: "spotlightIn",
-                animationDuration: "520ms",
-                animationTimingFunction: "cubic-bezier(.2,.9,.2,1)",
-                animationFillMode: "both",
-              }}
-            />
-          )}
-
-          <div
-            className={`${
-              count === 6 ? "grid grid-cols-3" : "grid grid-cols-4"
-            } gap-10 justify-center mt-20`}
-            style={{ justifyItems: "center" }}
-          >
-            {players.map((p, idx) => {
-              const isWinner =
-                winner === "alien" ? p.role === "alien" : p.role !== "alien";
-
-              const avatarPopDelay = `${idx * 80}ms`;
-              const basePop = `avatarPop 420ms cubic-bezier(.2,.9,.2,1) ${avatarPopDelay} both`;
-              const pulse =
-                winner === "alien"
-                  ? "alienPulse 1400ms ease-in-out 160ms infinite alternate"
-                  : "humanPulse 1400ms ease-in-out 160ms infinite alternate";
-              const avatarAnimation = isWinner
-                ? `${basePop}, ${pulse}`
-                : basePop;
-
-              return (
-                <div
-                  key={p.id ?? idx}
-                  className={`${
-                    isWinner
-                      ? `scale-[1.03] ${
-                          winner === "alien" ? "z-10" : ""
-                        } shadow-2xl border border-white/6`
-                      : "opacity-80 filter grayscale-[4%] scale-[0.995]"
-                  } w-full max-w-[240px] p-5 rounded-lg flex flex-col items-center`}
-                  style={{ animation: avatarAnimation }}
-                >
+                {winner === "alien" ? (
                   <div
-                    className="relative inline-block"
-                    style={{ padding: "6px", borderRadius: "12px" }}
-                  >
-                    <img
-                      src={p.img}
-                      alt={p.name}
-                      className="w-36 h-36 object-cover rounded-md mb-2"
-                      style={{
-                        backgroundColor: "transparent",
-                        display: "block",
-                        borderRadius: "8px",
-                        boxShadow: "none",
-                      }}
-                    />
-                    {((winner === "citizen" && p.role === "alien") ||
-                      (winner === "alien" && p.role !== "alien")) && (
-                      <img
-                        src={xMark}
-                        alt="x"
-                        className="absolute left-1/2 top-1/2 pointer-events-none"
-                        style={{
-                          transform: "translate(-50%, -50%) scale(1.06)",
-                          width: "96px",
-                          height: "96px",
-                          zIndex: 6,
-                          animationName: "xPop",
-                          animationDuration: "420ms",
-                          animationTimingFunction: "cubic-bezier(.2,.9,.2,1)",
-                          animationFillMode: "both",
-                        }}
-                      />
-                    )}
-                  </div>
-                  <div className="font-semibold text-lg text-white mt-1">
-                    {p.displayRole || p.originalRole || p.role}
-                  </div>
-                  <div className="text-sm text-gray-300">{p.name}</div>
-                </div>
-              );
-            })}
-          </div>
+                    style={{
+                      position: "absolute",
+                      left: "50%",
+                      top: "-40px",
+                      transform: "translateX(-50%)",
+                      width: "110%",
+                      height: "420px",
+                      pointerEvents: "none",
+                      borderRadius: "50%",
+                      filter: "blur(36px) saturate(80%)",
+                      background: "transparent",
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      position: "absolute",
+                      left: "50%",
+                      top: "-40px",
+                      transform: "translateX(-50%)",
+                      width: "110%",
+                      height: "420px",
+                      pointerEvents: "none",
+                      borderRadius: "50%",
+                      filter: "blur(40px) saturate(120%)",
+                      background: "transparent",
+                      animationName: "spotlightIn",
+                      animationDuration: "520ms",
+                      animationTimingFunction: "cubic-bezier(.2,.9,.2,1)",
+                      animationFillMode: "both",
+                    }}
+                  />
+                )}
 
-          {/* 디버그/상태 확인용(원하면 제거) */}
-          {/* <div className="mt-6 text-xs opacity-50">minShown: {String(resultMinShownDone)}</div> */}
+                <div
+                  className={`${
+                    count === 6 ? "grid grid-cols-3" : "grid grid-cols-4"
+                  } gap-10 justify-center mt-20`}
+                  style={{ justifyItems: "center" }}
+                >
+                  {players.map((p, idx) => {
+                    const isWinner =
+                      winner === "alien"
+                        ? p.role === "alien"
+                        : p.role !== "alien";
+
+                    const avatarPopDelay = `${idx * 80}ms`;
+                    const basePop = `avatarPop 420ms cubic-bezier(.2,.9,.2,1) ${avatarPopDelay} both`;
+                    const pulse =
+                      winner === "alien"
+                        ? "alienPulse 1400ms ease-in-out 160ms infinite alternate"
+                        : "humanPulse 1400ms ease-in-out 160ms infinite alternate";
+                    const avatarAnimation = isWinner
+                      ? `${basePop}, ${pulse}`
+                      : basePop;
+
+                    return (
+                      <div
+                        key={p.id ?? idx}
+                        className={`${
+                          isWinner
+                            ? `scale-[1.03] ${
+                                winner === "alien" ? "z-10" : ""
+                              } shadow-2xl border border-white/6`
+                            : "opacity-80 filter grayscale-[4%] scale-[0.995]"
+                        } w-full max-w-[240px] p-5 rounded-lg flex flex-col items-center`}
+                        style={{ animation: avatarAnimation }}
+                      >
+                        <div
+                          className="relative inline-block"
+                          style={{ padding: "6px", borderRadius: "12px" }}
+                        >
+                          <img
+                            src={p.img}
+                            alt={p.name}
+                            className="w-36 h-36 object-cover rounded-md mb-2"
+                            style={{
+                              backgroundColor: "transparent",
+                              display: "block",
+                              borderRadius: "8px",
+                              boxShadow: "none",
+                            }}
+                          />
+
+                          {((winner === "citizen" && p.role === "alien") ||
+                            (winner === "alien" && p.role !== "alien")) && (
+                            <img
+                              src={xMark}
+                              alt="x"
+                              className="absolute left-1/2 top-1/2 pointer-events-none"
+                              style={{
+                                transform: "translate(-50%, -50%) scale(1.06)",
+                                width: "96px",
+                                height: "96px",
+                                zIndex: 6,
+                                animationName: "xPop",
+                                animationDuration: "420ms",
+                                animationTimingFunction:
+                                  "cubic-bezier(.2,.9,.2,1)",
+                                animationFillMode: "both",
+                              }}
+                            />
+                          )}
+                        </div>
+                        <div className="font-semibold text-lg text-white mt-1">
+                          {p.displayRole || p.originalRole || p.role}
+                        </div>
+                        <div className="text-sm text-gray-300">{p.name}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* <div className="mt-6 text-xs opacity-50">minShown: {String(resultMinShownDone)}</div> */}
+              </div>
+            )}
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }

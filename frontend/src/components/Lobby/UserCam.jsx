@@ -44,7 +44,6 @@ const useStyles = createStyles((_, props) => {
       ? "0 12px 26px rgba(0,0,0,0.36), 0 0 62px rgba(168,85,247,0.28)"
       : "0 4px 12px rgba(255, 0, 0, 0.5)";
 
-  // ✅✅✅ ALIEN 타겟 표시용 "레드" 팔레트 (요구사항)
   const alienRed = "#ff1c1c";
   const alienRedSoft = "rgba(255, 28, 28, 0.55)";
   const alienRedGlow = "rgba(255, 28, 28, 0.75)";
@@ -53,6 +52,11 @@ const useStyles = createStyles((_, props) => {
     root: {
       width: "100%",
       height: "100%",
+
+      // ✅ flex/grid 축소 체인 완성
+      minWidth: 0,
+      minHeight: 0,
+
       background: isMorning
         ? "linear-gradient(135deg, rgba(255,255,255,0.92) 0%, rgba(255,245,225,0.86) 100%)"
         : isNight
@@ -126,7 +130,6 @@ const useStyles = createStyles((_, props) => {
       },
     },
 
-    // ✅✅✅ (변경) 1번 클릭(confirmed=false) => 빨간 네온
     alienPicked: {
       border: `4px solid ${alienRed}`,
       boxShadow:
@@ -137,7 +140,6 @@ const useStyles = createStyles((_, props) => {
       filter: "saturate(1.08) contrast(1.02)",
     },
 
-    // ✅✅✅ (변경) 2번 클릭(confirmed=true) => 빨간 네온 + (실제 암전은 아래 렌더 오버레이로 처리)
     alienPickedConfirmed: {
       border: `4px solid ${alienRed}`,
       boxShadow:
@@ -191,7 +193,6 @@ const getCctvResultImage = (isAlien) => {
   }
 };
 
-// ✅ 추가: 테마별 dead 슬롯 이미지
 const getDeadSlotImage = (theme) => {
   const t = String(theme ?? "")
     .trim()
@@ -209,6 +210,22 @@ const getDeadSlotImage = (theme) => {
     return new URL(`../../assets/night_dead.webp`, import.meta.url).href;
   } catch {
     return "";
+  }
+};
+
+// ✅ camera pub를 안전하게 찾는 helper
+const getCameraPub = (participant) => {
+  if (!participant?.videoTrackPublications) return null;
+  try {
+    // LiveKit v2: publications is Map-like
+    const pubs = Array.from(
+      participant.videoTrackPublications.values?.() ?? [],
+    );
+    // camera source 우선
+    const bySource = pubs.find((p) => p?.source === Track.Source.Camera);
+    return bySource ?? pubs[0] ?? null;
+  } catch {
+    return null;
   }
 };
 
@@ -236,8 +253,6 @@ const UserCam = memo(
     isSecurityPicked = false,
 
     theme = "red",
-
-    // ✅ 추가
     isDead = false,
   }) => {
     const { styles, cx } = useStyles({ theme });
@@ -308,62 +323,63 @@ const UserCam = memo(
 
       setIsPressed(true);
       if (pressedTimerRef.current) clearTimeout(pressedTimerRef.current);
-      pressedTimerRef.current = setTimeout(() => {
-        setIsPressed(false);
-      }, 140);
+      pressedTimerRef.current = setTimeout(() => setIsPressed(false), 140);
 
       onClick?.();
     }, [disableCursor, onClick]);
 
+    // ✅ video attach/detach 안정화
     useEffect(() => {
-      if (!participant || !videoRef.current) return;
-
       const videoEl = videoRef.current;
-      let mounted = true;
+      if (!participant || !videoEl) return;
 
-      const detachVideo = () => {
+      const pub = getCameraPub(participant);
+      const track = pub?.track;
+
+      const detach = () => {
         try {
-          const pub = participant.videoTrackPublications.values().next().value;
-          if (pub?.track && videoEl) pub.track.detach(videoEl);
+          track?.detach?.(videoEl);
         } catch {}
       };
 
-      // ✅ dead / cctvResult면 영상 붙이지 않고 detach
-      if (showCctvResult || isDead) {
-        detachVideo();
-        return () => detachVideo();
+      // dead / cctvResult / videoMuted면 영상 안 붙임
+      if (showCctvResult || isDead || isVideoMuted) {
+        detach();
+        return () => detach();
       }
 
-      const attachVideo = async () => {
-        await new Promise((r) => setTimeout(r, 100));
+      let mounted = true;
+
+      const attach = async () => {
+        // track 준비 타이밍 안정화
+        await new Promise((r) => setTimeout(r, 60));
         if (!mounted) return;
 
-        const pub = participant.videoTrackPublications.values().next().value;
-        if (pub?.track && videoEl) {
-          pub.track.attach(videoEl);
-        } else {
-          setTimeout(attachVideo, 400);
+        const pub2 = getCameraPub(participant);
+        const track2 = pub2?.track;
+        if (track2?.attach) {
+          try {
+            track2.attach(videoEl);
+          } catch {}
         }
       };
 
-      if (!isVideoMuted) attachVideo();
+      attach();
 
       return () => {
         mounted = false;
-        detachVideo();
+        detach();
       };
     }, [participant, isVideoMuted, showCctvResult, isDead]);
 
     if (!participant) return null;
 
-    // ✅✅✅ 최종 상태 계산(기존 유지)
     const finalConfirmed = Boolean(isAlienPickConfirmed);
     const finalPending =
       Boolean(isAlienPickPending) ||
       (!finalConfirmed && Boolean(isAlienPicked));
 
     const uiFont = '"Orbitron", "Noto Sans KR", sans-serif';
-
     const isMorning = theme === "morning" || theme === "blue";
     const isNight = theme === "night" || theme === "purple";
 
@@ -379,17 +395,16 @@ const UserCam = memo(
           isSecurityPicked && styles.securityPicked,
           !disableCursor && isPressed && styles.pressed,
           isSpeaking && styles.speaking,
-
-          // ✅✅✅ ALIEN PICK (red)
           finalPending && styles.alienPicked,
           finalConfirmed && styles.alienPickedConfirmed,
-
           isAllyAlien && styles.allyAlien,
         )}
         styles={{
           body: {
             padding: 0,
             height: "100%",
+            minHeight: 0, // ✅ 추가
+            minWidth: 0, // ✅ 추가
             display: "flex",
             flexDirection: "column",
             fontFamily: uiFont,
@@ -398,9 +413,12 @@ const UserCam = memo(
         onClick={handleClick}
         hoverable={!disableCursor}
       >
+        {/* ✅ 미디어 영역: flex shrink 허용 */}
         <div
           style={{
-            flex: 1,
+            flex: "1 1 auto",
+            minHeight: 0, // ✅ 추가
+            minWidth: 0, // ✅ 추가
             position: "relative",
             overflow: "hidden",
             background: isMorning
@@ -410,7 +428,6 @@ const UserCam = memo(
                 : "linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)",
           }}
         >
-          {/* ✅✅ 사망자 타일: dead 이미지로 교체 */}
           {isDead && deadSlotSrc && (
             <img
               src={deadSlotSrc}
@@ -426,7 +443,6 @@ const UserCam = memo(
             />
           )}
 
-          {/* ✅ CCTV 결과 */}
           {!isDead && showCctvResult && cctvResultSrc && (
             <img
               src={cctvResultSrc}
@@ -442,7 +458,6 @@ const UserCam = memo(
             />
           )}
 
-          {/* ✅ 살아있을 때만 비디오 */}
           {!isDead && !showCctvResult && !isVideoMuted && (
             <video
               ref={videoRef}
@@ -461,7 +476,6 @@ const UserCam = memo(
             />
           )}
 
-          {/* ✅ 살아있을 때만 프로필(비디오 꺼짐) */}
           {!isDead && !showCctvResult && isVideoMuted && (
             <div
               style={{
@@ -491,7 +505,6 @@ const UserCam = memo(
             </div>
           )}
 
-          {/* ✅✅✅ (추가) 2번 클릭(confirmed=true) => 해당 타일 화면 암전 */}
           {!isDead && !showCctvResult && finalConfirmed && (
             <div
               aria-hidden="true"
@@ -499,12 +512,11 @@ const UserCam = memo(
                 position: "absolute",
                 inset: 0,
                 background: "rgba(0,0,0,0.88)",
-                zIndex: 30, // 아이콘/뱃지까지 포함해서 확실히 "검정 화면"
+                zIndex: 30,
               }}
             />
           )}
 
-          {/* ✅ 아이콘/뱃지류는 dead면 굳이 안 보이게 */}
           {!isDead && !showCctvResult && (
             <div
               style={{
@@ -518,7 +530,7 @@ const UserCam = memo(
                 padding: "4px 6px",
                 display: "flex",
                 alignItems: "center",
-                zIndex: 40, // ✅ 암전 위로 올리고 싶으면 40 유지 / 암전 아래로 내리고 싶으면 20으로 낮추면 됨
+                zIndex: 40,
               }}
             >
               {isVideoMuted ? (
@@ -618,9 +630,11 @@ const UserCam = memo(
           )}
         </div>
 
+        {/* ✅ bottom bar: shrink 금지 */}
         <div
           className={styles.bottomBar}
           style={{
+            flex: "0 0 auto",
             padding: "8px 12px",
             background: isMorning
               ? "rgba(255,255,255,0.72)"
@@ -636,7 +650,12 @@ const UserCam = memo(
               fontSize: 14,
               fontWeight: 800,
               letterSpacing: 0.2,
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              display: "block",
             }}
+            title={nickname}
           >
             {nickname}
           </span>

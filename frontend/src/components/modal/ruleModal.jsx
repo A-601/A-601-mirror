@@ -1,6 +1,6 @@
 // src/components/modal/ruleModal.jsx
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const buildRuleImages = () =>
   Array.from(
@@ -111,39 +111,107 @@ export default function RuleModal({ isOpen, onClose, theme = "red" }) {
     onClose?.();
   };
 
+  /* =========================================================
+     ✅ Roll/MorningStage와 동일한 “고정 캔버스 + scale” 반응형
+     - 기존 panel(937x584)을 "원본 캔버스"로 두고
+       overlay에서 scale로만 줄임
+     ========================================================= */
+  const BASE_W = 937;
+  const BASE_H = 584;
+  const FIXED_PADDING = 18; // 기존 overlay padding과 동일
+  const MIN_SCALE = 0.6;
+
+  const overlayRef = useRef(null);
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const el = overlayRef.current;
+    if (!el) return;
+
+    const ro = new ResizeObserver((entries) => {
+      const cr = entries[0]?.contentRect;
+      if (!cr) return;
+
+      const w = cr.width;
+      const h = cr.height;
+
+      const availW = Math.max(0, w - FIXED_PADDING * 2);
+      const availH = Math.max(0, h - FIXED_PADDING * 2);
+
+      const sByW = availW / BASE_W;
+      const sByH = availH / BASE_H;
+
+      const raw = Math.min(sByW, sByH, 1);
+      const next = Math.max(raw, MIN_SCALE);
+
+      setScale((prev) => (Math.abs(prev - next) < 0.001 ? prev : next));
+    });
+
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
     <div
+      ref={overlayRef}
       className={`fixed inset-0 z-50 flex items-center justify-center ${ui.backdrop}`}
+      style={{
+        padding: FIXED_PADDING,
+        overflow: "hidden",
+        ["--rule-scale"]: scale,
+      }}
     >
+      {/* backdrop click */}
       <div className="absolute inset-0" onClick={handleClose} />
 
-      <div className="relative z-10">
+      {/* ✅ scale 점유영역(sizer) */}
+      <div
+        className="relative z-10"
+        style={{
+          width: `calc(${BASE_W}px * var(--rule-scale, 1))`,
+          height: `calc(${BASE_H}px * var(--rule-scale, 1))`,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          pointerEvents: "auto",
+        }}
+      >
+        {/* ✅ 원본 캔버스(937x584) */}
         <div
           className="relative rounded-[28px] border border-solid"
           style={{
-            width: "937px",
-            height: "584px",
+            width: `${BASE_W}px`,
+            height: `${BASE_H}px`,
             background: ui.panelBg,
             borderColor: ui.panelBorder,
             boxShadow: ui.panelShadow,
+
+            transform: "scale(var(--rule-scale, 1))",
+            transformOrigin: "center center",
           }}
         >
           <div
-            className="absolute top-[20px] left-[34px] w-[865px] h-[460px] rounded-[19px] overflow-hidden"
-            style={{ background: ui.contentBg }}
+            className="absolute rounded-[19px] overflow-hidden"
+            style={{
+              top: "3.4%", // 20 / 584
+              left: "3.6%", // 34 / 937
+              width: "92.3%", // 865 / 937
+              height: "78.8%", // 460 / 584
+              background: ui.contentBg,
+            }}
           >
             <img
               src={ruleImages[currentIndex]}
               alt={`룰 설명 ${currentIndex + 1}`}
-              className="w-full h-full object-cover select-none"
+              className="w-full h-full object-contain select-none"
               draggable={false}
               style={
                 isPurple
-                  ? {
-                      filter: "contrast(1.02) saturate(1.02) brightness(0.95)",
-                    }
+                  ? { filter: "contrast(1.02) saturate(1.02) brightness(0.95)" }
                   : undefined
               }
             />
