@@ -510,6 +510,7 @@ export default function MorningStage() {
                   onSendMessage={sendMessageSafe}
                   currentUserId={myIdentity || "unknown"}
                   disabled={isMeDead}
+                  isDead={isMeDead}
                   theme="morning"
                 />
               </div>
