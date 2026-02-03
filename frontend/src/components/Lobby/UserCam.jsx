@@ -44,6 +44,11 @@ const useStyles = createStyles((_, props) => {
       ? "0 12px 26px rgba(0,0,0,0.36), 0 0 62px rgba(168,85,247,0.28)"
       : "0 4px 12px rgba(255, 0, 0, 0.5)";
 
+  // ✅✅✅ ALIEN 타겟 표시용 "레드" 팔레트 (요구사항)
+  const alienRed = "#ff1c1c";
+  const alienRedSoft = "rgba(255, 28, 28, 0.55)";
+  const alienRedGlow = "rgba(255, 28, 28, 0.75)";
+
   return {
     root: {
       width: "100%",
@@ -121,19 +126,26 @@ const useStyles = createStyles((_, props) => {
       },
     },
 
+    // ✅✅✅ (변경) 1번 클릭(confirmed=false) => 빨간 네온
     alienPicked: {
-      border: "4px solid #a855f7",
+      border: `4px solid ${alienRed}`,
       boxShadow:
-        "0 0 60px rgba(168, 85, 247, 0.6), inset 0 0 80px rgba(168, 85, 247, 0.15)",
+        `0 0 28px ${alienRedSoft}, ` +
+        `0 0 62px ${alienRedGlow}, ` +
+        `inset 0 0 90px rgba(0,0,0,0.15)`,
       transform: "scale(1.01)",
+      filter: "saturate(1.08) contrast(1.02)",
     },
 
+    // ✅✅✅ (변경) 2번 클릭(confirmed=true) => 빨간 네온 + (실제 암전은 아래 렌더 오버레이로 처리)
     alienPickedConfirmed: {
-      border: "4px solid rgba(168, 85, 247, 1)",
+      border: `4px solid ${alienRed}`,
       boxShadow:
-        "0 0 85px rgba(168, 85, 247, 0.9), inset 0 0 140px rgba(168, 85, 247, 0.22)",
+        `0 0 40px rgba(255, 28, 28, 0.85), ` +
+        `0 0 95px rgba(255, 28, 28, 0.65), ` +
+        `inset 0 0 160px rgba(0,0,0,0.35)`,
       transform: "scale(1.012)",
-      filter: "saturate(1.08) contrast(1.02)",
+      filter: "saturate(1.05) contrast(1.02)",
     },
 
     allyAlien: {
@@ -194,7 +206,6 @@ const getDeadSlotImage = (theme) => {
     if (isNight) {
       return new URL(`../../assets/night_dead.webp`, import.meta.url).href;
     }
-    // fallback
     return new URL(`../../assets/night_dead.webp`, import.meta.url).href;
   } catch {
     return "";
@@ -345,6 +356,7 @@ const UserCam = memo(
 
     if (!participant) return null;
 
+    // ✅✅✅ 최종 상태 계산(기존 유지)
     const finalConfirmed = Boolean(isAlienPickConfirmed);
     const finalPending =
       Boolean(isAlienPickPending) ||
@@ -367,8 +379,11 @@ const UserCam = memo(
           isSecurityPicked && styles.securityPicked,
           !disableCursor && isPressed && styles.pressed,
           isSpeaking && styles.speaking,
+
+          // ✅✅✅ ALIEN PICK (red)
           finalPending && styles.alienPicked,
           finalConfirmed && styles.alienPickedConfirmed,
+
           isAllyAlien && styles.allyAlien,
         )}
         styles={{
@@ -395,7 +410,7 @@ const UserCam = memo(
                 : "linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)",
           }}
         >
-          {/* ✅✅ 사망자 타일: dead 이미지로 교체(cover 크롭) */}
+          {/* ✅✅ 사망자 타일: dead 이미지로 교체 */}
           {isDead && deadSlotSrc && (
             <img
               src={deadSlotSrc}
@@ -405,7 +420,7 @@ const UserCam = memo(
                 inset: 0,
                 width: "100%",
                 height: "100%",
-                objectFit: "cover", // ✅ 칸 크기에 맞춰 자르기
+                objectFit: "cover",
                 zIndex: 8,
               }}
             />
@@ -476,7 +491,20 @@ const UserCam = memo(
             </div>
           )}
 
-          {/* ✅ 아이콘/뱃지류는 dead면 굳이 안 보이게(원하면 유지 가능) */}
+          {/* ✅✅✅ (추가) 2번 클릭(confirmed=true) => 해당 타일 화면 암전 */}
+          {!isDead && !showCctvResult && finalConfirmed && (
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                background: "rgba(0,0,0,0.88)",
+                zIndex: 30, // 아이콘/뱃지까지 포함해서 확실히 "검정 화면"
+              }}
+            />
+          )}
+
+          {/* ✅ 아이콘/뱃지류는 dead면 굳이 안 보이게 */}
           {!isDead && !showCctvResult && (
             <div
               style={{
@@ -490,7 +518,7 @@ const UserCam = memo(
                 padding: "4px 6px",
                 display: "flex",
                 alignItems: "center",
-                zIndex: 10,
+                zIndex: 40, // ✅ 암전 위로 올리고 싶으면 40 유지 / 암전 아래로 내리고 싶으면 20으로 낮추면 됨
               }}
             >
               {isVideoMuted ? (
@@ -513,7 +541,7 @@ const UserCam = memo(
                 fontSize: 12,
                 color: "#fff",
                 fontWeight: "bold",
-                zIndex: 10,
+                zIndex: 40,
                 fontFamily: uiFont,
               }}
             >
@@ -533,7 +561,7 @@ const UserCam = memo(
                 fontSize: 11,
                 color: "#fff",
                 fontWeight: "bold",
-                zIndex: 10,
+                zIndex: 40,
                 boxShadow: "0 2px 8px rgba(168, 85, 247, 0.5)",
                 letterSpacing: 0.6,
                 fontFamily: uiFont,
@@ -556,7 +584,7 @@ const UserCam = memo(
                 color: "#fff",
                 fontSize: 11,
                 fontWeight: 900,
-                zIndex: 12,
+                zIndex: 40,
                 boxShadow: "0 6px 16px rgba(0,191,255,0.25)",
                 letterSpacing: 0.2,
                 fontFamily: uiFont,
@@ -580,7 +608,7 @@ const UserCam = memo(
                 padding: "4px 8px",
                 color: "#fff",
                 fontSize: 11,
-                zIndex: 10,
+                zIndex: 40,
                 letterSpacing: 0.4,
                 fontFamily: uiFont,
               }}

@@ -1,6 +1,6 @@
 // src/pages/Lobby/stages/StageRouter.jsx
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useAppStore } from "../../../store";
 
 // 너 프로젝트 경로에 맞춰 수정
@@ -17,11 +17,44 @@ import NightStage from "./NightStage";
 import ResultAi from "../../../components/InGame/resultAi";
 import WaitingAi from "../../../components/InGame/waitingAi";
 
+import { playImpactOnce } from "../../../utils/sfx";
+
 export default function StageRouter({ roomId }) {
   const currentStage = useAppStore((s) => s.currentStage);
   const myRole = useAppStore((s) => s.myRole);
 
   const effectiveRole = useMemo(() => myRole ?? "HUMAN", [myRole]);
+
+  // ✅ role 진입 시 impact 1회 재생
+  const playedRef = useRef(false);
+
+  useEffect(() => {
+    if (currentStage === "role") {
+      if (!playedRef.current) {
+        playedRef.current = true;
+        playImpactOnce();
+      }
+    } else {
+      // role을 벗어나면 다음 role 진입 대비 초기화
+      playedRef.current = false;
+    }
+  }, [currentStage]);
+
+  // useEffect(() => {
+  //   const isNoiseStage =
+  //     currentStage === "waiting" || currentStage === "judgment";
+
+  //   if (isNoiseStage) {
+  //     playNoiseLoop();
+  //   } else {
+  //     stopNoiseLoop();
+  //   }
+
+  //   // 언마운트 안전망
+  //   return () => {
+  //     stopNoiseLoop();
+  //   };
+  // }, [currentStage]);
 
   switch (currentStage) {
     case "role":
