@@ -462,7 +462,9 @@ class GameService {
         this.clearEndingTimer();
         this.endingTimer = setTimeout(() => {
           useAppStore.getState().completeEnding?.();
-        }, 7000);
+        }, 12000);
+
+        return;
 
         return;
       }
