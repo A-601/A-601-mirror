@@ -14,8 +14,8 @@ export default function WriteAi() {
 
     // 스타일 정의
     const cardStyle = {
-        width: '600px',
-        height: '550px',
+        width: '750px',
+        height: '500px',
         border: '1px solid #ff0000',
         background: 'rgba(20, 0, 0, 0.9)',
         padding: '20px',
