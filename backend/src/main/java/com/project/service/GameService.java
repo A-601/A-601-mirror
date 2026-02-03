@@ -120,7 +120,7 @@ public class GameService {
                     log.error("Failed to initialize game phase for room {}: {}", roomId, e.getMessage(), e);
                 }
             }
-        }, 10_000);
+        }, 8_000);
 
         log.info("Game start scheduled (delayed 10s) for room: {}", roomId);
     }
