@@ -177,6 +177,7 @@ export default function PirateModal({ isOpen, onClose, targetUserId }) {
             e.target.style.background = 'transparent'
             e.target.style.boxShadow = '0 0 15px rgba(255, 0, 0, 0.3)'
           }}
+          
         >
           YES
         </button>
