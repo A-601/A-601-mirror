@@ -32,7 +32,7 @@ export default function StageRouter({ roomId }) {
     if (currentStage === "role") {
       if (!playedRef.current) {
         playedRef.current = true;
-        playImpactOnce();
+        setTimeout(() => playImpactOnce(), 0);
       }
     } else {
       // role을 벗어나면 다음 role 진입 대비 초기화

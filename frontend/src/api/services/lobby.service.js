@@ -68,7 +68,7 @@ class LobbyService {
   handleRoomMessage(message) {
     const { type, data } = message || {};
     const store = useAppStore.getState();
-    console.log("전체:", message);
+    //console.log("전체:", message);
 
     // ✅✅ 게임 시작 이후 “모든 게임 브로드캐스트”는 gameService로 위임
     // - 여기서 stage를 건드리지 않는다
@@ -119,7 +119,7 @@ class LobbyService {
 
   handlePersonalMessage(message) {
     const { type } = message || {};
-    console.log("개인:", message);
+    // console.log("개인:", message);
 
     // 개인 게임 메시지는 gameService에서 처리
     if (
