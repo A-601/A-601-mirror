@@ -32,4 +32,15 @@ public class GamePlayer {
     private Boolean isAlive; // 끝까지 살았는지 여부
     
     private Integer diedAtTurn; // 0이면 생존, 2면 2일차 사망
+
+    @lombok.Builder
+    public GamePlayer(Long gameId, Long userId, String role, String team, Boolean isWinner, Boolean isAlive, Integer diedAtTurn) {
+        this.gameId = gameId;
+        this.userId = userId;
+        this.role = role;
+        this.team = team;
+        this.isWinner = isWinner;
+        this.isAlive = isAlive;
+        this.diedAtTurn = diedAtTurn;
+    }
 }

@@ -15,8 +15,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Lazy;
 import java.util.concurrent.ScheduledFuture;
 
 import com.project.domain.redis.RoomPlayer;
@@ -39,10 +37,8 @@ public class GamePhaseService {
     private final AiJudgeService aiJudgeService; // AiJudgeService 추가
     private final RoomBroadcastService roomBroadcastService;
     private final LiveKitService liveKitService;
-
-    @Autowired
-    @Lazy
-    private ActionService actionService;
+    private final GameHistoryService gameHistoryService;
+    // Game/User Repositories removed as they are moved to GameHistoryService
 
     // 각 방의 게임 상태 추적
     private final Map<String, GamePhaseData> phaseStates = new ConcurrentHashMap<>();
@@ -82,6 +78,14 @@ public class GamePhaseService {
         broadcastPhaseUpdate(roomId, state);
         // Apply LiveKit permissions for initial phase
         applyLiveKitPermissionsForPhase(roomId, state.getPhase());
+
+        // [AiJudge] 게임 시작 시 이전 데이터 정리 (Stale Data 방지)
+        try {
+            aiJudgeService.clearGameData(roomId, 20); // 20일차까지 클리어
+        } catch (Exception e) {
+            log.warn("Failed to clear previous game data for room {}", roomId, e);
+        }
+
         log.info("Game phase initialized for room {}: {}", roomId, state.getPhase());
     }
 
@@ -119,7 +123,7 @@ public class GamePhaseService {
             duration = 60000;
         } else if (RoomPhases.NIGHT.equals(state.getPhase())) { // NIGHT 종료 -> ALIENKILL 짧은 페이즈
             nextPhase = RoomPhases.ALIENKILL;
-            duration = 5000; // 10초
+            duration = 6000; // 10초
         } else { // ALIENKILL 또는 기타에서 낮으로 전환
             nextPhase = RoomPhases.DAY;
             currentTurn++; // DAY로 돌아올 때 턴 증가
@@ -450,6 +454,15 @@ public class GamePhaseService {
             // RoomBroadcastService에 broadcastGameOver 추가됨
             roomBroadcastService.broadcastGameOver(roomId, response);
 
+            // [추가] DB에 게임 결과 및 승리 데이터 저장
+            try {
+                int finalTurn = (roomInfo != null) ? roomInfo.getCurrentTurn() : 0;
+                // GameHistoryService를 통해 트랜잭션 처리된 저장 로직 호출
+                gameHistoryService.saveGameRecord(winner, players, finalTurn);
+            } catch (Exception e) {
+                log.error("Failed to save game record for room {}", roomId, e);
+            }
+
             // [AiJudge] 게임 종료 시 Redis 데이터 정리 (판결 충돌 방지)
             int currentTurn = (roomInfo != null) ? roomInfo.getCurrentTurn() : 20;
             aiJudgeService.clearGameData(roomId, currentTurn);
@@ -478,34 +491,42 @@ public class GamePhaseService {
 
             // 2. 타이머 종료
             endGamePhase(roomId);
-
-            // 3. 모든 유저 Ready 상태 해제
-            for (RoomPlayer p : requireNonNull(players).values()) {
-                p.setReady(false);
-                p.setAlive(true); // 다음 게임을 위해 생존 상태 초기화
-                p.setRole(null); // 역할 초기화
-                p.setHasUsedSkill(false); // 스킬 사용 초기화
-                redisRoomRepository.addPlayer(roomId, p);
-            }
-
-            // 4. LiveKit 권한 복구(Unmute)
-            for (RoomPlayer p : players.values()) {
-                try {
-                    boolean ok = liveKitService.blockParticipantPubSub(roomId, p.getNickname(), true, true);
-                    log.info("Restored LiveKit perms for {} in room {} -> pub:true, sub:true result:{}", p.getUserId(),
-                            roomId, ok);
-                } catch (Exception e) {
-                    log.error("Failed to restore LiveKit perms for player {} in room {}", p.getUserId(), roomId, e);
-                }
-            }
-
-            // 5. Update Game Status (방 준비 상태 갱신 전송)
-            roomBroadcastService.updateGameStatus(roomId);
+            
+            // 3. Redis 플레이어 상태 초기화 및 게임 준비 상태로 변경
+            resetGameForNextRound(roomId, players);
 
             return true;
         }
 
         return false;
+    }
+
+    /**
+     * 다음 라운드를 위해 Redis 상의 게임 상태 및 플레이어 정보를 초기화합니다.
+     */
+    private void resetGameForNextRound(String roomId, Map<String, RoomPlayer> players) {
+        // 모든 유저 Ready 상태 해제 및 초기화
+        for (RoomPlayer p : requireNonNull(players).values()) {
+            p.setReady(false);
+            p.setAlive(true); // 다음 게임을 위해 생존 상태 초기화
+            p.setRole(null); // 역할 초기화
+            p.setHasUsedSkill(false); // 스킬 사용 초기화
+            redisRoomRepository.addPlayer(roomId, p);
+        }
+
+        // LiveKit 권한 복구(Unmute)
+        for (RoomPlayer p : players.values()) {
+            try {
+                boolean ok = liveKitService.blockParticipantPubSub(roomId, p.getNickname(), true, true);
+                log.info("Restored LiveKit perms for {} in room {} -> pub:true, sub:true result:{}", p.getUserId(),
+                        roomId, ok);
+            } catch (Exception e) {
+                log.error("Failed to restore LiveKit perms for player {} in room {}", p.getUserId(), roomId, e);
+            }
+        }
+
+        // Update Game Status (방 준비 상태 갱신 전송)
+        roomBroadcastService.updateGameStatus(roomId);
     }
 
     /**
@@ -624,4 +645,6 @@ public class GamePhaseService {
                             .build());
         }
     }
+
+
 }
