@@ -242,7 +242,6 @@ public class AiJudgeService {
 
             // 7. 결과 저장 (Broadcast 전 저장)
             redisJudgeRepository.saveResult(roomId, day, response);
-
             // [추가] 사형 집행 및 승리 조건 체크
             // [Fix] Race Condition 방지: AI 호출 동안 플레이어 상태(접속 등)가 변했을 수 있으므로 다시 조회
             RoomPlayer freshTargetPlayer = redisRoomRepository.getPlayer(roomId, targetPlayer.getUserId());
@@ -488,8 +487,12 @@ public class AiJudgeService {
         try {
             // 1. 현재 턴의 락 해제
             redisJudgeRepository.releaseLock(roomId, currentTurn);
-            // 2. (Optional) 해당 게임의 변론 데이터 등은 TTL로 자동 만료되므로 굳이 즉시 삭제 안해도 됨.
-            // 필요하다면 redisJudgeRepository.deletePleas(roomId, currentTurn) 등을 구현 가능.
+
+            // 2. 전체 데이터 삭제 (Stale Data 방지)
+            // maxDay를 넉넉하게 20일차까지 잡거나, 현재 턴까지 루프 돌림.
+            // 여기서는 안전하게 20일까지 삭제 시도 (Repository 내부 로직 따름)
+            redisJudgeRepository.clearData(roomId, 20);
+
             log.info("🧹 [AiJudge] 게임 종료 데이터 정리 완료 - roomId: {}", roomId);
         } catch (Exception e) {
             log.warn("⚠️ [AiJudge] 데이터 정리 중 오류", e);
