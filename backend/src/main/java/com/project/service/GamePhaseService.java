@@ -15,6 +15,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
+import java.util.concurrent.ScheduledFuture;
 
 import com.project.domain.redis.RoomPlayer;
 import com.project.domain.type.RoleStatus;
@@ -32,12 +35,16 @@ public class GamePhaseService {
 
     private final RedisRoomRepository redisRoomRepository;
     private final SimpMessageSendingOperations messagingTemplate;
-    private final org.springframework.scheduling.TaskScheduler taskScheduler;
-    private final AiJudgeService aiJudgeService;
-    private final LiveKitService liveKitService;
+    private final org.springframework.scheduling.TaskScheduler taskScheduler; // TaskScheduler 추가
+    private final AiJudgeService aiJudgeService; // AiJudgeService 추가
     private final RoomBroadcastService roomBroadcastService;
+    private final LiveKitService liveKitService;
 
-    // 각 방의 게임 상태 추적 (GamePhaseData 사용)
+    @Autowired
+    @Lazy
+    private ActionService actionService;
+
+    // 각 방의 게임 상태 추적
     private final Map<String, GamePhaseData> phaseStates = new ConcurrentHashMap<>();
 
     // 판결 스케줄 태스크 추적 (Zombie Task 방지)
@@ -60,19 +67,13 @@ public class GamePhaseService {
         // 5초 주기로 페이즈 변경 (테스트용)
         long duration = 60000;
         long now = System.currentTimeMillis();
-        int userCount = 0;
-        Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
-        if (players != null)
-            userCount = players.size();
-
         GamePhaseData state = GamePhaseData.builder()
                 .phase(RoomPhases.DAY)
                 .currentTurn(1)
-                .currentUsers(userCount)
-                .timerEnd(now + duration)
+                // .currentUsers(0) // Default 0
                 .duration(duration)
+                .timerEnd(now + duration)
                 .build();
-
         phaseStates.put(roomId, state);
 
         // Redis RoomInfo 업데이트
@@ -102,15 +103,14 @@ public class GamePhaseService {
 
         RoomPhases nextPhase;
         long duration;
-
         int currentTurn = state.getCurrentTurn();
+
         if (RoomPhases.DAY.equals(state.getPhase())) { // 변론 시간
             nextPhase = RoomPhases.DEFENSE;
             duration = 20000;
         } else if (RoomPhases.DEFENSE.equals(state.getPhase())) {
             // DEFENSE → JUDGMENT: AI 판결 처리 시간
             // - DEFENSE 페이즈 종료 후 AI 서버가 판결을 완료하고 결과를 브로드캐스트할 시간 확보
-            // - 기존 10초는 AI 응답이 느려 판결 완료 전에 다음 페이즈로 넘어가는 문제 발생
             // - 20초로 증가하여 AI 서버 처리 + 네트워크 지연 시간 충분히 확보
             nextPhase = RoomPhases.JUDGMENT;
             duration = 20000;
@@ -131,10 +131,6 @@ public class GamePhaseService {
         int userCount = players == null ? 0 : players.size();
 
         // [BACKEND FIX] DEFENSE 페이즈 시작 시 프론트엔드 자동 제출 완료 대기 버퍼
-        // 문제: 프론트엔드가 20초 타이머 만료 시 자동 제출하는데, 네트워크 지연으로 백엔드 도착이 늦을 수 있음
-        // 해결: 백엔드는 내부적으로 25초 대기 (5초 버퍼), 클라이언트에게는 20초로 안내
-        // 효과: 프론트 타이머 만료(20초) → 자동 제출 → 네트워크 전송 → 백엔드 수신(~25초 이내)
-        // 참고: broadcastPhaseUpdate()에서 클라이언트에게 전송 시 5초를 차감하여 20초로 안내
         long internalDuration = duration;
         if (nextPhase == RoomPhases.DEFENSE) {
             internalDuration = 25000; // 내부: 25초, 클라이언트 표시: 20초
@@ -158,31 +154,24 @@ public class GamePhaseService {
         applyLiveKitPermissionsForPhase(roomId, newState.getPhase());
         log.info("Phase changed in room {}: {} (Turn {})", roomId, nextPhase, newState.getCurrentTurn());
 
-        // [AI Judge] 변론 페이즈 시작 시 데드라인 트리거 예약
         if (RoomPhases.DEFENSE.equals(nextPhase)) {
-            // 판결 트리거도 25초 후에 실행 (그래야 모든 제출 받음)
-            scheduleJudgement(roomId, newState.getCurrentTurn(), newState.getDuration());
+            // [BACKEND FIX] DEFENSE 페이즈 시작 시 AI 판결 데드라인 예약
+            scheduleJudgement(roomId, newState.getCurrentTurn(), newState.getDuration() + 4000);
         }
     }
 
     /**
      * AI 판결 데드라인 예약
+     * - DEFENSE 페이즈 시작 후 지정된 시간(23초) 후 AI 판결 트리거
      */
     private void scheduleJudgement(String roomId, int day, long delayMs) {
         log.info("📅 [AiJudge] 판결 데드라인 예약 - roomId: {}, day: {}, after: {}ms", roomId, day, delayMs);
-
-        // 기존 예약 취소 (안전장치)
-        cancelJudgmentTask(roomId);
-
-        java.util.concurrent.ScheduledFuture<?> future = taskScheduler.schedule(() -> {
+        ScheduledFuture<?> future = taskScheduler.schedule(() -> {
             try {
                 log.info("⏰ [AiJudge] 데드라인 도달! 판결 트리거 시도 - roomId: {}, day: {}", roomId, day);
                 aiJudgeService.tryTriggerJudgement(roomId, day);
             } catch (Exception e) {
-                log.error("💥 [AiJudge] 데드라인 트리거 실패", e);
-            } finally {
-                // 실행 완료 후 맵에서 제거
-                judgmentTasks.remove(roomId);
+                log.error("Failed to trigger AI judgement for room {} day {}", roomId, day, e);
             }
         }, Instant.ofEpochMilli(System.currentTimeMillis() + delayMs));
 
@@ -210,21 +199,18 @@ public class GamePhaseService {
         if (state == null)
             return;
 
-        long duration = 60000;
+        long duration = 60000; // 60초
         long now = System.currentTimeMillis();
-        Map<String, RoomPlayer> players = redisRoomRepository.getAllPlayers(roomId);
-        int userCount = players == null ? 0 : players.size();
 
         GamePhaseData newState = GamePhaseData.builder()
                 .phase(RoomPhases.NIGHT)
                 .currentTurn(state.getCurrentTurn())
-                .currentUsers(userCount)
-                .timerEnd(now + duration)
+                .currentUsers(state.getCurrentUsers())
                 .duration(duration)
+                .timerEnd(now + duration)
                 .build();
 
         phaseStates.put(roomId, newState);
-
         updateRoomInfoPhase(roomId, newState);
         broadcastPhaseUpdate(roomId, newState);
 
@@ -354,23 +340,24 @@ public class GamePhaseService {
     }
 
     /**
+     * 페이즈 종료 처리
+     */
+    private void handlePhaseEnd(String roomId, GamePhaseData state) {
+        // NIGHT 페이즈가 끝났을 때만 결과 처리
+        if (RoomPhases.NIGHT.equals(state.getPhase())) {
+            processNightResults(roomId, state.getCurrentTurn());
+        }
+    }
+
+    /**
      * 주기적으로 페이즈 체크 및 전환 (1초마다)
      */
     @Scheduled(fixedRate = 1000)
     public void checkAndUpdatePhases() {
-        phaseStates.keySet().forEach(roomId -> {
-            try {
-                GamePhaseData state = getPhaseState(roomId);
-                if (state == null)
-                    return;
-                if (isPhaseEnded(state)) {
-                    if (RoomPhases.NIGHT.equals(state.getPhase())) {
-                        processNightResults(roomId, state.getCurrentTurn());
-                    }
-                    changePhase(roomId);
-                }
-            } catch (Exception e) {
-                log.error("Error checking/updating phase for room {}", roomId, e);
+        phaseStates.forEach((roomId, state) -> {
+            if (isPhaseEnded(state)) {
+                handlePhaseEnd(roomId, state);
+                changePhase(roomId);
             }
         });
     }
