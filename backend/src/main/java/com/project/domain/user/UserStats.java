@@ -39,4 +39,24 @@ public class UserStats {
         this.alienLossCount = 0;
         this.updatedAt = LocalDateTime.now();
     }
+
+    public void updateStats(boolean isHuman, boolean isWin) {
+        // Null checks for all fields to prevent NPE if DB has null values
+        if (this.totalGames == null) this.totalGames = 0;
+        
+        if (this.humanWinCount == null) this.humanWinCount = 0;
+        if (this.humanLossCount == null) this.humanLossCount = 0;
+        if (this.alienWinCount == null) this.alienWinCount = 0;
+        if (this.alienLossCount == null) this.alienLossCount = 0;
+
+        this.totalGames++;
+        if (isHuman) {
+            if (isWin) this.humanWinCount++;
+            else this.humanLossCount++;
+        } else {
+            if (isWin) this.alienWinCount++;
+            else this.alienLossCount++;
+        }
+        this.updatedAt = LocalDateTime.now();
+    }
 }
