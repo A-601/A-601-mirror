@@ -179,6 +179,28 @@ const getCctvResultImage = (isAlien) => {
   }
 };
 
+// ✅ 추가: 테마별 dead 슬롯 이미지
+const getDeadSlotImage = (theme) => {
+  const t = String(theme ?? "")
+    .trim()
+    .toLowerCase();
+  const isMorning = t === "morning" || t === "blue";
+  const isNight = t === "night" || t === "purple";
+
+  try {
+    if (isMorning) {
+      return new URL(`../../assets/morning_dead.webp`, import.meta.url).href;
+    }
+    if (isNight) {
+      return new URL(`../../assets/night_dead.webp`, import.meta.url).href;
+    }
+    // fallback
+    return new URL(`../../assets/night_dead.webp`, import.meta.url).href;
+  } catch {
+    return "";
+  }
+};
+
 /* =========================
  * Component
  * ========================= */
@@ -203,6 +225,9 @@ const UserCam = memo(
     isSecurityPicked = false,
 
     theme = "red",
+
+    // ✅ 추가
+    isDead = false,
   }) => {
     const { styles, cx } = useStyles({ theme });
 
@@ -248,6 +273,11 @@ const UserCam = memo(
 
     const profileImageSrc = getProfileImageById(profileImageId);
 
+    const deadSlotSrc = useMemo(() => {
+      if (!isDead) return null;
+      return getDeadSlotImage(theme);
+    }, [isDead, theme]);
+
     const cctvResultSrc = useMemo(
       () => (showCctvResult ? getCctvResultImage(cctvIsAlien) : null),
       [showCctvResult, cctvIsAlien],
@@ -287,7 +317,8 @@ const UserCam = memo(
         } catch {}
       };
 
-      if (showCctvResult) {
+      // ✅ dead / cctvResult면 영상 붙이지 않고 detach
+      if (showCctvResult || isDead) {
         detachVideo();
         return () => detachVideo();
       }
@@ -310,7 +341,7 @@ const UserCam = memo(
         mounted = false;
         detachVideo();
       };
-    }, [participant, isVideoMuted, showCctvResult]);
+    }, [participant, isVideoMuted, showCctvResult, isDead]);
 
     if (!participant) return null;
 
@@ -323,31 +354,6 @@ const UserCam = memo(
 
     const isMorning = theme === "morning" || theme === "blue";
     const isNight = theme === "night" || theme === "purple";
-
-    // ✅✅ 요청 반영: 1번 클릭(pending) = 전체 보라 / 2번 클릭(confirmed) = 더 진한 전체 보라
-    const showPurpleOverlay =
-      (finalPending || finalConfirmed) && !showCctvResult;
-
-    const overlayStyle = useMemo(() => {
-      if (!showPurpleOverlay) return null;
-
-      if (finalConfirmed) {
-        return {
-          background:
-            "radial-gradient(circle at 50% 45%, rgba(168,85,247,0.38) 0%, rgba(76,29,149,0.34) 55%, rgba(0,0,0,0.55) 100%)",
-          filter: "saturate(1.15) contrast(1.05)",
-          opacity: 1,
-        };
-      }
-
-      // pending
-      return {
-        background:
-          "radial-gradient(circle at 50% 45%, rgba(168,85,247,0.22) 0%, rgba(76,29,149,0.20) 60%, rgba(0,0,0,0.35) 100%)",
-        filter: "saturate(1.05)",
-        opacity: 1,
-      };
-    }, [showPurpleOverlay, finalConfirmed]);
 
     return (
       <Card
@@ -389,62 +395,24 @@ const UserCam = memo(
                 : "linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)",
           }}
         >
-          {/* ✅✅ 전체 보라 오버레이: pending/confirmed 둘 다 적용 */}
-          {finalPending && !finalConfirmed && !showCctvResult && (
-            <div
+          {/* ✅✅ 사망자 타일: dead 이미지로 교체(cover 크롭) */}
+          {isDead && deadSlotSrc && (
+            <img
+              src={deadSlotSrc}
+              alt="dead-slot"
               style={{
                 position: "absolute",
                 inset: 0,
-                zIndex: 5,
-                pointerEvents: "none",
-
-                background: `
-                  radial-gradient(
-                    circle at 50% 45%,
-                    rgba(168, 85, 247, 0.38) 0%,
-                    rgba(124, 58, 237, 0.45) 55%,
-                    rgba(30, 10, 60, 0.55) 100%
-                  )
-                `,
-
-                filter: "brightness(0.75) saturate(1.05)",
-                boxShadow: "inset 0 0 80px rgba(168, 85, 247, 0.35)",
+                width: "100%",
+                height: "100%",
+                objectFit: "cover", // ✅ 칸 크기에 맞춰 자르기
+                zIndex: 8,
               }}
             />
           )}
 
-          {/* ✅ confirmed일 때 살짝 더 “압박감” 느낌의 베일 추가 */}
-          {finalConfirmed && !showCctvResult && (
-            <div
-              style={{
-                position: "absolute",
-                inset: 0,
-                zIndex: 6,
-                pointerEvents: "none",
-
-                /* 🔴 Deep red blood veil */
-                background: `
-                  radial-gradient(
-                    circle at 50% 45%,
-                    rgba(180, 0, 0, 0.75) 0%,
-                    rgba(120, 0, 0, 0.88) 45%,
-                    rgba(40, 0, 0, 0.96) 100%
-                  )
-                `,
-
-                /* 거의 안 보이게 */
-                filter: "brightness(0.22) contrast(1.35) saturate(1.25)",
-
-                /* 살짝 번지는 느낌 */
-                backdropFilter: "blur(1.2px)",
-
-                /* 내부에서 피처럼 조여오는 느낌 */
-                boxShadow: "inset 0 0 140px rgba(120, 0, 0, 0.65)",
-              }}
-            />
-          )}
-
-          {showCctvResult && cctvResultSrc && (
+          {/* ✅ CCTV 결과 */}
+          {!isDead && showCctvResult && cctvResultSrc && (
             <img
               src={cctvResultSrc}
               alt="cctv-result"
@@ -459,7 +427,8 @@ const UserCam = memo(
             />
           )}
 
-          {!showCctvResult && !isVideoMuted && (
+          {/* ✅ 살아있을 때만 비디오 */}
+          {!isDead && !showCctvResult && !isVideoMuted && (
             <video
               ref={videoRef}
               autoPlay
@@ -477,7 +446,8 @@ const UserCam = memo(
             />
           )}
 
-          {!showCctvResult && isVideoMuted && (
+          {/* ✅ 살아있을 때만 프로필(비디오 꺼짐) */}
+          {!isDead && !showCctvResult && isVideoMuted && (
             <div
               style={{
                 position: "absolute",
@@ -506,7 +476,8 @@ const UserCam = memo(
             </div>
           )}
 
-          {!showCctvResult && (
+          {/* ✅ 아이콘/뱃지류는 dead면 굳이 안 보이게(원하면 유지 가능) */}
+          {!isDead && !showCctvResult && (
             <div
               style={{
                 position: "absolute",
@@ -530,7 +501,7 @@ const UserCam = memo(
             </div>
           )}
 
-          {isLocal && (
+          {!isDead && isLocal && (
             <div
               style={{
                 position: "absolute",
@@ -550,7 +521,7 @@ const UserCam = memo(
             </div>
           )}
 
-          {isReady && (
+          {!isDead && isReady && (
             <div
               style={{
                 position: "absolute",
@@ -572,7 +543,7 @@ const UserCam = memo(
             </div>
           )}
 
-          {isAllyAlien && !showCctvResult && (
+          {!isDead && isAllyAlien && !showCctvResult && (
             <div
               style={{
                 position: "absolute",
@@ -595,7 +566,7 @@ const UserCam = memo(
             </div>
           )}
 
-          {disableCursor && (
+          {disableCursor && !isDead && (
             <div
               style={{
                 position: "absolute",

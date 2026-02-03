@@ -30,7 +30,6 @@ function usePreloadImages(urls, enabled = true) {
 
     const preloadOne = async (url) => {
       try {
-        // 1) load
         await new Promise((resolve, reject) => {
           const im = new Image();
           im.onload = resolve;
@@ -38,7 +37,6 @@ function usePreloadImages(urls, enabled = true) {
           im.src = url;
         });
 
-        // 2) decode (지원 시)
         const im2 = new Image();
         im2.src = url;
         if (im2.decode) {
@@ -63,11 +61,11 @@ function usePreloadImages(urls, enabled = true) {
         if (r.status === "fulfilled") {
           if (!r.value?.ok) failedUrls.push(r.value?.url);
         } else {
+          // noop
         }
       }
 
       setFailed(failedUrls);
-
       setReady(true);
     })();
 
@@ -80,7 +78,6 @@ function usePreloadImages(urls, enabled = true) {
 }
 
 export default function MypageForm() {
-  // 프로필 데이터 상태
   const [profileData, setProfileData] = useState({
     nickname: "",
     total_games: 0,
@@ -105,7 +102,6 @@ export default function MypageForm() {
     fetchProfile();
   }, []);
 
-  // 프로필 조회
   const fetchProfile = async () => {
     try {
       setIsLoading(true);
@@ -130,18 +126,16 @@ export default function MypageForm() {
   const { nickname, total_games, wins_alien, wins_human, profile_image_id } =
     profileData;
 
-  // 비밀번호 변경 모달
   const [isChangePwdModalOpen, setIsChangePwdModalOpen] = useState(false);
 
-  // 회원 탈퇴 모달
+  // 회원 탈퇴 모달 (기능 유지용 - 현재 UI에 안 쓰더라도 상태는 유지)
   const [isUserExitModalOpen, setIsUserExitModalOpen] = useState(false);
 
-  // 동적으로 이미지 불러오기 (빌드 환경에서도 안전)
   const getProfileImageById = (id) => {
     try {
       return new URL(`../../assets/${id}.webp`, import.meta.url).href;
     } catch {
-      return new URL(`../../assets/1.webp`, import.meta.url).href; // 기본값
+      return new URL(`../../assets/1.webp`, import.meta.url).href;
     }
   };
 
@@ -149,7 +143,6 @@ export default function MypageForm() {
     return getProfileImageById(profile_image_id);
   }, [profile_image_id]);
 
-  // 선택 가능한 프로필 이미지 목록
   const profileImages = useMemo(
     () =>
       Array.from({ length: 8 }, (_, i) => ({
@@ -167,13 +160,11 @@ export default function MypageForm() {
     return [profileImageSrc, aiImg, statAlienSrc, statHumanSrc, ...modalAll];
   }, [profileImageSrc, profileImages, statAlienSrc, statHumanSrc]);
 
-  // 프로필 데이터가 준비된 뒤에 이미지 preload 시작
   const { ready: imagesReady } = usePreloadImages(preloadTargets, !isLoading);
 
   const openProfileModal = () => setIsProfileModalOpen(true);
   const closeProfileModal = () => setIsProfileModalOpen(false);
 
-  // 프로필 이미지 선택
   const handleProfileSelect = async (pickedId) => {
     try {
       await userService.updateProfileImage(pickedId);
@@ -195,7 +186,6 @@ export default function MypageForm() {
     setIsEditingNickname(false);
   };
 
-  // 닉네임 변경 제출
   const onNicknameEditSubmit = async () => {
     if (!draftNickname.trim()) {
       alert("닉네임을 입력해주세요.");
@@ -217,7 +207,6 @@ export default function MypageForm() {
     }
   };
 
-  // 비밀번호 변경 버튼 클릭 -> 모달 오픈
   const onPasswordChange = () => {
     setIsChangePwdModalOpen(true);
   };
@@ -226,90 +215,149 @@ export default function MypageForm() {
     setIsChangePwdModalOpen(false);
   };
 
-  // 로딩(프로필 API) 또는 이미지 준비 전에는 "로딩 화면" 유지
   if (isLoading || !imagesReady) {
     return (
       <div className="w-full flex items-center justify-center py-20">
-        <p className="text-white text-[24px]">로딩 중...</p>
+        <p
+          className="
+            text-[#ff0000] text-[24px]
+            font-['Share_Tech_Mono',monospace]
+            drop-shadow-[0_0_10px_rgba(255,0,0,0.35)]
+          "
+        >
+          로딩 중...
+        </p>
       </div>
     );
   }
 
-  const inputBgStyle =
-    "bg-[radial-gradient(circle_at_center, border-[#ff0000]/25 focus:border-[#ff0000]/70 outline-none";
+  /* =========================
+   * demo.html 테마 스타일 세트
+   * + ✅ 모든 round 제거(각진 UI)
+   * ========================= */
+
+  const inputBgStyle = `
+    bg-[rgba(20,0,0,0.60)]
+    border border-[rgba(255,0,0,0.20)]
+    shadow-[inset_0_0_30px_rgba(255,0,0,0.20)]
+    focus-within:border-[rgba(255,0,0,0.70)]
+    focus-within:shadow-[inset_0_0_30px_rgba(255,0,0,0.28),_0_0_18px_rgba(255,0,0,0.18)]
+    outline-none
+    rounded-none
+  `;
 
   const buttonStyle = `
-    w-[200px] h-[55px] rounded-[10px]
-    border border-[#ff1c1c]
-    text-white text-[23px] font-bold
-    bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
-    shadow-[0_0_25px_rgba(255,0,0,0.5)]
-    transition-all hover:scale-105 hover:brightness-125 active:scale-95
+    relative overflow-hidden
+    w-[200px] h-[55px]
+    rounded-none
+    border-2 border-[#ff0000]
+    bg-transparent
+    text-[#ff0000] text-[22px] font-bold
+    shadow-[0_0_15px_rgba(255,0,0,0.20)]
+    transition-all duration-300
+    hover:bg-[rgba(255,0,0,0.20)]
+    hover:shadow-[0_0_20px_rgba(255,0,0,0.55)]
+    active:scale-95
+    before:content-['']
+    before:absolute before:top-0 before:left-[-120%]
+    before:w-full before:h-full
+    before:bg-[linear-gradient(90deg,transparent,rgba(255,0,0,0.45),transparent)]
+    before:transition-all before:duration-500
+    hover:before:left-[120%]
   `;
 
   const changebuttonStyle = `
-    w-[150px] h-[55px] rounded-[10px]
-    border border-[#ff1c1c]
-    text-white text-[23px] font-bold
-    bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
-    shadow-[0_0_25px_rgba(255,0,0,0.5)]
-    transition-all hover:scale-105 hover:brightness-125 active:scale-95
+    relative overflow-hidden
+    w-[150px] h-[55px]
+    rounded-none
+    border-2 border-[#ff0000]
+    bg-transparent
+    text-[#ff0000] text-[22px] font-bold
+    shadow-[0_0_15px_rgba(255,0,0,0.20)]
+    transition-all duration-300
+    hover:bg-[rgba(255,0,0,0.20)]
+    hover:shadow-[0_0_20px_rgba(255,0,0,0.55)]
+    active:scale-95
+    before:content-['']
+    before:absolute before:top-0 before:left-[-120%]
+    before:w-full before:h-full
+    before:bg-[linear-gradient(90deg,transparent,rgba(255,0,0,0.45),transparent)]
+    before:transition-all before:duration-500
+    hover:before:left-[120%]
   `;
 
   const editButtonStyle = `
-    w-[70px] h-[55px] rounded-[10px]
-    border border-[#ff1c1c]
-    text-white text-[20px] font-bold
-    bg-[radial-gradient(circle_at_center,rgba(255,0,0,0.8)_0%,rgba(137,3,9,1)_2%,rgba(12,7,19,1)_100%)]
-    shadow-[0_0_25px_rgba(255,0,0,0.5)]
-    transition-all hover:scale-105 hover:brightness-125 active:scale-95
+    relative overflow-hidden
+    w-[70px] h-[55px]
+    rounded-none
+    border-2 border-[#ff0000]
+    bg-transparent
+    text-[#ff0000] text-[18px] font-bold
+    shadow-[0_0_12px_rgba(255,0,0,0.18)]
+    transition-all duration-300
+    hover:bg-[rgba(255,0,0,0.20)]
+    hover:shadow-[0_0_18px_rgba(255,0,0,0.50)]
+    active:scale-95
+    before:content-['']
+    before:absolute before:top-0 before:left-[-120%]
+    before:w-full before:h-full
+    before:bg-[linear-gradient(90deg,transparent,rgba(255,0,0,0.45),transparent)]
+    before:transition-all before:duration-500
+    hover:before:left-[120%]
   `;
 
-  const statRowTextStyle = "text-white text-[28px]";
-  const statValueTextStyle = "text-[#ff1c1c] text-[28px]";
+  const statRowTextStyle = `
+    text-[#fff0f0] text-[26px]
+    font-['Orbitron',sans-serif]
+    tracking-wide
+    drop-shadow-[0_0_8px_rgba(255,255,255,0.18)]
+  `;
+  const statValueTextStyle = `
+    text-[#ff0000] text-[28px]
+    font-['Share_Tech_Mono',monospace]
+    drop-shadow-[0_0_12px_rgba(255,0,0,0.35)]
+  `;
 
   return (
     <div className="w-full h-full flex justify-center">
-      {/* 전체 가로 레이아웃 */}
       <div className="flex items-start gap-[65px]">
         {/* =====================
           왼쪽 : 프로필 이미지
-      ===================== */}
+        ===================== */}
         <div className="flex items-center justify-center h-full">
           <div
             onClick={openProfileModal}
             className={`
-              group
-              relative cursor-pointer
+              group relative cursor-pointer
               transition-all duration-300 ease-out
-              w-[220px] h-[220px] rounded-full
+              w-[220px] h-[220px]
+              rounded-none
               flex items-center justify-center overflow-hidden
 
               hover:-translate-y-[6px]
-              hover:shadow-[0_25px_40px_rgba(255,0,0,0.35)]
+              hover:shadow-[0_25px_40px_rgba(255,0,0,0.20)]
               hover:border-2
 
               ${
                 selectedId === profile_image_id
-                  ? "border-[#ff0000] scale-110 shadow-[0_0_30px_rgba(255,0,0,0.9)]"
+                  ? "border-[#ff0000] scale-110 shadow-[0_0_30px_rgba(255,0,0,0.65)]"
                   : "border-[#ff0000]/20 hover:border-[#ff0000]/70"
               }
             `}
           >
-            {/* 프로필 이미지 */}
             <img
               src={profileImageSrc}
               alt="profile"
-              className="w-[90%] h-[90%] rounded-full object-cover"
+              className="w-[90%] h-[90%] rounded-none object-cover"
               draggable={false}
             />
 
-            {/* ===== Hover Edit Overlay ===== */}
+            {/* Hover Edit Overlay */}
             <div
               className="
                 pointer-events-none
                 absolute inset-0
-                rounded-full
+                rounded-none
                 bg-black/80
                 flex items-center justify-center
                 opacity-0
@@ -317,16 +365,15 @@ export default function MypageForm() {
                 group-hover:opacity-100
               "
             >
-              {/* 연필 아이콘 */}
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="red"
+                stroke="#ff0000"
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="w-[52px] h-[52px] drop-shadow-[0_0_12px_rgba(255,0,0,0.9)]"
+                className="w-[52px] h-[52px] drop-shadow-[0_0_12px_rgba(255,0,0,0.70)]"
               >
                 <path d="M12 20h9" />
                 <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
@@ -337,14 +384,20 @@ export default function MypageForm() {
 
         {/* =====================
           오른쪽 : 나머지 영역
-      ===================== */}
+        ===================== */}
         <div className="flex flex-col items-center justify-center h-full gap-[20px]">
           {/* 닉네임 영역 */}
           <div className="flex items-center gap-[20px]">
             {!isEditingNickname ? (
               <div
-                className={`w-[260px] h-[55px] !pl-[10px] flex items-center text-white text-[28px]
-                           ${inputBgStyle} border-2 rounded-[10px]`}
+                className={`
+                  w-[260px] h-[55px] !pl-[12px]
+                  flex items-center
+                  text-[#fff0f0] text-[26px]
+                  font-['Orbitron',sans-serif]
+                  tracking-wide
+                  ${inputBgStyle}
+                `}
               >
                 {nickname}
               </div>
@@ -352,8 +405,14 @@ export default function MypageForm() {
               <input
                 value={draftNickname}
                 onChange={(e) => setDraftNickname(e.target.value)}
-                className={`w-[260px] h-[55px] !pl-[10px] flex items-center text-white text-[30px]
-                             ${inputBgStyle} border-2 rounded-[10px]`}
+                className={`
+                  w-[260px] h-[55px] !pl-[12px]
+                  flex items-center
+                  text-[#fff0f0] text-[26px]
+                  font-['Orbitron',sans-serif]
+                  tracking-wide
+                  ${inputBgStyle}
+                `}
                 autoFocus
               />
             )}
@@ -385,20 +444,42 @@ export default function MypageForm() {
 
           {/* 전적/통계 */}
           <div
-            className={`w-[430px] h-[250px] ${inputBgStyle} border-2 rounded-[10px]
-            flex flex-col items-center justify-center gap-[20px]`}
+            className={`
+              relative overflow-hidden
+              w-[430px] h-[250px]
+              flex flex-col items-center justify-center gap-[20px]
+              ${inputBgStyle}
+            `}
           >
-            <div className="flex items-center justify-center gap-[70px]">
+            {/* 스캔라인 오버레이 */}
+            <div
+              className="
+                pointer-events-none
+                absolute inset-0
+                opacity-30
+                bg-[repeating-linear-gradient(to_bottom,transparent_0px,transparent_2px,rgba(0,0,0,0.30)_3px,rgba(0,0,0,0.40)_4px)]
+              "
+            />
+            <div
+              className="
+                pointer-events-none
+                absolute inset-0
+                opacity-40
+                bg-[linear-gradient(to_right,rgba(255,0,0,0.05),transparent)]
+              "
+            />
+
+            <div className="relative z-[1] flex items-center justify-center gap-[57px]">
               <span className={statRowTextStyle}>Total Game :</span>
               <span className={statValueTextStyle}>{total_games}</span>
             </div>
 
-            <div className="flex items-center justify-center gap-[70px]">
+            <div className="relative z-[1] flex items-center justify-center gap-[70px]">
               <span className={statRowTextStyle}>Alien Wins :</span>
               <span className={statValueTextStyle}>{wins_alien}</span>
             </div>
 
-            <div className="flex items-center justify-center gap-[50px]">
+            <div className="relative z-[1] flex items-center justify-center gap-[40px]">
               <span className={statRowTextStyle}>Human Wins :</span>
               <span className={statValueTextStyle}>{wins_human}</span>
             </div>
