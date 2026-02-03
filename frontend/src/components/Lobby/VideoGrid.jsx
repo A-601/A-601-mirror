@@ -1,3 +1,4 @@
+// src/components/Lobby/VideoGrid.jsx
 import { useParticipants as useLKParticipants } from "@livekit/components-react";
 import { memo, useMemo } from "react";
 import { useAppStore } from "../../store";
@@ -34,11 +35,9 @@ const LobbyVideoGrid = memo(
     selectedUserId,
     onSelectUser,
 
-    // ✅ 기존 단일 pick(호환)
     alienPickedTargetId = null,
     alienPickedTargetUserId = null,
 
-    // ✅✅ 추가: 타겟별 pending/confirmed 상태
     alienPickStatusByTargetUserId = null,
 
     cctvTargetId = null,
@@ -49,6 +48,9 @@ const LobbyVideoGrid = memo(
     securityTargetUserId = null,
 
     disableUserInteraction = false,
+
+    // ✅ 추가
+    theme = "red",
   }) => {
     const lkParticipants = useLKParticipants();
     const roomInfo = useAppStore((s) => s.roomInfo);
@@ -65,6 +67,10 @@ const LobbyVideoGrid = memo(
       return (deadUserIds || []).includes(me);
     }, [myUserId, deadUserIds]);
 
+    const deadSet = useMemo(() => {
+      return new Set((deadUserIds || []).map((x) => String(x).trim()));
+    }, [deadUserIds]);
+
     const participants = useMemo(() => {
       const arr = Array.isArray(participantsProp) ? participantsProp : null;
       if (arr && arr.length > 0 && arr.every(isLiveKitParticipant)) {
@@ -73,27 +79,18 @@ const LobbyVideoGrid = memo(
       return lkParticipants;
     }, [participantsProp, lkParticipants]);
 
+    /**
+     * ✅ 변경: 이제 dead를 필터로 제거하지 않음
+     * - 사망자도 “칸”은 유지되어야 하고,
+     * - UserCam에서 dead.webp로 대체 표시
+     */
     const visibleParticipants = useMemo(() => {
-      if (isMeDead) return participants;
-
-      const deadSet = new Set((deadUserIds || []).map((x) => String(x).trim()));
-      if (deadSet.size === 0) return participants;
-
-      return (participants || []).filter((lk, idx) => {
-        const identity =
-          String(lk?.identity ?? "").trim() || `Player${idx + 1}`;
-
-        const tileUserId = String(
-          (userList || []).find((u) => String(u?.nickName ?? "") === identity)
-            ?.userId ?? "",
-        ).trim();
-
-        if (!tileUserId) return true;
-        return !deadSet.has(tileUserId);
-      });
-    }, [participants, isMeDead, deadUserIds, userList]);
+      return participants || [];
+    }, [participants]);
 
     const gridCols = maxPlayers === 6 ? 3 : 4;
+
+    // ✅ 진짜 빈칸만 WAITING (참가자 수 기준)
     const emptySlots = Math.max(0, maxPlayers - visibleParticipants.length);
 
     const getIsReady = (identity) => {
@@ -121,7 +118,6 @@ const LobbyVideoGrid = memo(
       onSelectUser(identity);
     };
 
-    // (기존)
     const pickedIdentity = String(alienPickedTargetId ?? "").trim();
     const pickedUserId = String(alienPickedTargetUserId ?? "").trim();
 
@@ -132,6 +128,32 @@ const LobbyVideoGrid = memo(
     const selectedKey = String(selectedUserId ?? "").trim();
     const allyId = String(allyAlienUserId ?? "").trim();
     const securityUid = String(securityTargetUserId ?? "").trim();
+
+    const isMorning = theme === "morning" || theme === "blue";
+    const isNight = theme === "night" || theme === "purple";
+
+    // ✅ WAITING 박스 테두리/톤 변경 (morning / night / default-red)
+    const emptyBorder = isMorning
+      ? "rgba(255, 159, 28, 0.55)"
+      : isNight
+        ? "rgba(168,85,247,0.45)"
+        : "var(--color-red-dim)";
+
+    const emptyBg = isMorning
+      ? "rgba(255,255,255,0.55)"
+      : isNight
+        ? "rgba(10, 6, 18, 0.52)"
+        : "rgba(0,0,0,0.25)";
+
+    const emptyText = isMorning
+      ? "rgba(35,35,35,0.65)"
+      : isNight
+        ? "rgba(245,233,255,0.62)"
+        : "rgba(255,255,255,0.55)";
+
+    const emptyShadow = isNight
+      ? "0 0 18px rgba(76,29,149,0.20), inset 0 0 22px rgba(168,85,247,0.10)"
+      : "none";
 
     return (
       <div
@@ -153,16 +175,17 @@ const LobbyVideoGrid = memo(
               ?.userId ?? "",
           ).trim();
 
+          // ✅ 타일이 “사망자”인지 판정
+          const isDeadTile = Boolean(tileUserId && deadSet.has(tileUserId));
+
           const isSelected =
             (selectedKey && identity === selectedKey) ||
             (selectedKey && tileUserId && tileUserId === selectedKey);
 
-          // ✅ 기존: 단일 pick 판단(호환)
           const isPickedLegacy =
             (pickedIdentity && identity === pickedIdentity) ||
             (pickedUserId && tileUserId && tileUserId === pickedUserId);
 
-          // ✅✅ 신규: 타겟 userId 기반 pending/confirmed
           const pickState =
             tileUserId && alienPickStatusByTargetUserId
               ? alienPickStatusByTargetUserId[tileUserId]
@@ -173,7 +196,6 @@ const LobbyVideoGrid = memo(
             pickState && pickState.hasConfirmed,
           );
 
-          // ✅ 신규 맵이 없으면 레거시를 pending으로 처리(안전)
           const finalPending =
             isAlienPickPending || (!isAlienPickConfirmed && isPickedLegacy);
           const finalConfirmed = isAlienPickConfirmed;
@@ -197,9 +219,7 @@ const LobbyVideoGrid = memo(
               participant={lk}
               isSelected={isSelected}
               isReady={getIsReady(identity)}
-              // ✅ (기존 prop 유지)
               isAlienPicked={isPickedLegacy}
-              // ✅✅ 신규: pending/confirmed 분리 전달
               isAlienPickPending={finalPending}
               isAlienPickConfirmed={finalConfirmed}
               disableCursor={disableUserInteraction}
@@ -208,6 +228,8 @@ const LobbyVideoGrid = memo(
               cctvIsAlien={Boolean(cctvResultAlien)}
               isAllyAlien={isAllyAlien}
               isSecurityPicked={isSecurityPicked}
+              theme={theme}
+              isDead={isDeadTile} // ✅ 추가
             />
           );
         })}
@@ -215,18 +237,22 @@ const LobbyVideoGrid = memo(
         {Array.from({ length: emptySlots }).map((_, idx) => (
           <div
             key={`empty-${idx}`}
+            className="font-ui"
             style={{
-              background: "rgba(26, 26, 46, 0.5)",
+              background: emptyBg,
               borderRadius: 8,
-              border: "2px dashed rgba(255, 0, 0, 0.3)",
+              border: `2px dashed ${emptyBorder}`,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              color: "#4b5563",
+              color: emptyText,
               fontSize: 14,
+              letterSpacing: 0.4,
+              fontFamily: '"Orbitron", "Noto Sans KR", sans-serif',
+              boxShadow: emptyShadow,
             }}
           >
-            대기 중...
+            WAITING...
           </div>
         ))}
       </div>

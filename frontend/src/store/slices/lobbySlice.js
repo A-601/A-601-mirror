@@ -177,24 +177,20 @@ export const createLobbySlice = (set, get) => ({
 
   setJudgeResult: (payload) => set({ judgeResult: payload ?? null }),
 
-  // =========================
-  // ✅ Pirate Result helpers
-  // =========================
-  // ✅ pirateResult는 "pirate" stage에서 보여줄 거라면 pirateTarget*만 저장하는 게 안전
-  setPirateResult: ({ scenario, reason, userId } = {}) => {
-    // scenario/reason을 어디에 저장할지는 실제 pirateResult 컴포넌트가 쓰는 store 필드에 맞춰야 함.
-    // 지금은 최소한으로 target만 기록.
+setPirateResult: ({ userId } = {}) => {
+    // 현재 스토어의 userList에서 해당 userId를 가진 사용자 객체 찾기
+    const state = get();
+    const targetUser = (state.userList || []).find(
+      (u) => String(u.userId ?? u.id) === String(userId)
+    );
+
+    // 찾은 사용자의 닉네임 추출 (다양한 필드명 대응)
+    const targetName = targetUser?.nickname || targetUser?.nickName || targetUser?.name || null;
+
     set({
       pirateTargetUserId: userId ?? null,
-      pirateTargetName: null,
+      pirateTargetName: targetName,
     });
-
-    // 필요하면 아래처럼 nightResult에도 별도로 기록하는 방식으로 확장:
-    // set({
-    //   nightResultScenario: scenario ?? null,
-    //   nightResultReason: reason ?? null,
-    //   nightResultUserId: userId ?? null,
-    // });
   },
 
   clearPirateResult: () =>

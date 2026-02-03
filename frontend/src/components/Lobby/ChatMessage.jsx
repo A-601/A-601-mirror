@@ -1,58 +1,153 @@
 // src/components/Lobby/ChatMessage.jsx
-import { memo } from 'react';
+import { memo, useMemo } from "react";
 
 /**
- * 개별 채팅 메시지 컴포넌트
- * 
- * @param {string} nickname - 발신자 닉네임
- * @param {string} message - 메시지 내용
- * @param {string} color - 프로필 색상
- * @param {boolean} isMe - 내 메시지 여부
+ * Single chat message
  */
-const ChatMessage = memo(({ nickname, message, color, isMe = false }) => (
-  <div 
-    style={{ 
-      display: 'flex', 
-      alignItems: 'flex-start', 
-      gap: 8, 
-      marginBottom: 8,
-      flexDirection: isMe ? 'row-reverse' : 'row',
-    }}
-  >
-    {/* 프로필 아이콘 */}
-    <div
-      style={{
-        width: 24,
-        height: 24,
-        borderRadius: '50%',
-        background: color || '#FF6B6B',
-        flexShrink: 0,
-      }}
-    />
-    
-    {/* 메시지 내용 */}
-    <div style={{ flex: 1, textAlign: isMe ? 'right' : 'left' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: isMe ? 'flex-end' : 'flex-start' }}>
-        <span style={{ color: '#9ca3af', fontSize: 12 }}>{nickname}</span>
-      </div>
-      <p 
-        style={{ 
-          color: '#fff', 
-          fontSize: 13, 
-          margin: 0, 
-          wordBreak: 'break-word',
-          background: isMe ? 'rgba(255, 0, 0, 0.2)' : 'transparent',
-          padding: isMe ? '4px 8px' : 0,
-          borderRadius: isMe ? 8 : 0,
-          display: 'inline-block',
+const ChatMessage = memo(
+  ({ nickname, message, color, isMe = false, theme = "red" }) => {
+    const safeNickname = String(nickname ?? "").trim() || "Unknown";
+    const safeMessage = String(message ?? "");
+
+    const isMorning = theme === "morning" || theme === "blue";
+    const isNight = theme === "night" || theme === "purple";
+
+    const t = useMemo(() => {
+      if (isMorning) {
+        return {
+          accent: "#ff9f1c",
+          dim: "rgba(255,159,28,0.55)",
+          meBg: "rgba(255, 159, 28, 0.14)",
+          meBorder: "rgba(255,159,28,0.40)",
+          meGlow: "inset 0 0 10px rgba(255,159,28,0.10)",
+          meProfileGlow: "0 0 10px rgba(255,159,28,0.22)",
+          meProfileBorder: "1px solid rgba(255,159,28,0.55)",
+          name: "rgba(35,35,35,0.65)",
+          text: "#1b1b1b",
+        };
+      }
+
+      if (isNight) {
+        // 🌌 Night: deep purple horror
+        return {
+          accent: "#a855f7",
+          dim: "rgba(168,85,247,0.45)",
+          meBg: "rgba(168, 85, 247, 0.16)",
+          meBorder: "rgba(168,85,247,0.40)",
+          meGlow: "inset 0 0 14px rgba(76,29,149,0.26)",
+          meProfileGlow: "0 0 14px rgba(168,85,247,0.30)",
+          meProfileBorder: "1px solid rgba(168,85,247,0.55)",
+          name: "rgba(245,233,255,0.62)",
+          text: "#f5e9ff",
+        };
+      }
+
+      // default: red
+      return {
+        accent: "var(--color-red)",
+        dim: "var(--color-red-dim)",
+        meBg: "rgba(255, 0, 0, 0.18)",
+        meBorder: "var(--color-red-dim)",
+        meGlow: "inset 0 0 10px rgba(255,0,0,0.10)",
+        meProfileGlow: "0 0 10px rgba(255,0,0,0.35)",
+        meProfileBorder: "1px solid rgba(255,0,0,0.55)",
+        name: "rgba(255,255,255,0.55)",
+        text: "#fff",
+      };
+    }, [isMorning, isNight]);
+
+    const profileColor = useMemo(() => {
+      const c = String(color ?? "").trim();
+      if (c) return c;
+      return t.accent;
+    }, [color, t.accent]);
+
+    return (
+      <div
+        className="font-ui"
+        style={{
+          display: "flex",
+          alignItems: "flex-start",
+          gap: 8,
+          marginBottom: 8,
+          flexDirection: isMe ? "row-reverse" : "row",
+          fontFamily: '"Orbitron", "Noto Sans KR", sans-serif',
         }}
       >
-        {message}
-      </p>
-    </div>
-  </div>
-));
+        {/* Profile */}
+        <div
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: "50%",
+            background: profileColor,
+            flexShrink: 0,
+            boxShadow: isMe
+              ? t.meProfileGlow
+              : isMorning
+                ? "0 0 8px rgba(0,0,0,0.08)"
+                : isNight
+                  ? "0 0 10px rgba(168,85,247,0.12)"
+                  : "0 0 8px rgba(255,255,255,0.08)",
+            border: isMe
+              ? t.meProfileBorder
+              : isNight
+                ? "1px solid rgba(168,85,247,0.18)"
+                : "1px solid rgba(0,0,0,0.08)",
+          }}
+        />
 
-ChatMessage.displayName = 'ChatMessage';
+        {/* Content */}
+        <div style={{ flex: 1, textAlign: isMe ? "right" : "left" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              justifyContent: isMe ? "flex-end" : "flex-start",
+              marginBottom: 2,
+            }}
+          >
+            <span
+              style={{
+                color: t.name,
+                fontSize: 12,
+                letterSpacing: 0.2,
+                fontWeight: 800,
+              }}
+            >
+              {safeNickname}
+            </span>
+          </div>
 
+          <p
+            style={{
+              color: t.text,
+              fontSize: 13,
+              margin: 0,
+              wordBreak: "break-word",
+              whiteSpace: "pre-wrap",
+              lineHeight: 1.35,
+              fontWeight: 700,
+
+              // ✅ isMe 말풍선만 테마 반영
+              background: isMe ? t.meBg : "rgba(0,0,0,0.0)",
+              border: isMe ? `1px solid ${t.meBorder}` : "none",
+              boxShadow: isMe ? t.meGlow : "none",
+
+              padding: isMe ? "6px 10px" : 0,
+              borderRadius: isMe ? 10 : 0,
+              display: "inline-block",
+              maxWidth: "100%",
+            }}
+          >
+            {safeMessage}
+          </p>
+        </div>
+      </div>
+    );
+  },
+);
+
+ChatMessage.displayName = "ChatMessage";
 export default ChatMessage;

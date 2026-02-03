@@ -1,4 +1,3 @@
-// src/components/Login/FindIdForm.jsx
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { findidManager } from '../../hooks/user/findidManager'
@@ -7,28 +6,27 @@ const UI = {
     title: {
         text: '아이디 찾기',
         style: {
-        color: '#FFFFFF',
-        fontFamily: 'Poppins, sans-serif',
-        fontWeight: 700,
-        fontSize: '77.71px',
-        lineHeight: '1.1',
-        letterSpacing: '-0.02em',
+            color: '#FFFFFF',
+            fontFamily: 'Poppins, sans-serif',
+            fontWeight: 700,
+            lineHeight: '1.1',
+            letterSpacing: '-0.02em',
         },
-        className: 'text-left mb-10',
+        // mb-10을 유지하면서 정렬을 유연하게 변경
+        className: 'text-left mb-10 text-4xl sm:text-5xl md:text-6xl lg:text-[77.71px]',
     },
 
     field: {
-        width: 460,
+        
+        maxWidth: 460, 
         height: 68.94,
         radius: 18.8,
     },
 
     duo: {
-        inputW: 317,
         inputH: 68.94,
-        buttonW: 134,
         buttonH: 62.67,
-        gap: 9,
+        gap: 12, // 간격을 조금 더 넓혔습니다
         radius: 18.8,
     },
 
@@ -38,9 +36,9 @@ const UI = {
         placeholder: '#FFFFFF',
         border: 'rgba(255,255,255,0.08)',
         font: {
-        family: 'Poppins, sans-serif',
-        weight: 500,
-        size: '18.29px',
+            family: 'Poppins, sans-serif',
+            weight: 500,
+            size: '18.29px',
         },
     },
 
@@ -52,28 +50,28 @@ const UI = {
     smallButton: {
         textColor: '#FFFFFF',
         font: {
-        family: 'Poppins, sans-serif',
-        weight: 500,
-        size: '16px',
+            family: 'Poppins, sans-serif',
+            weight: 500,
+            size: '16px',
         },
     },
 
     divider: {
         color: '#727272',
-        width: 460,
-        marginTop: 18,
-        marginBottom: 18,
+        maxWidth: 600,
+        marginTop: 24,
+        marginBottom: 24,
     },
 
     resultBox: {
-        width: 460,
+        maxWidth: 600,
         height: 68.94,
         radius: 18.8,
         textColor: '#FFFFFF',
         font: {
-        family: 'Poppins, sans-serif',
-        weight: 500,
-        size: '20px',
+            family: 'Poppins, sans-serif',
+            weight: 500,
+            size: '20px',
         },
         align: 'center',
         paddingX: 20,
@@ -85,19 +83,15 @@ const UI = {
         fontSize: '14px',
         marginBottom: 12,
     },
-    }
+}
 
-    export default function FindIdForm() {
-    const navigate = useNavigate() 
-
+export default function FindIdForm() {
+    const navigate = useNavigate()
     const [email, setEmail] = useState('')
     const [code, setCode] = useState('')
-
     const [sendCodeLoading, setSendCodeLoading] = useState(false)
     const [verifyLoading, setVerifyLoading] = useState(false)
-
     const [error, setError] = useState('')
-
     const [foundId, setFoundId] = useState('')
     const [showResult, setShowResult] = useState(false)
 
@@ -107,13 +101,16 @@ const UI = {
     }
 
     const duoInputStyle = {
-        width: `${UI.duo.inputW}px`,
+        flex: 1,
+        minWidth: 0,
         height: `${UI.duo.inputH}px`,
         borderRadius: `${UI.duo.radius}px`,
     }
 
     const duoButtonStyle = {
-        width: `${UI.duo.buttonW}px`,
+        flexShrink: 0,
+        width: '25%', // 가로가 넓어졌으므로 버튼 비율을 살짝 줄였습니다
+        minWidth: '110px',
         height: `${UI.duo.buttonH}px`,
         borderRadius: `${UI.duo.radius}px`,
     }
@@ -138,15 +135,12 @@ const UI = {
         border: 'none',
     })
 
-    const onGoLogin = () => {
-        navigate('/login')
-    }
+    const onGoLogin = () => navigate('/login')
 
     const onSendCode = async () => {
         setError('')
         setShowResult(false)
         setFoundId('')
-
         const trimmedEmail = email.trim()
         if (!trimmedEmail) return setError('이메일을 입력해주세요.')
         if (!isValidEmail(trimmedEmail)) return setError('이메일 형식이 올바르지 않습니다.')
@@ -167,7 +161,6 @@ const UI = {
         setError('')
         setShowResult(false)
         setFoundId('')
-
         const trimmedEmail = email.trim()
         const trimmedCode = code.trim()
 
@@ -178,11 +171,10 @@ const UI = {
         try {
             setVerifyLoading(true)
             const loginId = await findidManager.findLoginIdByCode({ email: trimmedEmail, code: trimmedCode })
-
             setFoundId(loginId)
             setShowResult(true)
             setError('')
-        } catch(err) {
+        } catch (err) {
             setError(err?.message || '아이디 찾기에 실패했습니다.')
             setShowResult(false)
             setFoundId('')
@@ -192,157 +184,129 @@ const UI = {
     }
 
     return (
-        <div className="flex flex-col items-center">
-        <div
-            className={UI.title.className}
-            style={{ ...UI.title.style, width: `${UI.field.width}px` }}
-        >
-            {UI.title.text}
-        </div>
-
-        <div className="grid gap-4 justify-items-center">
-            {/* 이메일 + 코드 전송 */}
+        // items-start를 유지하되 전체적인 max-width를 조절합니다.
+        <div className="flex flex-col items-start w-full px-4 sm:px-8">
             <div
-            style={{
-                width: `${UI.field.width}px`,
-                display: 'flex',
-                alignItems: 'center',
-                gap: `${UI.duo.gap}px`,
-            }}
+                className={UI.title.className}
+                style={{ ...UI.title.style, width: '100%', maxWidth: `${UI.field.maxWidth}px`, marginBottom: "60px" }}
             >
-            <input
-                value={email}
-                onChange={(e) => {
-                setEmail(e.target.value)
-                setShowResult(false)
-                setFoundId('')
-                }}
-                placeholder="이메일을 입력해주세요."
-                autoComplete="email"
-                className="block outline-none transition focus:ring-2 focus:ring-white/20"
-                style={{ ...duoInputStyle, ...inputBaseStyle }}
-            />
-
-            <button
-                type="button"
-                onClick={onSendCode}
-                disabled={sendCodeLoading || !email}
-                className="select-none disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99] transition"
-                style={{ ...duoButtonStyle, ...gradientBoxStyle(UI.smallButton.font), cursor:'pointer' }}
-            >
-                {sendCodeLoading ? '전송 중...' : '코드 전송'}
-            </button>
+                {UI.title.text}
             </div>
 
-            {error && (
-            <div
-            style={{
-                width: `${UI.field.width}px`,
-                color: UI.error.color,
-                fontSize: UI.error.fontSize,
-                marginBottom: `${UI.error.marginBottom}px`,
-                fontFamily: 'Poppins, sans-serif',
-            }}
-            >
-            {error}
+            {/* 폼 컨테이너: w-full과 max-width 설정을 통해 가로로 늘어납니다. */}
+            <div className="flex flex-col gap-5 w-full" style={{ maxWidth: `${UI.field.maxWidth}px` }}>
+                
+                {/* 이메일 입력 섹션 */}
+                <div className="flex items-center w-full" style={{ gap: `${UI.duo.gap}px` }}>
+                    <input
+                        value={email}
+                        onChange={(e) => {
+                            setEmail(e.target.value)
+                            setShowResult(false)
+                            setFoundId('')
+                        }}
+                        placeholder="이메일을 입력해주세요."
+                        autoComplete="email"
+                        className="block outline-none transition focus:ring-2 focus:ring-white/20"
+                        style={{ ...duoInputStyle, ...inputBaseStyle }}
+                    />
+                    <button
+                        type="button"
+                        onClick={onSendCode}
+                        disabled={sendCodeLoading || !email}
+                        className="select-none disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.95] transition"
+                        style={{ ...duoButtonStyle, ...gradientBoxStyle(UI.smallButton.font), cursor: 'pointer' }}
+                    >
+                        {sendCodeLoading ? '...' : '코드 전송'}
+                    </button>
+                </div>
+
+                {error && (
+                    <div style={{ color: UI.error.color, fontSize: UI.error.fontSize, fontFamily: 'Poppins, sans-serif' }}>
+                        {error}
+                    </div>
+                )}
+
+                {/* 인증코드 입력 섹션 */}
+                <div className="flex items-center w-full" style={{ gap: `${UI.duo.gap}px` }}>
+                    <input
+                        value={code}
+                        onChange={(e) => setCode(e.target.value)}
+                        placeholder="인증 코드를 입력해주세요."
+                        className="block outline-none transition focus:ring-2 focus:ring-white/20"
+                        style={{ ...duoInputStyle, ...inputBaseStyle }}
+                    />
+                    <button
+                        type="button"
+                        onClick={onVerifyCode}
+                        disabled={verifyLoading || !email || !code}
+                        className="select-none disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.95] transition"
+                        style={{ ...duoButtonStyle, ...gradientBoxStyle(UI.smallButton.font), cursor: 'pointer' }}
+                    >
+                        {verifyLoading ? '...' : '확인'}
+                    </button>
+                </div>
+
+                {/* 결과 표시 */}
+                {showResult && (
+                    <div
+                        style={{
+                            width: '100%',
+                            height: `${UI.resultBox.height}px`,
+                            borderRadius: `${UI.resultBox.radius}px`,
+                            background: `linear-gradient(90deg, ${UI.gradient.left}, ${UI.gradient.right})`,
+                            color: UI.resultBox.textColor,
+                            fontFamily: UI.resultBox.font.family,
+                            fontWeight: UI.resultBox.font.weight,
+                            fontSize: UI.resultBox.font.size,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            userSelect: 'text',
+                            marginTop: '10px'
+                        }}
+                    >
+                        아이디 : &nbsp;<strong>{foundId}</strong>
+                    </div>
+                )}
+
+                <div
+                    style={{
+                        width: '100%',
+                        height: '1.5px',
+                        backgroundColor: UI.divider.color,
+                        margin: `${UI.divider.marginTop}px 0`,
+                        opacity: 0.3
+                    }}
+                />
+
+                <button
+                    type="button"
+                    onClick={onGoLogin}
+                    className="w-full select-none active:scale-[0.98] transition"
+                    style={{
+                        height: `${UI.field.height}px`,
+                        borderRadius: `${UI.field.radius}px`,
+                        background: `linear-gradient(90deg, ${UI.gradient.left}, ${UI.gradient.right})`,
+                        color: '#FFFFFF',
+                        fontFamily: 'Poppins, sans-serif',
+                        fontWeight: 600,
+                        fontSize: '20px',
+                        border: 'none',
+                        cursor: 'pointer',
+                    }}
+                >
+                    로그인하러 가기
+                </button>
             </div>
-        )}
 
-            {/* 코드 + 확인 */}
-            <div
-            style={{
-                width: `${UI.field.width}px`,
-                display: 'flex',
-                alignItems: 'center',
-                gap: `${UI.duo.gap}px`,
-            }}
-            >
-            <input
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="인증 코드를 입력해주세요."
-                className="block outline-none transition focus:ring-2 focus:ring-white/20"
-                style={{ ...duoInputStyle, ...inputBaseStyle }}
-            />
-
-            <button
-                type="button"
-                onClick={onVerifyCode}
-                disabled={verifyLoading || !email || !code}
-                className="select-none disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99] transition"
-                style={{ ...duoButtonStyle, ...gradientBoxStyle(UI.smallButton.font), cursor:'pointer', }}
-            >
-                {verifyLoading ? '확인 중...' : '확인'}
-            </button>
-            </div>
-
-            {/* 결과 아이디 */}
-            {showResult && (
-            <div
-                style={{
-                width: `${UI.resultBox.width}px`,
-                height: `${UI.resultBox.height}px`,
-                borderRadius: `${UI.resultBox.radius}px`,
-                background: `linear-gradient(90deg, ${UI.gradient.left}, ${UI.gradient.right})`,
-                color: UI.resultBox.textColor,
-                fontFamily: UI.resultBox.font.family,
-                fontWeight: UI.resultBox.font.weight,
-                fontSize: UI.resultBox.font.size,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: UI.resultBox.align === 'left' ? 'flex-start' : 'center',
-                paddingLeft: UI.resultBox.align === 'left' ? `${UI.resultBox.paddingX}px` : undefined,
-                paddingRight: UI.resultBox.align === 'left' ? `${UI.resultBox.paddingX}px` : undefined,
-                userSelect: 'text',
-                marginTop: `${UI.resultBox.marginTop}px`,
-                }}
-            >
-                아이디 : &nbsp;<strong>{foundId}</strong>
-            </div>
-            )}
-
-            {/* Divider */}
-            <div
-            style={{
-                width: `${UI.divider.width}px`,
-                height: '1.5px',
-                backgroundColor: UI.divider.color,
-                marginTop: `${UI.divider.marginTop}px`,
-                marginBottom: `${UI.divider.marginBottom}px`,
-            }}
-            />
-
-            {/* 로그인하기 버튼 */}
-            <button
-            type="button"
-            onClick={onGoLogin}
-            className="select-none disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99] transition"
-            style={{
-                width: `${UI.field.width}px`,
-                height: `${UI.field.height}px`,
-                borderRadius: `${UI.field.radius}px`,
-                background: `linear-gradient(90deg, ${UI.gradient.left}, ${UI.gradient.right})`,
-                color: '#FFFFFF',
-                fontFamily: 'Poppins, sans-serif',
-                fontWeight: 500,
-                fontSize: '24.46px',
-                border: 'none',
-                cursor:'pointer',
-            }}
-            >
-            로그인하러 가기
-            </button>
-        </div>
-
-        <style>{`
-            input::placeholder {
-            color: ${UI.input.placeholder};
-            font-family: ${UI.input.font.family};
-            font-weight: ${UI.input.font.weight};
-            font-size: ${UI.input.font.size};
-            opacity: 0.65;
-            }
-        `}</style>
+            <style>{`
+                input::placeholder {
+                    color: ${UI.input.placeholder};
+                    font-family: ${UI.input.font.family};
+                    opacity: 0.5;
+                }
+            `}</style>
         </div>
     )
 }
