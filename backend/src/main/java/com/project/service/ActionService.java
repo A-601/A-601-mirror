@@ -121,7 +121,7 @@ public class ActionService {
         }
         
         // 2. Schedule Skip to Night with small delay to allow death notification to propagate
-        gamePhaseService.scheduleSkipToNight(roomId, 10000);
+        gamePhaseService.scheduleSkipToNight(roomId, 6000);
     }
 
     // 시스템 엔지니어

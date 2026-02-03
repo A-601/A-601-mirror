@@ -123,7 +123,7 @@ public class GamePhaseService {
             duration = 60000;
         } else if (RoomPhases.NIGHT.equals(state.getPhase())) { // NIGHT 종료 -> ALIENKILL 짧은 페이즈
             nextPhase = RoomPhases.ALIENKILL;
-            duration = 5000; // 10초
+            duration = 6000; // 10초
         } else { // ALIENKILL 또는 기타에서 낮으로 전환
             nextPhase = RoomPhases.DAY;
             currentTurn++; // DAY로 돌아올 때 턴 증가
