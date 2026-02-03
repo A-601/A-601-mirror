@@ -11,8 +11,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 @NoArgsConstructor
 @AllArgsConstructor
 public class JudgePleaDto {
-
-    @JsonProperty("message")
+    private String userNickname;
     private String message;
 
     @JsonProperty("nickname")
