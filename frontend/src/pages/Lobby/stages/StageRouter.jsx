@@ -17,7 +17,11 @@ import NightStage from "./NightStage";
 import ResultAi from "../../../components/InGame/resultAi";
 import WaitingAi from "../../../components/InGame/waitingAi";
 
-import { playImpactOnce } from "../../../utils/sfx";
+import {
+  playImpactOnce,
+  playNoiseLoop,
+  stopNoiseLoop,
+} from "../../../utils/sfx";
 
 export default function StageRouter({ roomId }) {
   const currentStage = useAppStore((s) => s.currentStage);
@@ -32,7 +36,7 @@ export default function StageRouter({ roomId }) {
     if (currentStage === "role") {
       if (!playedRef.current) {
         playedRef.current = true;
-        setTimeout(() => playImpactOnce(), 0);
+        playImpactOnce();
       }
     } else {
       // role을 벗어나면 다음 role 진입 대비 초기화
@@ -40,21 +44,21 @@ export default function StageRouter({ roomId }) {
     }
   }, [currentStage]);
 
-  // useEffect(() => {
-  //   const isNoiseStage =
-  //     currentStage === "waiting" || currentStage === "judgment";
+  useEffect(() => {
+    const isNoiseStage =
+      currentStage === "waiting" || currentStage === "judgment";
 
-  //   if (isNoiseStage) {
-  //     playNoiseLoop();
-  //   } else {
-  //     stopNoiseLoop();
-  //   }
+    if (isNoiseStage) {
+      playNoiseLoop();
+    } else {
+      stopNoiseLoop();
+    }
 
-  //   // 언마운트 안전망
-  //   return () => {
-  //     stopNoiseLoop();
-  //   };
-  // }, [currentStage]);
+    // 언마운트 안전망
+    return () => {
+      stopNoiseLoop();
+    };
+  }, [currentStage]);
 
   switch (currentStage) {
     case "role":
