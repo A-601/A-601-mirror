@@ -3,12 +3,11 @@ import { faKeyboard } from "@fortawesome/free-regular-svg-icons";
 import { faMicrophone } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { message } from "antd";
-import { useCallback, useEffect, useRef, useState, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SpeechRecognition from "react-speech-recognition";
 
-import { useParticipants } from "../../../hooks/lobby/useParticipants";
-
 import { gameService } from "../../../api/services/game.service";
+import { useParticipants } from "../../../hooks/lobby/useParticipants";
 import { useAppStore } from "../../../store";
 
 import SpeakAi from "../../../components/InGame/speakAi";
@@ -30,9 +29,15 @@ export default function AiStage() {
   const currentStage = useAppStore((s) => s.currentStage);
   const lastTurnRef = useRef(currentTurn);
 
+  // ✅ 사망자 처리
   const { myUserId } = useParticipants();
   const deadUserIds = useAppStore((s) => s.deadUserIds);
-  const isMeDead = useMemo(() => (deadUserIds || []).includes(myUserId), [deadUserIds, myUserId]);
+
+  const isMeDead = useMemo(() => {
+    const me = String(myUserId ?? "").trim();
+    if (!me) return false;
+    return (deadUserIds || []).map(String).includes(me);
+  }, [deadUserIds, myUserId]);
 
   useEffect(() => {
     if (currentStage === "ai") {
@@ -55,7 +60,7 @@ export default function AiStage() {
   }, [currentStage, currentTurn]);
 
   const handleExpire = useCallback(async () => {
-    // ✅ 이미 제출했거나 사망자이면 아무것도 안 함
+    // ✅ 이미 제출했거나 사망자면 아무것도 안함
     if (submittedRef.current || isMeDead) return;
 
     try {
@@ -94,7 +99,7 @@ export default function AiStage() {
     }
   }, [view, currentTurn, roomId, isMeDead]);
 
-  // ======= 스타일(“위 코드” 유지: 아이콘 + 버튼 높이 180) =======
+  // ======= 스타일(아이콘 + 버튼 높이 180) =======
   const sfButtonStyle = {
     position: "relative",
     width: "360px",
@@ -131,9 +136,22 @@ export default function AiStage() {
     fontFamily: "'Orbitron', sans-serif",
   };
 
+  const deadPanelStyle = {
+    width: "600px",
+    minHeight: "220px",
+    border: "1px solid #ff0000",
+    background: "rgba(10, 0, 0, 0.95)",
+    boxShadow: "0 0 30px rgba(255, 0, 0, 0.2)",
+    padding: "30px",
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "center",
+    alignItems: "center",
+    fontFamily: "'Orbitron', sans-serif",
+  };
+
   /* =========================================================
-     ✅ MorningStage와 동일한 “고정 캔버스 + 스케일” 반응형
-     - fixed overlay 유지하되, 내부를 1280x760 캔버스로 고정하고 scale
+     ✅ 네가 올린 버전과 동일한 “고정 캔버스 + 스케일” 반응형
      ========================================================= */
   const BASE_W = 1280;
   const BASE_H = 760;
@@ -170,9 +188,32 @@ export default function AiStage() {
     return () => ro.disconnect();
   }, []);
 
-  // ✅ scale에 따라 버튼/패널 hover가 “너무 크게” 느껴지지 않게:
-  // (필수는 아니지만 UX 안정성 좋음) - hover scale은 기존 유지(1.05)
-  // 별도 조정 원하면 여기서 조정 가능.
+  const CornerDeco = () => (
+    <>
+      <span
+        style={{
+          position: "absolute",
+          top: "-4px",
+          left: "-4px",
+          width: "20px",
+          height: "20px",
+          borderTop: "3px solid #ff0000",
+          borderLeft: "3px solid #ff0000",
+        }}
+      />
+      <span
+        style={{
+          position: "absolute",
+          bottom: "-4px",
+          right: "-4px",
+          width: "20px",
+          height: "20px",
+          borderBottom: "3px solid #ff0000",
+          borderRight: "3px solid #ff0000",
+        }}
+      />
+    </>
+  );
 
   return (
     <div
@@ -181,10 +222,7 @@ export default function AiStage() {
     >
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
-        @keyframes blink {
-          0%,100% { opacity: 1; }
-          50% { opacity: .35; }
-        }
+        @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
 
         /* ✅✅✅ MorningStage 동일 패턴: 바깥 래퍼(패딩 고정 + 중앙) */
         .ai-stage-viewport {
@@ -192,11 +230,9 @@ export default function AiStage() {
           height: 100%;
           min-height: 0;
           box-sizing: border-box;
-
           display: flex;
           justify-content: center;
           align-items: center;
-
           padding: ${FIXED_PADDING}px;
           overflow: visible;
         }
@@ -227,392 +263,212 @@ export default function AiStage() {
           align-items: center;
           justify-content: center;
 
-          position: relative; /* ✅ 오버레이/타이머 배치 기준 */
+          position: relative; /* 타이머/오버레이 기준 */
           overflow: visible;
         }
       `}</style>
 
-      {/* ✅ submitted 상태에서도 타이머는 필요하면 보이게/숨기게 선택인데,
-          네 “위 코드”는 submitted에서도 타이머 영역을 렌더(조건이 view !== waiting/result) 했었음.
-          지금 요구사항(제출 완료 화면 집중)을 고려해 submitted일 때는 숨김으로 유지. */}
-      {view !== "submitted" && (
-        <div
-          style={{
-            textAlign: "center",
-            marginTop: "80px",
-            marginBottom: "20px",
-          }}
-        >
-          <div
-            style={{
-              fontSize: "3.5rem",
-              fontWeight: "bold",
-              border: "2px solid #ff0000",
-              padding: "5px 30px",
-              background: "rgba(255, 0, 0, 0.1)",
-              marginBottom: "15px",
-              display: "inline-block",
-              color: "#ff0000",
-              fontFamily: "'Orbitron', sans-serif",
-            }}
-          >
-            <Timer initialSeconds={phaseSeconds} onExpire={handleExpire} />
-          </div>
-
-          {view === "main" && !isMeDead && (
-            <p
-              style={{
-                color: "white",
-                marginTop: "15px",
-                letterSpacing: "1px",
-                fontFamily: "'Orbitron', sans-serif",
-              }}
-            >
-              [SYSTEM] 변론 방식을 선택하십시오.
-            </p>
-          )}
-        </div>
-      )}
-
+      {/* ✅✅✅ 네가 올린 “반응형 래퍼”를 그대로 적용 */}
       <div
         ref={stageRef}
         className="ai-stage-viewport"
         style={{ ["--ai-scale"]: scale }}
       >
-        {/* ✅ 제출 완료 화면: 서버 JUDGMENT(stage waiting) 올 때까지 여기서 대기 */}
-        {view === "submitted" ? (
-          <div style={submittedPanelStyle}>
-            <div
-              style={{
-                fontSize: "0.9rem",
-                color: "#880000",
-                letterSpacing: "6px",
-              }}
-            >
-              DEFENSE_PACKET_SENT
-            </div>
-            <div
-              style={{
-                marginTop: "18px",
-                fontSize: "2.2rem",
-                color: "#ff0000",
-                fontWeight: 800,
-                letterSpacing: "2px",
-                textShadow: "0 0 10px rgba(255,0,0,.35)",
-              }}
-            >
-              변론 제출 완료
-            </div>
-            <div
-              style={{
-                marginTop: "18px",
-                fontSize: "1rem",
-                color: "#ffffff",
-                opacity: 0.8,
-              }}
-            >
-              판결 단계로 전환 중입니다...
-            </div>
-            <div
-              style={{
-                marginTop: "26px",
-                fontSize: "0.9rem",
-                color: "#ff0000",
-                opacity: 0.8,
-                animation: "blink 1.1s infinite",
-              }}
-            >
-              [WAITING FOR SERVER PHASE: JUDGMENT]
-            </div>
-          </div>
-        ) : (
-          <div
-            style={{ display: "flex", gap: "40px", justifyContent: "center" }}
-          >
-            {view === "main" && (
-              isMeDead ? (
-                <div style={{
-                  width: "600px",
-                  minHeight: "220px",
-                  border: "1px solid #ff0000",
-                  background: "rgba(10, 0, 0, 0.95)",
-                  boxShadow: "0 0 30px rgba(255, 0, 0, 0.2)",
-                  padding: "30px",
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  fontFamily: "'Orbitron', sans-serif",
-                }}>
-                  <div style={{ fontSize: "2.2rem", color: "#ff0000", fontWeight: 800 }}>[SYSTEM] 당신은 죽으셨습니다.</div>
-                  <div style={{ marginTop: "12px", color: "#ffffff", opacity: 0.9 }}>게임 진행을 기다려주세요.</div>
+        <div className="ai-stage-sizer">
+          <div className="ai-terminal-root">
+            {/* ✅ 사망자면: 타이머/제출/선택 화면 대신 안내만 */}
+            {isMeDead ? (
+              <div style={deadPanelStyle}>
+                <div
+                  style={{
+                    fontSize: "2.2rem",
+                    color: "#ff0000",
+                    fontWeight: 800,
+                  }}
+                >
+                  [SYSTEM] 당신은 죽으셨습니다.
                 </div>
-              ) : (
-                <>
-                  <button
-                    onClick={() => setView("write")}
-                    style={sfButtonStyle}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = "#440000";
-                      e.currentTarget.style.transform = "scale(1.05)";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = "rgba(20, 0, 0, 0.8)";
-                      e.currentTarget.style.transform = "scale(1)";
-                    }}
-                  >
-                    <span
-                      style={{
-                        position: "absolute",
-                        top: "-4px",
-                        left: "-4px",
-                        width: "20px",
-                        height: "20px",
-                        borderTop: "3px solid #ff0000",
-                        borderLeft: "3px solid #ff0000",
-                      }}
-                    />
-                    <span
-                      style={{
-                        position: "absolute",
-                        bottom: "-4px",
-                        right: "-4px",
-                        width: "20px",
-                        height: "20px",
-                        borderBottom: "3px solid #ff0000",
-                        borderRight: "3px solid #ff0000",
-                      }}
-                    />
-                    <FontAwesomeIcon
-                      icon={faKeyboard}
-                      style={{
-                        fontSize: "4.0rem",
-                        opacity: 0.6,
-                        marginBottom: "10px",
-                      }}
-                    />
-                    <b style={orbitronTextStyle}>탄원서 제출</b>
-                  </button>
-
-                  <button
-                    onClick={() => setView("speak")}
-                    style={sfButtonStyle}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = "#440000";
-                      e.currentTarget.style.transform = "scale(1.05)";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = "rgba(20, 0, 0, 0.8)";
-                      e.currentTarget.style.transform = "scale(1)";
-                    }}
-                  >
-                    <span
-                      style={{
-                        position: "absolute",
-                        top: "-4px",
-                        left: "-4px",
-                        width: "20px",
-                        height: "20px",
-                        borderTop: "3px solid #ff0000",
-                        borderLeft: "3px solid #ff0000",
-                      }}
-                    />
-                    <span
-                      style={{
-                        position: "absolute",
-                        bottom: "-4px",
-                        right: "-4px",
-                        width: "20px",
-                        height: "20px",
-                        borderBottom: "3px solid #ff0000",
-                        borderRight: "3px solid #ff0000",
-                      }}
-                    />
-                    <FontAwesomeIcon
-                      icon={faMicrophone}
-                      style={{
-                        fontSize: "4.0rem",
-                        opacity: 0.6,
-                        marginBottom: "10px",
-                      }}
-                    />
-                    <b style={orbitronTextStyle}>심판 직접 변론</b>
-                  </button>
-                </>
-              )
-            )}
-
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                width: "100%",
-                flex: 1,
-                minHeight: 0,
-              }}
-            >
-              {/* ✅ 제출 완료 화면 */}
-              {view === "submitted" ? (
-                <div style={submittedPanelStyle}>
-                  <div
-                    style={{
-                      fontSize: "0.9rem",
-                      color: "#880000",
-                      letterSpacing: "6px",
-                    }}
-                  >
-                    DEFENSE_PACKET_SENT
-                  </div>
-                  <div
-                    style={{
-                      marginTop: "18px",
-                      fontSize: "2.2rem",
-                      color: "#ff0000",
-                      fontWeight: 800,
-                      letterSpacing: "2px",
-                      textShadow: "0 0 10px rgba(255,0,0,.35)",
-                    }}
-                  >
-                    변론 제출 완료
-                  </div>
-                  <div
-                    style={{
-                      marginTop: "18px",
-                      fontSize: "1rem",
-                      color: "#ffffff",
-                      opacity: 0.8,
-                    }}
-                  >
-                    판결 단계로 전환 중입니다...
-                  </div>
-                  <div
-                    style={{
-                      marginTop: "26px",
-                      fontSize: "0.9rem",
-                      color: "#ff0000",
-                      opacity: 0.8,
-                      animation: "blink 1.1s infinite",
-                    }}
-                  >
-                    [WAITING FOR SERVER PHASE: JUDGMENT]
-                  </div>
+                <div
+                  style={{ marginTop: "12px", color: "#ffffff", opacity: 0.9 }}
+                >
+                  게임 진행을 기다려주세요.
                 </div>
-              ) : (
+              </div>
+            ) : (
+              <>
+                {/* ✅ submitted 상태에서는 타이머 숨김 유지 */}
+                {view !== "submitted" && (
+                  <div
+                    style={{
+                      textAlign: "center",
+                      marginTop: "20px",
+                      marginBottom: "20px",
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: "3.5rem",
+                        fontWeight: "bold",
+                        border: "2px solid #ff0000",
+                        padding: "5px 30px",
+                        background: "rgba(255, 0, 0, 0.1)",
+                        marginBottom: "15px",
+                        display: "inline-block",
+                        color: "#ff0000",
+                        fontFamily: "'Orbitron', sans-serif",
+                      }}
+                    >
+                      <Timer
+                        initialSeconds={phaseSeconds}
+                        onExpire={handleExpire}
+                      />
+                    </div>
+
+                    {view === "main" && (
+                      <p
+                        style={{
+                          color: "white",
+                          marginTop: "15px",
+                          letterSpacing: "1px",
+                          fontFamily: "'Orbitron', sans-serif",
+                        }}
+                      >
+                        [SYSTEM] 변론 방식을 선택하십시오.
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <div
                   style={{
                     display: "flex",
-                    gap: "40px",
                     justifyContent: "center",
                     alignItems: "center",
                     width: "100%",
+                    flex: 1,
+                    minHeight: 0,
                   }}
                 >
-                  {view === "main" && (
-                    <>
-                      <button
-                        onClick={() => setView("write")}
-                        style={sfButtonStyle}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.background = "#440000";
-                          e.currentTarget.style.transform = "scale(1.05)";
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.background =
-                            "rgba(20, 0, 0, 0.8)";
-                          e.currentTarget.style.transform = "scale(1)";
+                  {view === "submitted" ? (
+                    <div style={submittedPanelStyle}>
+                      <div
+                        style={{
+                          fontSize: "0.9rem",
+                          color: "#880000",
+                          letterSpacing: "6px",
                         }}
                       >
-                        <span
-                          style={{
-                            position: "absolute",
-                            top: "-4px",
-                            left: "-4px",
-                            width: "20px",
-                            height: "20px",
-                            borderTop: "3px solid #ff0000",
-                            borderLeft: "3px solid #ff0000",
-                          }}
-                        />
-                        <span
-                          style={{
-                            position: "absolute",
-                            bottom: "-4px",
-                            right: "-4px",
-                            width: "20px",
-                            height: "20px",
-                            borderBottom: "3px solid #ff0000",
-                            borderRight: "3px solid #ff0000",
-                          }}
-                        />
-                        <FontAwesomeIcon
-                          icon={faKeyboard}
-                          style={{
-                            fontSize: "4.0rem",
-                            opacity: 0.6,
-                            marginBottom: "10px",
-                          }}
-                        />
-                        <b style={orbitronTextStyle}>탄원서 제출</b>
-                      </button>
-
-                      <button
-                        onClick={() => setView("speak")}
-                        style={sfButtonStyle}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.background = "#440000";
-                          e.currentTarget.style.transform = "scale(1.05)";
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.background =
-                            "rgba(20, 0, 0, 0.8)";
-                          e.currentTarget.style.transform = "scale(1)";
+                        DEFENSE_PACKET_SENT
+                      </div>
+                      <div
+                        style={{
+                          marginTop: "18px",
+                          fontSize: "2.2rem",
+                          color: "#ff0000",
+                          fontWeight: 800,
+                          letterSpacing: "2px",
+                          textShadow: "0 0 10px rgba(255,0,0,.35)",
                         }}
                       >
-                        <span
-                          style={{
-                            position: "absolute",
-                            top: "-4px",
-                            left: "-4px",
-                            width: "20px",
-                            height: "20px",
-                            borderTop: "3px solid #ff0000",
-                            borderLeft: "3px solid #ff0000",
-                          }}
-                        />
-                        <span
-                          style={{
-                            position: "absolute",
-                            bottom: "-4px",
-                            right: "-4px",
-                            width: "20px",
-                            height: "20px",
-                            borderBottom: "3px solid #ff0000",
-                            borderRight: "3px solid #ff0000",
-                          }}
-                        />
-                        <FontAwesomeIcon
-                          icon={faMicrophone}
-                          style={{
-                            fontSize: "4.0rem",
-                            opacity: 0.6,
-                            marginBottom: "10px",
-                          }}
-                        />
-                        <b style={orbitronTextStyle}>심판 직접 변론</b>
-                      </button>
-                    </>
-                  )}
+                        변론 제출 완료
+                      </div>
+                      <div
+                        style={{
+                          marginTop: "18px",
+                          fontSize: "1rem",
+                          color: "#ffffff",
+                          opacity: 0.8,
+                        }}
+                      >
+                        판결 단계로 전환 중입니다...
+                      </div>
+                      <div
+                        style={{
+                          marginTop: "26px",
+                          fontSize: "0.9rem",
+                          color: "#ff0000",
+                          opacity: 0.8,
+                          animation: "blink 1.1s infinite",
+                        }}
+                      >
+                        [WAITING FOR SERVER PHASE: JUDGMENT]
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: "40px",
+                        justifyContent: "center",
+                        alignItems: "center",
+                        width: "100%",
+                      }}
+                    >
+                      {view === "main" && (
+                        <>
+                          <button
+                            onClick={() => setView("write")}
+                            style={sfButtonStyle}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.background = "#440000";
+                              e.currentTarget.style.transform = "scale(1.05)";
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.background =
+                                "rgba(20, 0, 0, 0.8)";
+                              e.currentTarget.style.transform = "scale(1)";
+                            }}
+                          >
+                            <CornerDeco />
+                            <FontAwesomeIcon
+                              icon={faKeyboard}
+                              style={{
+                                fontSize: "4.0rem",
+                                opacity: 0.6,
+                                marginBottom: "10px",
+                              }}
+                            />
+                            <b style={orbitronTextStyle}>탄원서 제출</b>
+                          </button>
 
-                  {view === "speak" && (
-                    <SpeakAi onBack={() => setView("main")} />
-                  )}
-                  {view === "write" && (
-                    <WriteAi onBack={() => setView("main")} />
+                          <button
+                            onClick={() => setView("speak")}
+                            style={sfButtonStyle}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.background = "#440000";
+                              e.currentTarget.style.transform = "scale(1.05)";
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.background =
+                                "rgba(20, 0, 0, 0.8)";
+                              e.currentTarget.style.transform = "scale(1)";
+                            }}
+                          >
+                            <CornerDeco />
+                            <FontAwesomeIcon
+                              icon={faMicrophone}
+                              style={{
+                                fontSize: "4.0rem",
+                                opacity: 0.6,
+                                marginBottom: "10px",
+                              }}
+                            />
+                            <b style={orbitronTextStyle}>심판 직접 변론</b>
+                          </button>
+                        </>
+                      )}
+
+                      {view === "speak" && (
+                        <SpeakAi onBack={() => setView("main")} />
+                      )}
+                      {view === "write" && (
+                        <WriteAi onBack={() => setView("main")} />
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
+              </>
+            )}
           </div>
         </div>
       </div>
