@@ -53,19 +53,52 @@ export default function Ending() {
   // ✅ 1) 영상이 끝났는지
   const [videoDone, setVideoDone] = useState(false);
 
-  // ✅ 2) 결과 UI가 "최소 5초"는 보여졌는지 (이후 전환 허용/진행)
+  // ✅ 2) 결과 UI가 "최소 5초"는 보여졌는지
   const [resultMinShownDone, setResultMinShownDone] = useState(false);
 
   const exitTimerRef = useRef(null);
 
-  // 승리팀 바뀌면(새 게임 결과) 영상부터 다시
+  // =========================
+  // ✅ (추가) 영상 중 4초 뒤 자막(타이핑)
+  // =========================
+  const subtitleTimerRef = useRef(null);
+  const typingTimerRef = useRef(null);
+
+  const [showSubtitle, setShowSubtitle] = useState(false);
+  const [displayedSubtitle, setDisplayedSubtitle] = useState("");
+  const [subtitleTypingDone, setSubtitleTypingDone] = useState(false);
+
+  const subtitleText = useMemo(() => {
+    return winner === "alien"
+      ? "외계인이 승리했습니다."
+      : "인간이 승리했습니다.";
+  }, [winner]);
+
+  const subtitleColor = useMemo(() => {
+    // ALIEN: 붉은 / HUMAN: 노랑-주황
+    return winner === "alien" ? "#ff3333" : "#ffb020";
+  }, [winner]);
+
+  // 승리팀 바뀌면(새 게임 결과) 영상부터 다시 + 자막 상태도 리셋
   useEffect(() => {
     setVideoDone(false);
     setResultMinShownDone(false);
 
+    setShowSubtitle(false);
+    setDisplayedSubtitle("");
+    setSubtitleTypingDone(false);
+
     if (exitTimerRef.current) {
       clearTimeout(exitTimerRef.current);
       exitTimerRef.current = null;
+    }
+    if (subtitleTimerRef.current) {
+      clearTimeout(subtitleTimerRef.current);
+      subtitleTimerRef.current = null;
+    }
+    if (typingTimerRef.current) {
+      clearInterval(typingTimerRef.current);
+      typingTimerRef.current = null;
     }
   }, [winnerTeam]);
 
@@ -73,6 +106,57 @@ export default function Ending() {
   const introVideoSrc = useMemo(() => {
     return winner === "alien" ? testAlien : testHuman;
   }, [winner]);
+
+  // ✅ 영상 시작될 때(=src 바뀔 때) 4초 타이머로 자막 등장
+  useEffect(() => {
+    // 결과 UI로 넘어간 상태면(=videoDone) 자막 필요 없음
+    if (videoDone) return;
+
+    setShowSubtitle(false);
+    setDisplayedSubtitle("");
+    setSubtitleTypingDone(false);
+
+    if (subtitleTimerRef.current) clearTimeout(subtitleTimerRef.current);
+    if (typingTimerRef.current) clearInterval(typingTimerRef.current);
+
+    subtitleTimerRef.current = setTimeout(() => {
+      setShowSubtitle(true);
+    }, 4000);
+
+    return () => {
+      if (subtitleTimerRef.current) {
+        clearTimeout(subtitleTimerRef.current);
+        subtitleTimerRef.current = null;
+      }
+    };
+  }, [introVideoSrc, videoDone]);
+
+  // ✅ 타이핑 애니메이션 (NightResultStage 방식)
+  useEffect(() => {
+    if (!showSubtitle || !subtitleText) return;
+
+    setDisplayedSubtitle("");
+    setSubtitleTypingDone(false);
+
+    let idx = 0;
+    typingTimerRef.current = setInterval(() => {
+      if (idx < subtitleText.length) {
+        setDisplayedSubtitle(subtitleText.slice(0, idx + 1));
+        idx += 1;
+      } else {
+        clearInterval(typingTimerRef.current);
+        typingTimerRef.current = null;
+        setSubtitleTypingDone(true);
+      }
+    }, 80);
+
+    return () => {
+      if (typingTimerRef.current) {
+        clearInterval(typingTimerRef.current);
+        typingTimerRef.current = null;
+      }
+    };
+  }, [showSubtitle, subtitleText]);
 
   const players = useMemo(() => {
     if (Array.isArray(gameOverUserList) && gameOverUserList.length > 0) {
@@ -140,13 +224,10 @@ export default function Ending() {
   useEffect(() => {
     if (!showResultUI) return;
 
-    // 이미 타이머 걸려있으면 중복 방지
     if (exitTimerRef.current) return;
 
     exitTimerRef.current = setTimeout(() => {
       setResultMinShownDone(true);
-      // 5초 이후부터 전환 "되어도 좋다" → 여기서 자동 전환시키는 형태로 구현
-      // (서버에서 lobby 전환 명령이 와도 어차피 store가 completeEnding으로 정리되는 흐름)
       try {
         completeEnding?.();
       } finally {
@@ -172,17 +253,85 @@ export default function Ending() {
       {/* ✅ 영상/결과UI 모두 같은 사이즈 박스에 넣음 */}
       {!videoDone ? (
         <div className={`${modalBoxClass} z-[60]`}>
+          <style>{`
+            @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;800&display=swap');
+
+            @keyframes subtitleFadeIn {
+              from { opacity: 0; transform: translateY(10px); }
+              to { opacity: 1; transform: translateY(0); }
+            }
+            @keyframes blinkCaret {
+              from, to { border-color: transparent; }
+              50% { border-color: ${subtitleColor}; }
+            }
+          `}</style>
+
           <video
             key={introVideoSrc}
             src={introVideoSrc}
             autoPlay
             playsInline
-            // 모바일 자동재생이 막히면 muted 켜야 함
-            // muted
             onEnded={() => setVideoDone(true)}
             onError={() => setVideoDone(true)}
             className="w-full h-full object-cover"
           />
+
+          {/* ✅ 4초 뒤부터 나오는 하단 그라데이션(가독성) */}
+          {showSubtitle && (
+            <div
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: "34%",
+                background:
+                  "linear-gradient(to top, rgba(0,0,0,0.90) 0%, rgba(0,0,0,0.65) 45%, rgba(0,0,0,0) 100%)",
+                pointerEvents: "none",
+              }}
+            />
+          )}
+
+          {/* ✅ 4초 뒤부터 타이핑 자막 */}
+          {showSubtitle && (
+            <div
+              style={{
+                position: "absolute",
+                left: "50%",
+                bottom: "64px",
+                transform: "translateX(-50%)",
+                zIndex: 10,
+                textAlign: "center",
+                padding: "18px 28px",
+                pointerEvents: "none",
+                animation: "subtitleFadeIn 0.45s ease-out both",
+              }}
+            >
+              <div
+                style={{
+                  fontFamily: "'Orbitron','Malgun Gothic',sans-serif",
+                  fontSize: "28px",
+                  fontWeight: 800,
+                  letterSpacing: "2px",
+                  whiteSpace: "nowrap",
+                  color: subtitleColor,
+                  textShadow:
+                    winner === "alien"
+                      ? "0 0 20px rgba(255,51,51,0.65), 0 2px 6px rgba(0,0,0,0.85)"
+                      : "0 0 20px rgba(255,176,32,0.55), 0 2px 6px rgba(0,0,0,0.85)",
+                  borderRight: subtitleTypingDone
+                    ? "none"
+                    : `3px solid ${subtitleColor}`,
+                  animation: subtitleTypingDone
+                    ? "none"
+                    : "blinkCaret 0.6s step-end infinite",
+                  paddingRight: subtitleTypingDone ? 0 : 8,
+                }}
+              >
+                {displayedSubtitle}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div

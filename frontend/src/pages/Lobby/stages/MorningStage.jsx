@@ -63,6 +63,10 @@ export default function MorningStage() {
   const [isRoleOpen, setIsRoleOpen] = useState(false);
   const [isPirateOpen, setIsPirateOpen] = useState(false);
 
+  // 전역 스토어에서 처형 사용 여부 가져오기 (게임당 한 번)
+  const hasPirateUsed = useAppStore((s) => s.hasPirateUsed);
+  const setHasPirateUsed = useAppStore((s) => s.setHasPirateUsed);
+
   const openRule = useCallback(() => setIsRuleOpen(true), []);
   const closeRule = useCallback(() => setIsRuleOpen(false), []);
   const openMyRole = useCallback(() => setIsRoleOpen(true), []);
@@ -94,9 +98,10 @@ export default function MorningStage() {
       setSelectedUserId(targetId);
 
       if (String(targetId) === String(myUserId || "")) return;
-      if (roleType === "PIRATE") setIsPirateOpen(true);
+      // 이미 처형을 사용했으면 모달 열지 않음
+      if (roleType === "PIRATE" && !hasPirateUsed) setIsPirateOpen(true);
     },
-    [identityToUserId, myUserId, roleType],
+    [identityToUserId, myUserId, roleType, hasPirateUsed],
   );
 
   // ✅ 상단 정보: Stage 크게, 방 이름 작게
@@ -421,8 +426,8 @@ export default function MorningStage() {
         </div>
       )}
 
-      {/* ✅ PIRATE 커서 유지 */}
-      {roleType === "PIRATE" && (
+      {/* ✅ PIRATE 커서 유지 (처형 사용 전에만) */}
+      {roleType === "PIRATE" && !hasPirateUsed && (
         <TargetCursor
           targetSelector=".cursor-target"
           spinDuration={2}
@@ -505,6 +510,7 @@ export default function MorningStage() {
                   onSendMessage={sendMessageSafe}
                   currentUserId={myIdentity || "unknown"}
                   disabled={isMeDead}
+                  isDead={isMeDead}
                   theme="morning"
                 />
               </div>
@@ -525,6 +531,7 @@ export default function MorningStage() {
           onClose={closePirate}
           targetUserId={selectedUserId}
           theme="morning"
+          onKillSuccess={() => setHasPirateUsed(true)}
         />
       )}
     </>

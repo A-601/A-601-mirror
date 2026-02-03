@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 import { gameService } from "../../api/services/game.service";
 import { useRoomStore } from "../../store";
 
-export default function PirateModal({ isOpen, onClose, targetUserId }) {
+export default function PirateModal({ isOpen, onClose, targetUserId, onKillSuccess }) {
   if (!isOpen) return null;
 
   const { roomId: roomIdFromUrl } = useParams();
@@ -45,6 +45,7 @@ export default function PirateModal({ isOpen, onClose, targetUserId }) {
     const ok = gameService.pirateKill(roomId, tid);
     if (!ok) return;
 
+    onKillSuccess?.(); // 처형 성공 콜백
     onClose?.();
   };
 
@@ -63,7 +64,7 @@ export default function PirateModal({ isOpen, onClose, targetUserId }) {
           shadow-[0_18px_40px_rgba(0,0,0,0.15),0_0_26px_rgba(255,159,28,0.2)]
           backdrop-blur-md
         "
-        style={{ width: "520px", height: "300px" }}
+        style={{ width: "450px", height: "260px" }}
       >
         {/* Close */}
         <button
@@ -86,19 +87,22 @@ export default function PirateModal({ isOpen, onClose, targetUserId }) {
         {/* Message */}
         <div className="flex flex-col items-center justify-center flex-1">
           <p
-            className="
-              font-[Orbitron]
-              text-[30px]
-              font-extrabold
-              tracking-wide
-              text-[#1b1b1b]
-              text-center
-
-              drop-shadow-[0_1px_0_rgba(255,255,255,0.6)]
-            "
-          >
-            정말 제거하시겠습니까?
-          </p>
+              className="
+                font-[Orbitron]
+                text-[25px]
+                font-extrabold
+                tracking-wide
+                text-[#1b1b1b]
+                text-center
+                drop-shadow-[0_1px_0_rgba(255,255,255,0.6)]
+              "
+            >
+              정말 제거하시겠습니까?
+              <br />
+              <span className="text-[20px] font-medium opacity-80">
+                처형은 단 한번 가능합니다. 
+              </span>
+            </p>
         </div>
 
         {/* Action */}

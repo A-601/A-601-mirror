@@ -394,7 +394,7 @@ export default function MypageForm() {
                   w-[260px] h-[55px] !pl-[12px]
                   flex items-center
                   text-[#fff0f0] text-[26px]
-                  font-['Orbitron',sans-serif]
+                  font-['Orbitron',sans-serif] font-bold
                   tracking-wide
                   ${inputBgStyle}
                 `}
@@ -409,7 +409,7 @@ export default function MypageForm() {
                   w-[260px] h-[55px] !pl-[12px]
                   flex items-center
                   text-[#fff0f0] text-[26px]
-                  font-['Orbitron',sans-serif]
+                  font-['Orbitron',sans-serif] font-bold
                   tracking-wide
                   ${inputBgStyle}
                 `}

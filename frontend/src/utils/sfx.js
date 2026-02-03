@@ -1,6 +1,9 @@
 import impactUrl from "../assets/impact.mp3";
 import noiseUrl from "../assets/noise.mp3";
 
+// ✅ 추가
+import nightBackUrl from "../assets/night_back.mp3";
+
 /* =========================
  * Impact (1회)
  * ========================= */
@@ -20,7 +23,6 @@ export function playImpactOnce() {
   const a = getImpactAudio();
   try {
     a.currentTime = 0;
-    // ✅ await 제거: 렌더/이펙트 흐름 간섭 최소화
     a.play().catch((e) => console.warn("impact sfx blocked:", e));
   } catch (e) {
     console.warn("impact sfx error:", e);
@@ -47,8 +49,6 @@ export function playNoiseLoop() {
   const a = getNoiseAudio();
   try {
     if (a.paused) {
-      // loop 사운드는 굳이 매번 0으로 리셋 안 해도 되지만,
-      // 처음 시작 시점만 안정적으로 맞추고 싶으면 유지
       a.currentTime = 0;
       a.play().catch((e) => console.warn("noise sfx blocked:", e));
     }
@@ -59,6 +59,44 @@ export function playNoiseLoop() {
 
 export function stopNoiseLoop() {
   const a = window[W_NOISE_AUDIO];
+  if (!a) return;
+  try {
+    a.pause();
+    a.currentTime = 0;
+  } catch (_) {}
+}
+
+/* =========================
+ * Night Back BGM (loop) ✅ 추가
+ * - night stage에서 ALIEN이 아닐 때만 재생
+ * ========================= */
+const W_NIGHT_BACK_AUDIO = "__A601_NIGHT_BACK_AUDIO__";
+
+function getNightBackAudio() {
+  if (!window[W_NIGHT_BACK_AUDIO]) {
+    const a = new Audio(nightBackUrl);
+    a.preload = "auto";
+    a.loop = true;
+    a.volume = 0.65; // 필요하면 조절
+    window[W_NIGHT_BACK_AUDIO] = a;
+  }
+  return window[W_NIGHT_BACK_AUDIO];
+}
+
+export function playNightBackLoop() {
+  const a = getNightBackAudio();
+  try {
+    if (a.paused) {
+      a.currentTime = 0;
+      a.play().catch((e) => console.warn("night_back blocked:", e));
+    }
+  } catch (e) {
+    console.warn("night_back error:", e);
+  }
+}
+
+export function stopNightBackLoop() {
+  const a = window[W_NIGHT_BACK_AUDIO];
   if (!a) return;
   try {
     a.pause();
