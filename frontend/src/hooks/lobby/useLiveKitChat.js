@@ -12,7 +12,7 @@ import { useRoomContext } from '@livekit/components-react'
  * - topic 미지정(legacy) 메시지도 수신 가능
  * - "내 메시지" 판별이 항상 일관되도록 로컬 identity를 우선 사용
  */
-export function useLiveKitChat({ currentUserId } = {}) {
+export function useLiveKitChat({ currentUserId, canReceive = true } = {}) {
   const room = useRoomContext()
   const [messages, setMessages] = useState([])
 
@@ -43,6 +43,8 @@ export function useLiveKitChat({ currentUserId } = {}) {
 
     const handleDataReceived = (payload, participant, kind, topic) => {
       try {
+        if (!canReceive) return
+
         // ✅ 호환성: topic이 없거나(''/undefined/null) legacy 메시지는 허용
         // ✅ topic이 있으면 'chat'만 받기 (다른 데이터 채널과 혼선 방지)
         if (topic != null && topic !== '' && topic !== 'chat') return
@@ -81,7 +83,7 @@ export function useLiveKitChat({ currentUserId } = {}) {
     return () => {
       room.off(RoomEvent.DataReceived, handleDataReceived)
     }
-  }, [room])
+  }, [room, canReceive])
 
   const send = useCallback(
     (text) => {

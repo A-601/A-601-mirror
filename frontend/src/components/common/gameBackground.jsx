@@ -8,7 +8,6 @@ import morningBg from "../../assets/humanBackground.webp";
 import humanBg from "../../assets/morningBackground.webp";
 import sysBg from "../../assets/systemBackground.webp";
 
-// ✅ GhostCursor
 import GhostCursor from "../InGame/GhostCursor";
 
 const DESIGN_WIDTH = 1280;
@@ -17,7 +16,6 @@ const DESIGN_HEIGHT = 760;
 export default function LobbyStageBackground({
   stage = "lobby",
   children,
-  // ✅ 추가
   showNightFog = false,
 }) {
   const [scale, setScale] = useState(1);
@@ -114,11 +112,6 @@ export default function LobbyStageBackground({
         </div>
       </div>
 
-      {/* =======================================================
-         ✅ NIGHT && HUMAN 일 때만: 전체 화면 어둠 + GhostCursor
-         - 어둠(z=40)
-         - GhostCursor(z=50) : screen blend로 어둠을 밝힘 (커서 주변이 보이게)
-         ======================================================= */}
       {showNightFog && (
         <>
           {/* 어둠(전체 화면) */}
@@ -129,6 +122,7 @@ export default function LobbyStageBackground({
               zIndex: 40,
               background: "rgba(0,0,0,0.95)",
               pointerEvents: "none",
+              transition: "none",
             }}
           />
 
@@ -139,27 +133,24 @@ export default function LobbyStageBackground({
               inset: 0,
               zIndex: 50,
               pointerEvents: "none",
+              transition: "none",
             }}
           >
             <GhostCursor
               listenOnWindow={true}
-              // Visuals
               color="#B19EEF"
-              brightness={15} // ✅ 커서 주변 “보이는 정도”
+              brightness={15}
               edgeIntensity={0}
-              mixBlendMode="screen" // ✅ 어둠 위에서 밝히기
-              // Trail and motion
-              trailLength={5} // ✅ 연기 길이(취향)
-              inertia={0.1} // ✅ 잔상(취향)
-              // Post-processing
-              grainIntensity={0} // ✅ 잡티 제거
-              bloomStrength={0.04} // ✅ 빛 번짐(원하면 올려)
+              mixBlendMode="screen"
+              trailLength={5}
+              inertia={0.1}
+              grainIntensity={0}
+              bloomStrength={0.04}
               bloomRadius={0.9}
               bloomThreshold={0.02}
-              // Fade-out
-              fadeDelayMs={200}
-              fadeDurationMs={800}
-              // Layer
+              // ✅ 즉시 ON 느낌
+              fadeDelayMs={0}
+              fadeDurationMs={0}
               zIndex={50}
             />
           </div>
