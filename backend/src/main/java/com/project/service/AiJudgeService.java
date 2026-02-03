@@ -189,7 +189,7 @@ public class AiJudgeService {
 
                 String nickname = (player != null) ? player.getNickname() : "Unknown(" + uid + ")";
                 pleaDtos.add(JudgePleaDto.builder()
-                        .nickname(nickname)
+                        .userNickname(nickname)
                         .message(msg)
                         .build());
             }
@@ -261,27 +261,14 @@ public class AiJudgeService {
                             .data(deathData)
                             .build());
 
-
             // 8. 결과 브로드캐스트
-            Map<String, Object> data = new HashMap<>();
-            data.put("status", "DONE");
-            data.put("roomId", roomId);
-            data.put("day", day);
+            AiResultEnvelopeDto aiResultEnvelope = AiResultEnvelopeDto.builder()
+                    .type(MessageType.AI_RESULT)
+                    .executionUser(targetPlayer.getNickname()) // [Frontend Contract] executionUser: "기존 닉네임"
+                    .summary(response.getSummary())
+                    .build();
 
-            // [Frontend Contract] executionUser: "기존 닉네임" (문자열)
-            data.put("executionUser", targetPlayer.getNickname());
-
-            data.put("confidence", response.getConfidence());
-            data.put("summary", response.getSummary());
-
-            data.put("issuedAt", java.time.ZonedDateTime.now()
-                    .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
-
-            Map<String, Object> payload = new HashMap<>();
-            payload.put("type", "AI_RESULT");
-            payload.put("data", data);
-
-            messagingTemplate.convertAndSend(topic, payload);
+            roomBroadcastService.broadcastAiResult(roomId, aiResultEnvelope);
 
             log.info("✅ [AiJudge] 판결 완료 및 전송 - Target: {}(ID:{})", targetPlayer.getNickname(),
                     targetPlayer.getUserId());
