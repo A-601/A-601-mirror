@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { findpwdManager } from '../../hooks/user/findpwdManager'
 
@@ -89,6 +89,23 @@ export default function FindPasswordForm() {
     const [newPassword, setNewPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
     const [resetToken, setResetToken] = useState('')
+
+    // 뷰포트 기반 스케일 계산
+    const [scale, setScale] = useState(1)
+    const baseWidth = 600
+    const baseHeight = 900
+
+    useEffect(() => {
+        const updateScale = () => {
+            const scaleX = window.innerWidth / baseWidth
+            const scaleY = window.innerHeight / baseHeight
+            const newScale = Math.min(1, scaleX, scaleY)
+            setScale(newScale)
+        }
+        updateScale()
+        window.addEventListener('resize', updateScale)
+        return () => window.removeEventListener('resize', updateScale)
+    }, [])
 
     const isValidEmail = (value) => {
         const v = (value ?? '').trim()
@@ -238,7 +255,13 @@ export default function FindPasswordForm() {
     }
 
     return (
-        <div className="flex flex-col items-start w-full px-4">
+        <div
+            className="flex flex-col items-center w-full px-4 overflow-y-auto"
+            style={{
+                transform: `scale(${scale})`,
+                transformOrigin: 'top center',
+            }}
+        >
             <div className={UI.title.className} style={{ ...UI.title.style, width: '100%', maxWidth: `${UI.field.maxWidth}px`, marginBottom: "50px" }}>
                 {UI.title.text}
             </div>

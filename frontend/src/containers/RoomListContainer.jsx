@@ -85,7 +85,7 @@ const RoomListContainer = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {/* 섹터 리스트 */}
-      <div className="custom-scrollbar" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', paddingRight: '10px' }}>
+      <div style={{ flex: 1, overflow: 'visible', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {isLoading && (
           <div style={{ padding: '20px', textAlign: 'center', color: 'rgba(255, 255, 255, 0.7)' }}>
             방 목록을 불러오는 중입니다...
