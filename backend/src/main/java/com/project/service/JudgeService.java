@@ -3,7 +3,6 @@ package com.project.service;
 import com.project.dto.game.DefenseSubmitRequest;
 import com.project.dto.game.DefenseSubmitResponse;
 import com.project.dto.game.DefenseSuccessDto;
-import com.project.domain.redis.RoomPlayer;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

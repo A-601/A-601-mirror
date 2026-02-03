@@ -15,7 +15,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -26,8 +25,6 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Lazy;
 
 @Slf4j
 @Service
@@ -36,15 +33,9 @@ public class AiJudgeService {
 
     private final RedisJudgeRepository redisJudgeRepository;
     private final RedisRoomRepository redisRoomRepository;
-    // private final RestTemplate restTemplate; // Removed unused field
     private final SimpMessagingTemplate messagingTemplate;
     private final ObjectMapper objectMapper;
     private final RoomBroadcastService roomBroadcastService;
-    private final LiveKitService liveKitService;
-
-    @Autowired
-    @Lazy
-    private GamePhaseService gamePhaseService;
 
     @Value("${ai.server.url:http://localhost:8000}")
     private String aiServerUrl;
@@ -270,8 +261,6 @@ public class AiJudgeService {
                             .data(deathData)
                             .build());
 
-            // 승리 조건 체크
-            gamePhaseService.checkAndProcessWinCondition(roomId);
 
             // 8. 결과 브로드캐스트
             Map<String, Object> data = new HashMap<>();
@@ -317,7 +306,7 @@ public class AiJudgeService {
 
         log.info("🌐 [AiJudge] AI 서버 URL: {}", url);
 
-        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+        HttpHeaders headers = new HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.set("Accept", "application/json");
 

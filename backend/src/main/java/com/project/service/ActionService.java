@@ -240,10 +240,7 @@ public class ActionService {
         int currentTurn = roomInfo.getCurrentTurn();
         Map<String, RoomAction> actions = redisRoomRepository.getActions(roomId, currentTurn);
         RoomAction prev = (actions == null) ? null : actions.get(userId);
-        boolean confirmed = false;
-        if (prev != null && prev.getTargetUserId() != null && prev.getTargetUserId().equals(targetUserId)) {
-            confirmed = true; 
-        }
+        boolean confirmed = prev != null && prev.getTargetUserId() != null && prev.getTargetUserId().equals(targetUserId);
 
         RoomAction action = RoomAction.builder()
                 .userId(userId)
