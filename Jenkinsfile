@@ -30,6 +30,8 @@ pipeline {
         LIVEKIT_API_SECRET = credentials('LIVEKIT_API_SECRET') 
         DOMAIN_NAME = credentials('DOMAIN_NAME') 
         LIVEKIT_URL_PUBLIC = credentials('LIVEKIT_URL_PUBLIC')
+        LIVEKIT_URL = credentials('LIVEKIT_URL')
+        LIVEKIT_URL_FRONT = credentials('LIVEKIT_URL_FRONT')
 
         // Email
         SPRING_MAIL_HOST = 'smtp.gmail.com'
@@ -127,6 +129,8 @@ JWT_ACCESS_EXPIRATION=${JWT_ACCESS_EXPIRATION}
 JWT_REFRESH_EXPIRATION=${JWT_REFRESH_EXPIRATION}
 LIVEKIT_API_KEY=${LIVEKIT_API_KEY}
 LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
+LIVEKIT_URL=${LIVEKIT_URL}
+LIVEKIT_URL_FRONT=${LIVEKIT_URL_FRONT}
 DOMAIN_NAME=${DOMAIN_NAME}
 SPRING_MAIL_HOST=${SPRING_MAIL_HOST}
 SPRING_MAIL_PORT=${SPRING_MAIL_PORT}
@@ -145,7 +149,7 @@ EOF
                     docker ps -a --format "{{.Names}}" | grep -E "backend|frontend|ai" | xargs -r docker rm -f
                     
                     # 기존 컨테이너 중 배포 대상만 재시작
-                    docker-compose -f docker-compose.prod.yml --env-file .env up -d --build backend frontend ai
+                    docker-compose -f docker-compose.prod.yml --env-file .env up -d --build backend frontend ai 
                     
                     echo "🧹 이미지 정리..."
                     docker image prune -f

@@ -1,4 +1,4 @@
-package com.project.dto.socket;
+package com.project.dto.game;
 
 import com.project.domain.type.MessageType;
 import lombok.AllArgsConstructor;
@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class IsHostResponse {
-    private MessageType type; // MessageType.IS_HOST
-    private boolean isHost;
+public class PlayerDeathResponse {
+    private MessageType type; // MessageType.PLAYER_DEATH
+    private PlayerDeathData data;
 }

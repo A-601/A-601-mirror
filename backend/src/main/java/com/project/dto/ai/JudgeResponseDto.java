@@ -12,7 +12,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class JudgeResponseDto {
-    private Integer eliminatedUserId;
-    private Double confidence;
+    private String eliminatedUserNickname;
+    private float confidence;
     private List<String> summary;
 }
