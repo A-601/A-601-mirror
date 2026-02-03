@@ -83,7 +83,7 @@ export default function ResultAi() {
           </div>
 
           <div style={targetNameStyle}>
-            PLAYER: {titleName}
+            DEAD: {titleName}
           </div>
 
           <div style={warningFooterStyle}>
