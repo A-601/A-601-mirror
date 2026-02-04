@@ -49,7 +49,9 @@ export default function StageRouter({ roomId }) {
   // ✅ waiting/judgment: noise loop
   useEffect(() => {
     const isNoiseStage =
-      currentStage === "waiting" || currentStage === "judgment";
+      currentStage === "waiting" ||
+      currentStage === "judgment" ||
+      currentStage === "ai";
 
     if (isNoiseStage) {
       playNoiseLoop();
