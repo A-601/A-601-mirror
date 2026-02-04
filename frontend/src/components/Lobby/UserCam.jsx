@@ -44,6 +44,7 @@ const useStyles = createStyles((_, props) => {
       ? "0 12px 26px rgba(0,0,0,0.36), 0 0 62px rgba(168,85,247,0.28)"
       : "0 4px 12px rgba(255, 0, 0, 0.5)";
 
+  // ✅✅✅ ALIEN 타겟 표시용 "레드" 팔레트 (요구사항)
   const alienRed = "#ff1c1c";
   const alienRedSoft = "rgba(255, 28, 28, 0.55)";
   const alienRedGlow = "rgba(255, 28, 28, 0.75)";
@@ -53,7 +54,7 @@ const useStyles = createStyles((_, props) => {
       width: "100%",
       height: "100%",
 
-      // ✅ flex/grid 축소 체인 완성
+      // ✅✅ (반응형/shrink 체인) grid/flex에서 줄어들게
       minWidth: 0,
       minHeight: 0,
 
@@ -130,6 +131,7 @@ const useStyles = createStyles((_, props) => {
       },
     },
 
+    // ✅✅✅ (변경) 1번 클릭(confirmed=false) => 빨간 네온
     alienPicked: {
       border: `4px solid ${alienRed}`,
       boxShadow:
@@ -140,6 +142,7 @@ const useStyles = createStyles((_, props) => {
       filter: "saturate(1.08) contrast(1.02)",
     },
 
+    // ✅✅✅ (변경) 2번 클릭(confirmed=true) => 빨간 네온 + (실제 암전은 아래 렌더 오버레이로 처리)
     alienPickedConfirmed: {
       border: `4px solid ${alienRed}`,
       boxShadow:
@@ -193,6 +196,7 @@ const getCctvResultImage = (isAlien) => {
   }
 };
 
+// ✅ 추가: 테마별 dead 슬롯 이미지
 const getDeadSlotImage = (theme) => {
   const t = String(theme ?? "")
     .trim()
@@ -210,22 +214,6 @@ const getDeadSlotImage = (theme) => {
     return new URL(`../../assets/night_dead.webp`, import.meta.url).href;
   } catch {
     return "";
-  }
-};
-
-// ✅ camera pub를 안전하게 찾는 helper
-const getCameraPub = (participant) => {
-  if (!participant?.videoTrackPublications) return null;
-  try {
-    // LiveKit v2: publications is Map-like
-    const pubs = Array.from(
-      participant.videoTrackPublications.values?.() ?? [],
-    );
-    // camera source 우선
-    const bySource = pubs.find((p) => p?.source === Track.Source.Camera);
-    return bySource ?? pubs[0] ?? null;
-  } catch {
-    return null;
   }
 };
 
@@ -253,6 +241,8 @@ const UserCam = memo(
     isSecurityPicked = false,
 
     theme = "red",
+
+    // ✅ 추가
     isDead = false,
   }) => {
     const { styles, cx } = useStyles({ theme });
@@ -323,57 +313,61 @@ const UserCam = memo(
 
       setIsPressed(true);
       if (pressedTimerRef.current) clearTimeout(pressedTimerRef.current);
-      pressedTimerRef.current = setTimeout(() => setIsPressed(false), 140);
+      pressedTimerRef.current = setTimeout(() => {
+        setIsPressed(false);
+      }, 140);
 
       onClick?.();
     }, [disableCursor, onClick]);
 
-    // ✅ video attach/detach 안정화
+    /**
+     * ✅✅✅ 기능은 "첫번째 코드" 그대로 유지
+     * - pub 첫번째 값을 사용
+     * - track 준비 안되면 400ms 재시도
+     * - dead / cctvResult면 detach하고 종료
+     */
     useEffect(() => {
+      if (!participant || !videoRef.current) return;
+
       const videoEl = videoRef.current;
-      if (!participant || !videoEl) return;
+      let mounted = true;
 
-      const pub = getCameraPub(participant);
-      const track = pub?.track;
-
-      const detach = () => {
+      const detachVideo = () => {
         try {
-          track?.detach?.(videoEl);
+          const pub = participant.videoTrackPublications.values().next().value;
+          if (pub?.track && videoEl) pub.track.detach(videoEl);
         } catch {}
       };
 
-      // dead / cctvResult / videoMuted면 영상 안 붙임
-      if (showCctvResult || isDead || isVideoMuted) {
-        detach();
-        return () => detach();
+      // ✅ dead / cctvResult면 영상 붙이지 않고 detach
+      if (showCctvResult || isDead) {
+        detachVideo();
+        return () => detachVideo();
       }
 
-      let mounted = true;
-
-      const attach = async () => {
-        // track 준비 타이밍 안정화
-        await new Promise((r) => setTimeout(r, 60));
+      const attachVideo = async () => {
+        await new Promise((r) => setTimeout(r, 100));
         if (!mounted) return;
 
-        const pub2 = getCameraPub(participant);
-        const track2 = pub2?.track;
-        if (track2?.attach) {
-          try {
-            track2.attach(videoEl);
-          } catch {}
+        const pub = participant.videoTrackPublications.values().next().value;
+        if (pub?.track && videoEl) {
+          pub.track.attach(videoEl);
+        } else {
+          setTimeout(attachVideo, 400);
         }
       };
 
-      attach();
+      if (!isVideoMuted) attachVideo();
 
       return () => {
         mounted = false;
-        detach();
+        detachVideo();
       };
     }, [participant, isVideoMuted, showCctvResult, isDead]);
 
     if (!participant) return null;
 
+    // ✅✅✅ 최종 상태 계산(기존 유지)
     const finalConfirmed = Boolean(isAlienPickConfirmed);
     const finalPending =
       Boolean(isAlienPickPending) ||
@@ -395,16 +389,22 @@ const UserCam = memo(
           isSecurityPicked && styles.securityPicked,
           !disableCursor && isPressed && styles.pressed,
           isSpeaking && styles.speaking,
+
+          // ✅✅✅ ALIEN PICK (red)
           finalPending && styles.alienPicked,
           finalConfirmed && styles.alienPickedConfirmed,
+
           isAllyAlien && styles.allyAlien,
         )}
         styles={{
           body: {
             padding: 0,
             height: "100%",
-            minHeight: 0, // ✅ 추가
-            minWidth: 0, // ✅ 추가
+
+            // ✅✅ (반응형/shrink 체인)
+            minHeight: 0,
+            minWidth: 0,
+
             display: "flex",
             flexDirection: "column",
             fontFamily: uiFont,
@@ -413,12 +413,13 @@ const UserCam = memo(
         onClick={handleClick}
         hoverable={!disableCursor}
       >
-        {/* ✅ 미디어 영역: flex shrink 허용 */}
+        {/* ✅ 미디어 영역: shrink 허용 */}
         <div
           style={{
             flex: "1 1 auto",
-            minHeight: 0, // ✅ 추가
-            minWidth: 0, // ✅ 추가
+            minHeight: 0,
+            minWidth: 0,
+
             position: "relative",
             overflow: "hidden",
             background: isMorning
@@ -428,6 +429,7 @@ const UserCam = memo(
                 : "linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)",
           }}
         >
+          {/* ✅✅ 사망자 타일: dead 이미지로 교체 */}
           {isDead && deadSlotSrc && (
             <img
               src={deadSlotSrc}
@@ -443,6 +445,7 @@ const UserCam = memo(
             />
           )}
 
+          {/* ✅ CCTV 결과 */}
           {!isDead && showCctvResult && cctvResultSrc && (
             <img
               src={cctvResultSrc}
@@ -458,6 +461,7 @@ const UserCam = memo(
             />
           )}
 
+          {/* ✅ 살아있을 때만 비디오 */}
           {!isDead && !showCctvResult && !isVideoMuted && (
             <video
               ref={videoRef}
@@ -476,6 +480,7 @@ const UserCam = memo(
             />
           )}
 
+          {/* ✅ 살아있을 때만 프로필(비디오 꺼짐) */}
           {!isDead && !showCctvResult && isVideoMuted && (
             <div
               style={{
@@ -505,6 +510,7 @@ const UserCam = memo(
             </div>
           )}
 
+          {/* ✅✅✅ 2번 클릭(confirmed=true) => 해당 타일 화면 암전 */}
           {!isDead && !showCctvResult && finalConfirmed && (
             <div
               aria-hidden="true"
@@ -517,6 +523,7 @@ const UserCam = memo(
             />
           )}
 
+          {/* ✅ 아이콘/뱃지류는 dead면 숨김 */}
           {!isDead && !showCctvResult && (
             <div
               style={{
@@ -630,7 +637,7 @@ const UserCam = memo(
           )}
         </div>
 
-        {/* ✅ bottom bar: shrink 금지 */}
+        {/* ✅ bottom bar: shrink 금지 + ellipsis */}
         <div
           className={styles.bottomBar}
           style={{
@@ -650,6 +657,8 @@ const UserCam = memo(
               fontSize: 14,
               fontWeight: 800,
               letterSpacing: 0.2,
+
+              // ✅ 텍스트가 레이아웃 밀지 않도록
               whiteSpace: "nowrap",
               overflow: "hidden",
               textOverflow: "ellipsis",
