@@ -180,8 +180,6 @@ public class GamePhaseService {
         }, Instant.ofEpochMilli(System.currentTimeMillis() + delayMs));
 
         judgmentTasks.put(roomId, future);
-
-        checkAndProcessWinCondition(roomId);
     }
 
     /**
@@ -199,6 +197,11 @@ public class GamePhaseService {
      * 특수 이벤트(밀항자 발포 등)로 인해 즉시 NIGHT로 전환
      */
     public void skipToNight(String roomId) {
+        // 1. Check Win Condition
+        if (checkAndProcessWinCondition(roomId)) {
+            return;
+        }
+
         GamePhaseData state = getPhaseState(roomId);
         if (state == null)
             return;
@@ -626,9 +629,6 @@ public class GamePhaseService {
                                 .type(MessageType.PLAYER_DEATH)
                                 .data(deathData)
                                 .build());
-
-                // 승리 조건 체크
-                checkAndProcessWinCondition(roomId);
             }
         } else {
             // 아무도 죽지 않았을 때도 알림 전송 (userId = null)

@@ -115,11 +115,6 @@ public class ActionService {
                 .data(deathData)
                 .build());
         
-        // 1. Check Win Condition
-        if (gamePhaseService.checkAndProcessWinCondition(roomId)) {
-            return;
-        }
-        
         // 2. Schedule Skip to Night with small delay to allow death notification to propagate
         gamePhaseService.scheduleSkipToNight(roomId, 6000);
     }
