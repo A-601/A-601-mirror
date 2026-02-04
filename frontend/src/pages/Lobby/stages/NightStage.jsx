@@ -205,7 +205,10 @@ export default function NightStage() {
         shadow: "shadow-[0_0_44px_rgba(168,85,247,0.35)]",
       },
       ALIEN: {
-        text: "잡아먹을 사람을 고르세요",
+        text: [
+          "잡아먹을 사람을 고르세요",
+          "(카메라는 외계인끼리만 볼 수 있습니다.)",
+        ],
         borderColor: "border-purple-500",
         shadow: "shadow-[0_0_44px_rgba(168,85,247,0.55)]",
       },
@@ -268,7 +271,11 @@ export default function NightStage() {
 
       setSelectedUserId(targetUserId);
 
-      if (String(targetUserId) === String(myUserId || "")) return;
+      const isSelf = String(targetUserId) === String(myUserId || "");
+      const blockSelfPick =
+        isSelf && !["ALIEN", "SYSTEM_ENGINEER"].includes(roleType);
+
+      if (blockSelfPick) return;
 
       const rid = String(roomId ?? "").trim();
       if (!rid) return;
@@ -586,14 +593,14 @@ export default function NightStage() {
                   className="lobby-mini-btn"
                   onClick={openRule}
                 >
-                  📜 RULE
+                  RULE
                 </button>
                 <button
                   type="button"
                   className="lobby-mini-btn"
                   onClick={openMyRole}
                 >
-                  🎭 ROLE
+                  ROLE
                 </button>
 
                 <div style={{ paddingLeft: 6 }}>
@@ -632,9 +639,29 @@ export default function NightStage() {
                           text-white text-[26px] font-bold tracking-wide
                           ${overlay.borderColor} ${overlay.shadow}
                         `}
-                        style={{ borderRadius: 0 }}
+                        style={{ borderRadius: 0, textAlign: "center" }}
                       >
-                        {overlay.text}
+                        {Array.isArray(overlay.text) ? (
+                          <>
+                            <div style={{ lineHeight: 1.2 }}>
+                              {overlay.text[0]}
+                            </div>
+                            <div
+                              style={{
+                                marginTop: 6,
+                                fontSize: 14,
+                                fontWeight: 800,
+                                opacity: 0.92,
+                                letterSpacing: 0.2,
+                                lineHeight: 1.2,
+                              }}
+                            >
+                              {overlay.text[1]}
+                            </div>
+                          </>
+                        ) : (
+                          overlay.text
+                        )}
                       </div>
                     </div>
                   )}

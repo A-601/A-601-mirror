@@ -879,26 +879,29 @@ const UserCam = memo(
               </div>
             )}
 
-            {!isDead && isAllyAlien && !showCctvResult && (
+            {!isDead && isAllyAlien && (
               <div
                 style={{
                   position: "absolute",
                   bottom: 10,
                   right: 10,
-                  background: "rgba(0, 191, 255, 0.88)",
+                  background: "rgba(255, 0, 0, 0.8)",
                   border: "1px solid rgba(255,255,255,0.25)",
                   borderRadius: 8,
                   padding: "4px 8px",
                   color: "#fff",
                   fontSize: 11,
                   fontWeight: 900,
-                  zIndex: 40,
-                  boxShadow: "0 6px 16px rgba(0,191,255,0.25)",
+
+                  zIndex: 85,
+
+                  boxShadow: "0 0 18px rgba(255, 0, 0, 0.35)",
                   letterSpacing: 0.2,
                   fontFamily: uiFont,
+                  pointerEvents: "none",
                 }}
               >
-                ALLY
+                외계인
               </div>
             )}
 
