@@ -158,7 +158,6 @@ public class AiJudgeService {
      * 실제 AI 서버 호출 및 결과 처리
      */
     private void requestJudgement(String roomId, Integer day) {
-        String topic = "/topic/room/" + roomId;
 
         try {
             // 1. 미제출자 자동 기권 처리
