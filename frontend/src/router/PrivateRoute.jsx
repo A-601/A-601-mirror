@@ -2,7 +2,9 @@
 import { Navigate, useLocation } from 'react-router-dom'
 
 const isAuthed = () => {
-    return Boolean(sessionStorage.getItem('access_token'))
+  // 액세스 토큰이 없어도 리프레시 토큰이 있다면 인증된 것으로 간주
+  // 인터셉터가 첫 API 요청 시 자동으로 액세스 토큰을 살려낼 것이기 때문
+  return Boolean(sessionStorage.getItem('access_token')) || Boolean(sessionStorage.getItem('refresh_token'));
 }
 
     export default function PrivateRoute({ children }) {

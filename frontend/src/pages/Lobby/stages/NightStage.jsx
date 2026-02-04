@@ -188,6 +188,14 @@ export default function NightStage() {
   // ✅ 10초 남으면 안내 오버레이
   const showNightEndSoon = remainSec > 0 && remainSec <= 10;
 
+  // ✅✅✅ (추가) 현재 방 인원수 (6/8 구분용)
+  const maxPlayers = Number(roomInfo?.maxUsers ?? 6);
+
+  const isAlien8p = useMemo(
+    () => roleType === "ALIEN" && maxPlayers >= 8,
+    [roleType, maxPlayers],
+  );
+
   // ✅ 역할별 안내 텍스트
   const roleOverlayConfig = useMemo(
     () => ({
@@ -202,7 +210,12 @@ export default function NightStage() {
         shadow: "shadow-[0_0_44px_rgba(168,85,247,0.35)]",
       },
       ALIEN: {
-        text: "잡아먹을 사람을 고르세요",
+        // ✅✅✅ 6인 / 8인 분기
+        text:
+          maxPlayers >= 8
+            ? `잡아먹을 사람을 고르세요
+(같은 사람을 골라야 잡아먹을수 있습니다.)`
+            : "잡아먹을 사람을 고르세요",
         borderColor: "border-purple-500",
         shadow: "shadow-[0_0_44px_rgba(168,85,247,0.55)]",
       },
@@ -217,14 +230,26 @@ export default function NightStage() {
         shadow: "shadow-[0_0_44px_rgba(99,102,241,0.45)]",
       },
     }),
-    [],
+    [maxPlayers],
   );
 
-  const overlay = roleOverlayConfig[roleType] ?? {
-    text: "곧 밤이 찾아옵니다.",
-    borderColor: "border-purple-300",
-    shadow: "shadow-[0_0_44px_rgba(168,85,247,0.35)]",
-  };
+  // ✅✅✅ 죽음 우선 안내 오버레이
+  const overlay = useMemo(() => {
+    if (isMeDead) {
+      return {
+        text: "죽은자는 관전만 가능합니다.",
+        borderColor: "border-neutral-300",
+        shadow: "shadow-[0_0_44px_rgba(255,255,255,0.20)]",
+      };
+    }
+    return (
+      roleOverlayConfig[roleType] ?? {
+        text: "곧 밤이 찾아옵니다.",
+        borderColor: "border-purple-300",
+        shadow: "shadow-[0_0_44px_rgba(168,85,247,0.35)]",
+      }
+    );
+  }, [isMeDead, roleOverlayConfig, roleType]);
 
   const isInteractionLocked = useMemo(() => {
     if (isMeDead) return true;
@@ -353,7 +378,6 @@ export default function NightStage() {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&family=Noto+Sans+KR:wght@400;700&family=Share+Tech+Mono&display=swap');
 
-        /* ✅✅✅ MorningStage와 동일 패턴: 바깥 래퍼(패딩 고정 + 중앙) */
         .night-stage-viewport {
           width: 100%;
           height: 100%;
@@ -368,7 +392,6 @@ export default function NightStage() {
           overflow: visible;
         }
 
-        /* ✅ 스케일된 실제 점유 영역(중앙 정렬용) */
         .night-stage-sizer {
           width: calc(${BASE_W}px * var(--night-scale, 1));
           height: calc(${BASE_H}px * var(--night-scale, 1));
@@ -378,7 +401,6 @@ export default function NightStage() {
           position: relative;
         }
 
-        /* ✅ 고정 캔버스 */
         .night-terminal-root {
           width: ${BASE_W}px;
           height: ${BASE_H}px;
@@ -398,10 +420,9 @@ export default function NightStage() {
           align-items: center;
 
           overflow: visible;
-          position: relative; /* ✅ 오버레이 기준 */
+          position: relative;
         }
 
-        /* ===== 원본 스타일(핵심 레이아웃) 유지하되, 높이 90vh -> 고정 캔버스에 맞춤 ===== */
         .lobby-terminal-console {
           width: 95%;
           max-width: 1400px;
@@ -587,7 +608,6 @@ export default function NightStage() {
           min-height: 0;
         }
 
-        /* ✅✅✅ (수정) 10초 경고: fixed/transform 제거 -> 캔버스 내부 absolute */
         .night-end-soon {
           position: absolute;
           inset: 0;
@@ -609,20 +629,6 @@ export default function NightStage() {
           backdrop-filter: blur(10px);
           position: relative;
           overflow: hidden;
-        }
-        .night-end-soon-box::after {
-          content: "";
-          position: absolute;
-          inset: 0;
-          background: repeating-linear-gradient(
-            to bottom,
-            transparent 0px,
-            transparent 3px,
-            rgba(168, 85, 247, 0.08) 4px,
-            rgba(0, 0, 0, 0.04) 5px
-          );
-          pointer-events: none;
-          opacity: 0.35;
         }
         .night-end-soon-title {
           position: relative;
@@ -648,7 +654,6 @@ export default function NightStage() {
         }
       `}</style>
 
-      {/* ✅✅✅ MorningStage와 동일한 반응형 래퍼 */}
       <div
         ref={stageRef}
         className="night-stage-viewport"
@@ -656,7 +661,6 @@ export default function NightStage() {
       >
         <div className="night-stage-sizer">
           <div className="night-terminal-root">
-            {/* ✅ 10초 남으면 중앙 메시지 (스케일에 같이 따라감) */}
             {showNightEndSoon && (
               <div className="night-end-soon" aria-hidden="true">
                 <div className="night-end-soon-box">
@@ -708,7 +712,6 @@ export default function NightStage() {
                 <section className="lobby-holo-screen">
                   <div className="lobby-holo-body">
                     <div className="night-video-wrap">
-                      {/* ✅ 3초 동안만 안내창 */}
                       {introVisible && (
                         <div
                           className="pointer-events-none"
@@ -728,7 +731,11 @@ export default function NightStage() {
                               text-white text-[26px] font-bold tracking-wide
                               ${overlay.borderColor} ${overlay.shadow}
                             `}
-                            style={{ borderRadius: 0 }}
+                            style={{
+                              borderRadius: 0,
+                              whiteSpace: "pre-line",
+                              textAlign: isAlien8p ? "center" : "left",
+                            }}
                           >
                             {overlay.text}
                           </div>
@@ -788,8 +795,6 @@ export default function NightStage() {
                 />
               )}
             </div>
-
-            {/* ✅ 모달은 스케일된 캔버스 바깥(기존 유지) */}
           </div>
         </div>
 
