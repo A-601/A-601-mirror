@@ -281,12 +281,12 @@ export default function AiStage() {
               <div style={deadPanelStyle}>
                 <div
                   style={{
-                    fontSize: "2.2rem",
+                    fontSize: "1.7rem",
                     color: "#ff0000",
                     fontWeight: 800,
                   }}
                 >
-                  [SYSTEM] 당신은 죽으셨습니다.
+                  [SYSTEM] 죽은자는 말이 없는 법입니다.
                 </div>
                 <div
                   style={{ marginTop: "12px", color: "#ffffff", opacity: 0.9 }}

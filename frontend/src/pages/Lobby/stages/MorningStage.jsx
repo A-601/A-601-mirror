@@ -562,17 +562,9 @@ export default function MorningStage() {
 
                     <button
                       type="button"
-                      className={`morning-mini-btn ${isMeDead ? "disabled" : ""}`}
-                      onClick={() => {
-                        if (isMeDead) return;
-                        openMyRole();
-                      }}
-                      disabled={isMeDead}
-                      title={
-                        isMeDead
-                          ? "사망자는 역할 확인을 할 수 없습니다."
-                          : "내 역할 보기"
-                      }
+                      className="morning-mini-btn"
+                      onClick={openMyRole}
+                      title="내 역할 보기"
                     >
                       🎭 ROLE
                     </button>
