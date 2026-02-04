@@ -115,13 +115,8 @@ public class ActionService {
                 .data(deathData)
                 .build());
         
-        // 1. Check Win Condition
-        if (gamePhaseService.checkAndProcessWinCondition(roomId)) {
-            return;
-        }
-        
         // 2. Schedule Skip to Night with small delay to allow death notification to propagate
-        gamePhaseService.scheduleSkipToNight(roomId, 10000);
+        gamePhaseService.scheduleSkipToNight(roomId, 6000);
     }
 
     // 시스템 엔지니어
@@ -240,10 +235,7 @@ public class ActionService {
         int currentTurn = roomInfo.getCurrentTurn();
         Map<String, RoomAction> actions = redisRoomRepository.getActions(roomId, currentTurn);
         RoomAction prev = (actions == null) ? null : actions.get(userId);
-        boolean confirmed = false;
-        if (prev != null && prev.getTargetUserId() != null && prev.getTargetUserId().equals(targetUserId)) {
-            confirmed = true; 
-        }
+        boolean confirmed = prev != null && prev.getTargetUserId() != null && prev.getTargetUserId().equals(targetUserId);
 
         RoomAction action = RoomAction.builder()
                 .userId(userId)

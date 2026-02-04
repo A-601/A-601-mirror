@@ -15,8 +15,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Lazy;
 import java.util.concurrent.ScheduledFuture;
 
 import com.project.domain.redis.RoomPlayer;
@@ -39,10 +37,8 @@ public class GamePhaseService {
     private final AiJudgeService aiJudgeService; // AiJudgeService 추가
     private final RoomBroadcastService roomBroadcastService;
     private final LiveKitService liveKitService;
-
-    @Autowired
-    @Lazy
-    private ActionService actionService;
+    private final GameHistoryService gameHistoryService;
+    // Game/User Repositories removed as they are moved to GameHistoryService
 
     // 각 방의 게임 상태 추적
     private final Map<String, GamePhaseData> phaseStates = new ConcurrentHashMap<>();
@@ -82,6 +78,14 @@ public class GamePhaseService {
         broadcastPhaseUpdate(roomId, state);
         // Apply LiveKit permissions for initial phase
         applyLiveKitPermissionsForPhase(roomId, state.getPhase());
+
+        // [AiJudge] 게임 시작 시 이전 데이터 정리 (Stale Data 방지)
+        try {
+            aiJudgeService.clearGameData(roomId, 20); // 20일차까지 클리어
+        } catch (Exception e) {
+            log.warn("Failed to clear previous game data for room {}", roomId, e);
+        }
+
         log.info("Game phase initialized for room {}: {}", roomId, state.getPhase());
     }
 
@@ -107,7 +111,7 @@ public class GamePhaseService {
 
         if (RoomPhases.DAY.equals(state.getPhase())) { // 변론 시간
             nextPhase = RoomPhases.DEFENSE;
-            duration = 20000;
+            duration = 30000;
         } else if (RoomPhases.DEFENSE.equals(state.getPhase())) {
             // DEFENSE → JUDGMENT: AI 판결 처리 시간
             // - DEFENSE 페이즈 종료 후 AI 서버가 판결을 완료하고 결과를 브로드캐스트할 시간 확보
@@ -116,10 +120,10 @@ public class GamePhaseService {
             duration = 20000;
         } else if (RoomPhases.JUDGMENT.equals(state.getPhase())) { // 밤 시간 설정
             nextPhase = RoomPhases.NIGHT;
-            duration = 60000;
+            duration = 30000;
         } else if (RoomPhases.NIGHT.equals(state.getPhase())) { // NIGHT 종료 -> ALIENKILL 짧은 페이즈
             nextPhase = RoomPhases.ALIENKILL;
-            duration = 5000; // 10초
+            duration = 6000; // 10초
         } else { // ALIENKILL 또는 기타에서 낮으로 전환
             nextPhase = RoomPhases.DAY;
             currentTurn++; // DAY로 돌아올 때 턴 증가
@@ -133,7 +137,7 @@ public class GamePhaseService {
         // [BACKEND FIX] DEFENSE 페이즈 시작 시 프론트엔드 자동 제출 완료 대기 버퍼
         long internalDuration = duration;
         if (nextPhase == RoomPhases.DEFENSE) {
-            internalDuration = 25000; // 내부: 25초, 클라이언트 표시: 20초
+            internalDuration = duration + 5000; // 내부: 25초, 클라이언트 표시: 20초
         }
 
         GamePhaseData newState = GamePhaseData.builder()
@@ -176,8 +180,6 @@ public class GamePhaseService {
         }, Instant.ofEpochMilli(System.currentTimeMillis() + delayMs));
 
         judgmentTasks.put(roomId, future);
-
-        checkAndProcessWinCondition(roomId);
     }
 
     /**
@@ -195,6 +197,11 @@ public class GamePhaseService {
      * 특수 이벤트(밀항자 발포 등)로 인해 즉시 NIGHT로 전환
      */
     public void skipToNight(String roomId) {
+        // 1. Check Win Condition
+        if (checkAndProcessWinCondition(roomId)) {
+            return;
+        }
+
         GamePhaseData state = getPhaseState(roomId);
         if (state == null)
             return;
@@ -259,13 +266,9 @@ public class GamePhaseService {
         long sentDuration = state.getDuration();
         long sentTimerEnd = state.getTimerEnd();
 
-        // [BACKEND FIX] DEFENSE 페이즈 클라이언트 타이머 조정
-        // 백엔드 내부: 25초 대기 (프론트 자동 제출 + 네트워크 지연 고려)
-        // 클라이언트 표시: 20초 (사용자에게 보이는 변론 제출 시간)
-        // 조정 방법: duration과 timerEnd에서 각각 5초(buffer)를 차감하여 전송
-        // 결과: 사용자는 20초 타이머를 보지만, 백엔드는 25초까지 제출을 받음
-        if (RoomPhases.DEFENSE.equals(state.getPhase()) && state.getDuration() > 20000) {
-            long buffer = 5000; // 프론트 자동 제출 완료 대기 버퍼
+
+        if (RoomPhases.DEFENSE.equals(state.getPhase()) && state.getDuration() > 30000) {
+            long buffer = 5000; 
             sentDuration = state.getDuration() - buffer; // 25000 - 5000 = 20000
             sentTimerEnd = state.getTimerEnd() - buffer; // 타이머 종료 시각도 5초 앞당김
             log.debug("Broadcast adjusted duration for client - origin: {}, sent: {}", state.getDuration(),
@@ -450,9 +453,19 @@ public class GamePhaseService {
             // RoomBroadcastService에 broadcastGameOver 추가됨
             roomBroadcastService.broadcastGameOver(roomId, response);
 
+            // [추가] DB에 게임 결과 및 승리 데이터 저장
+            try {
+                int finalTurn = (roomInfo != null) ? roomInfo.getCurrentTurn() : 0;
+                // GameHistoryService를 통해 트랜잭션 처리된 저장 로직 호출
+                gameHistoryService.saveGameRecord(winner, players, finalTurn);
+            } catch (Exception e) {
+                log.error("Failed to save game record for room {}", roomId, e);
+            }
+
             // [AiJudge] 게임 종료 시 Redis 데이터 정리 (판결 충돌 방지)
             int currentTurn = (roomInfo != null) ? roomInfo.getCurrentTurn() : 20;
             aiJudgeService.clearGameData(roomId, currentTurn);
+            redisRoomRepository.deleteActions(roomId, currentTurn);
 
             // --- 게임 결과 전송 완료: 이제 연결 끊긴(OFFLINE) 유저들을 방에서 정리합니다 ---
             List<String> disconnectedIds = players.values().stream()
@@ -479,33 +492,41 @@ public class GamePhaseService {
             // 2. 타이머 종료
             endGamePhase(roomId);
 
-            // 3. 모든 유저 Ready 상태 해제
-            for (RoomPlayer p : requireNonNull(players).values()) {
-                p.setReady(false);
-                p.setAlive(true); // 다음 게임을 위해 생존 상태 초기화
-                p.setRole(null); // 역할 초기화
-                p.setHasUsedSkill(false); // 스킬 사용 초기화
-                redisRoomRepository.addPlayer(roomId, p);
-            }
-
-            // 4. LiveKit 권한 복구(Unmute)
-            for (RoomPlayer p : players.values()) {
-                try {
-                    boolean ok = liveKitService.blockParticipantPubSub(roomId, p.getNickname(), true, true);
-                    log.info("Restored LiveKit perms for {} in room {} -> pub:true, sub:true result:{}", p.getUserId(),
-                            roomId, ok);
-                } catch (Exception e) {
-                    log.error("Failed to restore LiveKit perms for player {} in room {}", p.getUserId(), roomId, e);
-                }
-            }
-
-            // 5. Update Game Status (방 준비 상태 갱신 전송)
-            roomBroadcastService.updateGameStatus(roomId);
+            // 3. Redis 플레이어 상태 초기화 및 게임 준비 상태로 변경
+            resetGameForNextRound(roomId, players);
 
             return true;
         }
 
         return false;
+    }
+
+    /**
+     * 다음 라운드를 위해 Redis 상의 게임 상태 및 플레이어 정보를 초기화합니다.
+     */
+    private void resetGameForNextRound(String roomId, Map<String, RoomPlayer> players) {
+        // 모든 유저 Ready 상태 해제 및 초기화
+        for (RoomPlayer p : requireNonNull(players).values()) {
+            p.setReady(false);
+            p.setAlive(true); // 다음 게임을 위해 생존 상태 초기화
+            p.setRole(null); // 역할 초기화
+            p.setHasUsedSkill(false); // 스킬 사용 초기화
+            redisRoomRepository.addPlayer(roomId, p);
+        }
+
+        // LiveKit 권한 복구(Unmute)
+        for (RoomPlayer p : players.values()) {
+            try {
+                boolean ok = liveKitService.blockParticipantPubSub(roomId, p.getNickname(), true, true);
+                log.info("Restored LiveKit perms for {} in room {} -> pub:true, sub:true result:{}", p.getUserId(),
+                        roomId, ok);
+            } catch (Exception e) {
+                log.error("Failed to restore LiveKit perms for player {} in room {}", p.getUserId(), roomId, e);
+            }
+        }
+
+        // Update Game Status (방 준비 상태 갱신 전송)
+        roomBroadcastService.updateGameStatus(roomId);
     }
 
     /**
@@ -605,9 +626,6 @@ public class GamePhaseService {
                                 .type(MessageType.PLAYER_DEATH)
                                 .data(deathData)
                                 .build());
-
-                // 승리 조건 체크
-                checkAndProcessWinCondition(roomId);
             }
         } else {
             // 아무도 죽지 않았을 때도 알림 전송 (userId = null)
@@ -624,4 +642,5 @@ public class GamePhaseService {
                             .build());
         }
     }
+
 }

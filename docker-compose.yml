@@ -39,7 +39,7 @@ services:
     depends_on:
       - redis
 
-  # 4. LiveKit (WebRTC)
+  # 3. LiveKit (WebRTC)
   livekit:
     image: livekit/livekit-server:latest
     container_name: livekit
@@ -64,7 +64,7 @@ services:
     environment:
       DOZZLE_LEVEL: info
 
-  # 7. AI (FastAPI)
+  # 4. AI (FastAPI)
   ai:
     build:
       context: ./ai

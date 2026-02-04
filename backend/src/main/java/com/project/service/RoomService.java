@@ -39,7 +39,7 @@ public class RoomService {
 
     public RoomListResponse getRoomList(int page, int size) {
         List<RoomDto> allRooms = getAllRooms();
-        log.info("📜 방 목록 조회 - 총 {}개 방, page: {}, size: {}", allRooms.size(), page, size);
+        // log.info("📜 방 목록 조회 - 총 {}개 방, page: {}, size: {}", allRooms.size(), page, size);
         return createPagedResponse(allRooms, page, size);
     }
 
@@ -69,7 +69,7 @@ public class RoomService {
 
     private List<RoomDto> getAllRooms() {
         java.util.Set<String> roomIds = redisRoomRepository.getAllRoomIds();
-        log.debug("🔍 Redis에서 방 ID 조회: {}", roomIds);
+        // log.debug("🔍 Redis에서 방 ID 조회: {}", roomIds);
         return roomIds.stream().map(id -> {
             RoomInfo info = redisRoomRepository.getRoomInfo(id);
             if (info == null) {

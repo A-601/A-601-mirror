@@ -24,4 +24,12 @@ public class Game {
     private String winnerTeam; // "HUMAN" or "ALIEN"
 
     private Integer totalTurn;
+
+    @lombok.Builder
+    public Game(LocalDateTime startedAt, LocalDateTime endedAt, String winnerTeam, Integer totalTurn) {
+        this.startedAt = startedAt;
+        this.endedAt = endedAt;
+        this.winnerTeam = winnerTeam;
+        this.totalTurn = totalTurn;
+    }
 }
