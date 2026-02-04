@@ -8,8 +8,8 @@ export default function Login() {
     const prevBodyOverflow = document.body.style.overflow;
     const prevHtmlOverflow = document.documentElement.style.overflow;
 
-    document.body.style.overflow = "hidden";
-    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "auto";
+    document.documentElement.style.overflow = "auto";
 
     playLoginBgm();
 

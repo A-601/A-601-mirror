@@ -9,18 +9,26 @@ const ChatPanel = memo(
     onClose,
     onSendMessage,
     currentUserId,
-    disabled = false,
 
-    // ✅ 추가
+    disabled = false,
+    isDead = false,
     theme = "red",
   }) => {
     const [inputValue, setInputValue] = useState("");
-    const messagesEndRef = useRef(null);
 
+    // ✅ (1) 메시지 리스트 컨테이너 ref
+    const listRef = useRef(null);
+
+    // ✅ (2) scrollIntoView 제거 → 리스트 영역만 scrollTop 제어
     const scrollToBottom = useCallback(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      const el = listRef.current;
+      if (!el) return;
+
+      // ✅ 문서(body) 스크롤이 아니라, 메시지 리스트만 이동
+      el.scrollTop = el.scrollHeight;
     }, []);
 
+    // ✅ (4) messages 바뀔 때마다 하단 고정 (smooth 없음)
     useEffect(() => {
       scrollToBottom();
     }, [messages, scrollToBottom]);
@@ -36,7 +44,9 @@ const ChatPanel = memo(
 
       onSendMessage?.(trimmedValue);
       setInputValue("");
-    }, [inputValue, onSendMessage, disabled]);
+      // 전송 직후도 확실히 바닥 유지
+      scrollToBottom();
+    }, [inputValue, onSendMessage, disabled, scrollToBottom]);
 
     const handleKeyPress = useCallback(
       (e) => {
@@ -52,7 +62,9 @@ const ChatPanel = memo(
     const isMorning = theme === "morning" || theme === "blue";
     const isNight = theme === "night" || theme === "purple";
 
-    // ✅ 테마 토큰
+    const isLockedAlive = disabled && !isDead;
+    const isDisabledAny = disabled || isDead;
+
     const vars = useMemo(() => {
       if (isMorning) {
         return {
@@ -65,25 +77,31 @@ const ChatPanel = memo(
           "--panel-text": "#1b1b1b",
           "--panel-input-bg": "rgba(255,255,255,0.80)",
           "--panel-input-text": "#1b1b1b",
+          "--scroll-track": "rgba(255,255,255,0.35)",
+          "--scroll-thumb": "rgba(255,159,28,0.85)",
+          "--scroll-thumb-hover": "rgba(255,111,0,0.95)",
+          "--scroll-border": "rgba(255,255,255,0.55)",
         };
       }
 
       if (isNight) {
-        // 🌌 Night: deep purple horror
         return {
-          "--panel-accent": "#a855f7", // neon violet
+          "--panel-accent": "#a855f7",
           "--panel-accent-dim": "rgba(168,85,247,0.45)",
           "--panel-accent-soft": "rgba(76,29,149,0.22)",
           "--panel-accent-dark": "#6d28d9",
-          "--panel-bg": "rgba(10, 6, 18, 0.88)", // deep purple-black
+          "--panel-bg": "rgba(10, 6, 18, 0.88)",
           "--panel-bg-deep": "rgba(0,0,0,0.40)",
           "--panel-text": "#f5e9ff",
           "--panel-input-bg": "rgba(0,0,0,0.58)",
           "--panel-input-text": "#f5e9ff",
+          "--scroll-track": "rgba(0,0,0,0.35)",
+          "--scroll-thumb": "rgba(168,85,247,0.82)",
+          "--scroll-thumb-hover": "rgba(192,132,252,0.95)",
+          "--scroll-border": "rgba(245,233,255,0.20)",
         };
       }
 
-      // default: red
       return {
         "--panel-accent": "var(--color-red)",
         "--panel-accent-dim": "var(--color-red-dim)",
@@ -94,36 +112,102 @@ const ChatPanel = memo(
         "--panel-text": "#fff",
         "--panel-input-bg": "rgba(0, 0, 0, 0.55)",
         "--panel-input-text": "#fff",
+        "--scroll-track": "var(--color-red-dim)",
+        "--scroll-thumb": "var(--color-red)",
+        "--scroll-thumb-hover": "#ff4444",
+        "--scroll-border": "rgba(255,255,255,0.10)",
       };
     }, [isMorning, isNight]);
 
+    const sendLabel = useMemo(() => {
+      if (isDead) return "DEAD";
+      if (disabled) return "X";
+      return "SEND";
+    }, [disabled, isDead]);
+
+    const disabledBtnStyle = useMemo(() => {
+      if (!isDisabledAny) return null;
+
+      if (isDead) {
+        return {
+          background: isMorning
+            ? "linear-gradient(to bottom, rgba(120,120,120,0.55), rgba(255,255,255,0.40))"
+            : isNight
+              ? "linear-gradient(to bottom, rgba(25,14,40,0.92), rgba(0,0,0,0.75))"
+              : "linear-gradient(to bottom, rgba(35,0,0,0.92), rgba(0,0,0,0.80))",
+          borderColor: isNight
+            ? "rgba(168,85,247,0.22)"
+            : isMorning
+              ? "rgba(0,0,0,0.18)"
+              : "rgba(255,0,0,0.22)",
+          color: isMorning ? "rgba(0,0,0,0.55)" : "rgba(245,245,245,0.55)",
+          boxShadow: "none",
+          filter: "grayscale(0.35) brightness(0.85)",
+        };
+      }
+
+      return {
+        background: isMorning
+          ? "linear-gradient(to bottom, rgba(200,200,200,0.35), rgba(255,255,255,0.55))"
+          : isNight
+            ? "linear-gradient(to bottom, rgba(35,18,55,0.85), rgba(0,0,0,0.65))"
+            : "linear-gradient(to bottom, rgba(60,10,10,0.82), rgba(0,0,0,0.62))",
+        borderColor: isNight
+          ? "rgba(168,85,247,0.28)"
+          : isMorning
+            ? "rgba(0,0,0,0.20)"
+            : "rgba(255,0,0,0.28)",
+        color: isMorning ? "rgba(0,0,0,0.65)" : "rgba(245,245,245,0.70)",
+        boxShadow: "none",
+        filter: "brightness(0.92)",
+      };
+    }, [isDisabledAny, isDead, isMorning, isNight]);
+
+    const disabledInputStyle = useMemo(() => {
+      if (!isDisabledAny) return null;
+      return {
+        background: isMorning ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.35)",
+        color: isMorning ? "rgba(0,0,0,0.55)" : "rgba(245,233,255,0.55)",
+        border: "1px solid rgba(255,255,255,0.10)",
+        boxShadow: "none",
+      };
+    }, [isDisabledAny, isMorning]);
+
     return (
       <div
-        className="font-ui"
+        className={`font-ui chatpanel-root ${
+          isMorning ? "theme-morning" : isNight ? "theme-night" : "theme-red"
+        }`}
         style={{
           ...vars,
 
-          width: isOpen ? 280 : 0,
+          width: "100%",
+          minWidth: 0,
+
+          flex: isOpen ? 1 : "0 0 auto",
+          minHeight: 0,
+
           background: "var(--panel-bg)",
           border: isOpen ? "1px solid var(--panel-accent-dim)" : "none",
           boxShadow: isOpen
             ? "inset 0 0 22px var(--panel-accent-soft), 0 0 16px var(--panel-accent-soft)"
             : "none",
-          display: "flex",
+          display: isOpen ? "flex" : "none",
           flexDirection: "column",
           overflow: "hidden",
-          transition: "all 0.25s ease",
+          transition: "opacity 0.25s ease",
           opacity: isOpen ? 1 : 0,
           fontFamily: '"Orbitron", "Noto Sans KR", sans-serif',
         }}
       >
-        {/* ===== Header ===== */}
+        {/* Header */}
         <div
           style={{
             padding: "12px 14px 10px",
             display: "flex",
             alignItems: "baseline",
             justifyContent: "space-between",
+            flex: "0 0 auto",
           }}
         >
           <div
@@ -141,7 +225,7 @@ const ChatPanel = memo(
           </div>
         </div>
 
-        {/* ===== Divider ===== */}
+        {/* Divider */}
         <div
           style={{
             height: 2,
@@ -151,17 +235,23 @@ const ChatPanel = memo(
             boxShadow: isNight
               ? "0 0 10px rgba(168,85,247,0.40), 0 0 24px rgba(76,29,149,0.28)"
               : "0 0 8px rgba(0,0,0,0.12), 0 0 20px var(--panel-accent-soft)",
+            flex: "0 0 auto",
           }}
         />
 
-        {/* ===== Messages ===== */}
+        {/* Messages */}
         <div
+          ref={listRef} // ✅ (3) ref 연결
           className="custom-scrollbar"
           style={{
-            flex: 1,
+            flex: "1 1 auto",
+            minHeight: 0,
             overflowY: "auto",
             padding: 12,
             marginTop: 8,
+
+            // ✅ 상위(문서)로 스크롤 체인 방지
+            overscrollBehavior: "contain",
           }}
         >
           {messages.map((msg) => (
@@ -174,54 +264,61 @@ const ChatPanel = memo(
               theme={theme}
             />
           ))}
-          <div ref={messagesEndRef} />
         </div>
 
-        {/* ===== Input ===== */}
+        {/* Input */}
         <div
           style={{
             padding: 3,
             borderTop: "1px solid var(--panel-accent-dim)",
             display: "flex",
             gap: 8,
-            opacity: disabled ? 0.75 : 1,
+            opacity: isDisabledAny ? 0.78 : 1,
             background: "var(--panel-bg-deep)",
+            flex: "0 0 auto",
           }}
         >
           <input
             type="text"
             value={inputValue}
             onChange={(e) => {
-              if (disabled) return;
+              if (isDisabledAny) return;
               setInputValue(e.target.value);
             }}
             onKeyDown={handleKeyPress}
             placeholder={
-              disabled ? "Spectators cannot chat." : "Type a message..."
+              isDead
+                ? "You are dead."
+                : disabled
+                  ? "Chat is locked."
+                  : "Type a message..."
             }
-            disabled={disabled}
+            disabled={isDisabledAny}
             style={{
               flex: 1,
+              minWidth: 0,
               padding: "9px 10px",
               background: "var(--panel-input-bg)",
               border: "1px solid var(--panel-accent-dim)",
               color: "var(--panel-input-text)",
               fontSize: 13,
               outline: "none",
-              cursor: disabled ? "not-allowed" : "text",
+              cursor: isDisabledAny ? "not-allowed" : "text",
               boxShadow: isNight
                 ? "inset 0 0 16px rgba(76,29,149,0.28)"
                 : "inset 0 0 12px var(--panel-accent-soft)",
               fontFamily: '"Orbitron", "Noto Sans KR", sans-serif',
+              ...(disabledInputStyle || {}),
             }}
           />
 
           <button
+            type="button"
             onClick={handleSend}
-            disabled={disabled}
+            disabled={isDisabledAny}
             style={{
-              padding: "6px 2px",
-              background: disabled
+              padding: "6px 10px",
+              background: isDisabledAny
                 ? "rgba(255,255,255,0.10)"
                 : isMorning
                   ? "linear-gradient(to bottom, var(--panel-accent-dark), rgba(255,255,255,0.85))"
@@ -229,16 +326,16 @@ const ChatPanel = memo(
                     ? "linear-gradient(to bottom, rgba(109,40,217,0.95), rgba(10,6,18,0.85))"
                     : "linear-gradient(to bottom, var(--panel-accent-dark), rgba(0,0,0,0.85))",
               border: `2px solid var(--panel-accent)`,
-              borderBottom: disabled
+              borderBottom: isDisabledAny
                 ? "2px solid rgba(0,0,0,0.18)"
                 : "4px solid rgba(0,0,0,0.28)",
               color: isMorning ? "#1b1b1b" : "var(--panel-text)",
               fontSize: 12,
               letterSpacing: "1.2px",
               fontWeight: 900,
-              cursor: disabled ? "not-allowed" : "pointer",
+              cursor: isDisabledAny ? "not-allowed" : "pointer",
               userSelect: "none",
-              boxShadow: disabled
+              boxShadow: isDisabledAny
                 ? "none"
                 : isNight
                   ? `
@@ -255,35 +352,10 @@ const ChatPanel = memo(
                   `,
               transition: "all 0.08s ease",
               fontFamily: '"Orbitron", "Noto Sans KR", sans-serif',
-            }}
-            onMouseDown={(e) => {
-              if (disabled) return;
-              e.currentTarget.style.transform = "translateY(2px)";
-              e.currentTarget.style.boxShadow = isNight
-                ? "0 0 8px rgba(168,85,247,0.25), inset 0 0 10px rgba(76,29,149,0.28)"
-                : "0 0 4px var(--panel-accent), inset 0 0 6px var(--panel-accent-soft)";
-            }}
-            onMouseUp={(e) => {
-              if (disabled) return;
-              e.currentTarget.style.transform = "translateY(0)";
-              e.currentTarget.style.boxShadow = disabled
-                ? "none"
-                : isNight
-                  ? `
-                    0 0 10px rgba(168,85,247,0.35),
-                    0 0 22px rgba(76,29,149,0.28),
-                    inset 0 0 14px rgba(76,29,149,0.30),
-                    0 6px 14px rgba(0, 0, 0, 0.26)
-                  `
-                  : `
-                    0 0 6px var(--panel-accent),
-                    0 0 14px var(--panel-accent-soft),
-                    inset 0 0 10px var(--panel-accent-soft),
-                    0 6px 14px rgba(0, 0, 0, 0.18)
-                  `;
+              ...(disabledBtnStyle || {}),
             }}
           >
-            {disabled ? "DEAD" : "SEND"}
+            {sendLabel}
           </button>
         </div>
       </div>

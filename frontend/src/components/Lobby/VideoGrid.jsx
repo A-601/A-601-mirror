@@ -37,7 +37,6 @@ const LobbyVideoGrid = memo(
 
     alienPickedTargetId = null,
     alienPickedTargetUserId = null,
-
     alienPickStatusByTargetUserId = null,
 
     cctvTargetId = null,
@@ -48,8 +47,6 @@ const LobbyVideoGrid = memo(
     securityTargetUserId = null,
 
     disableUserInteraction = false,
-
-    // ✅ 추가
     theme = "red",
   }) => {
     const lkParticipants = useLKParticipants();
@@ -60,12 +57,6 @@ const LobbyVideoGrid = memo(
     const myUserId = useAppStore((s) => s.myUserId);
 
     const isGameStarted = useAppStore((s) => s.isGameStarted);
-
-    const isMeDead = useMemo(() => {
-      const me = String(myUserId ?? "").trim();
-      if (!me) return false;
-      return (deadUserIds || []).includes(me);
-    }, [myUserId, deadUserIds]);
 
     const deadSet = useMemo(() => {
       return new Set((deadUserIds || []).map((x) => String(x).trim()));
@@ -79,18 +70,11 @@ const LobbyVideoGrid = memo(
       return lkParticipants;
     }, [participantsProp, lkParticipants]);
 
-    /**
-     * ✅ 변경: 이제 dead를 필터로 제거하지 않음
-     * - 사망자도 “칸”은 유지되어야 하고,
-     * - UserCam에서 dead.webp로 대체 표시
-     */
     const visibleParticipants = useMemo(() => {
       return participants || [];
     }, [participants]);
 
     const gridCols = maxPlayers === 6 ? 3 : 4;
-
-    // ✅ 진짜 빈칸만 WAITING (참가자 수 기준)
     const emptySlots = Math.max(0, maxPlayers - visibleParticipants.length);
 
     const getIsReady = (identity) => {
@@ -132,7 +116,6 @@ const LobbyVideoGrid = memo(
     const isMorning = theme === "morning" || theme === "blue";
     const isNight = theme === "night" || theme === "purple";
 
-    // ✅ WAITING 박스 테두리/톤 변경 (morning / night / default-red)
     const emptyBorder = isMorning
       ? "rgba(255, 159, 28, 0.55)"
       : isNight
@@ -159,10 +142,18 @@ const LobbyVideoGrid = memo(
       <div
         style={{
           flex: 1,
+
+          /* ✅ 세로 줄 때 grid가 같이 줄어들도록 체인 보강 */
+          height: "100%",
+          minHeight: 0,
+          minWidth: 0,
+
           display: "grid",
           gridTemplateColumns: `repeat(${gridCols}, 1fr)`,
           gridTemplateRows: "repeat(2, 1fr)",
           gap: 12,
+
+          overflow: "hidden",
         }}
       >
         {visibleParticipants.map((lk, idx) => {
@@ -175,7 +166,6 @@ const LobbyVideoGrid = memo(
               ?.userId ?? "",
           ).trim();
 
-          // ✅ 타일이 “사망자”인지 판정
           const isDeadTile = Boolean(tileUserId && deadSet.has(tileUserId));
 
           const isSelected =
@@ -214,23 +204,32 @@ const LobbyVideoGrid = memo(
             tileUserId === securityUid;
 
           return (
-            <UserCam
+            <div
               key={key}
-              participant={lk}
-              isSelected={isSelected}
-              isReady={getIsReady(identity)}
-              isAlienPicked={isPickedLegacy}
-              isAlienPickPending={finalPending}
-              isAlienPickConfirmed={finalConfirmed}
-              disableCursor={disableUserInteraction}
-              onClick={() => safeSelect(identity)}
-              showCctvResult={isCctvTarget}
-              cctvIsAlien={Boolean(cctvResultAlien)}
-              isAllyAlien={isAllyAlien}
-              isSecurityPicked={isSecurityPicked}
-              theme={theme}
-              isDead={isDeadTile} // ✅ 추가
-            />
+              style={{
+                minWidth: 0,
+                minHeight: 0,
+                overflow: "hidden",
+                display: "flex",
+              }}
+            >
+              <UserCam
+                participant={lk}
+                isSelected={isSelected}
+                isReady={getIsReady(identity)}
+                isAlienPicked={isPickedLegacy}
+                isAlienPickPending={finalPending}
+                isAlienPickConfirmed={finalConfirmed}
+                disableCursor={disableUserInteraction}
+                onClick={() => safeSelect(identity)}
+                showCctvResult={isCctvTarget}
+                cctvIsAlien={Boolean(cctvResultAlien)}
+                isAllyAlien={isAllyAlien}
+                isSecurityPicked={isSecurityPicked}
+                theme={theme}
+                isDead={isDeadTile}
+              />
+            </div>
           );
         })}
 
@@ -239,6 +238,10 @@ const LobbyVideoGrid = memo(
             key={`empty-${idx}`}
             className="font-ui"
             style={{
+              minWidth: 0,
+              minHeight: 0,
+              overflow: "hidden",
+
               background: emptyBg,
               borderRadius: 8,
               border: `2px dashed ${emptyBorder}`,

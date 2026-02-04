@@ -1,5 +1,5 @@
-// src/components/Login/LoginForm.jsx
-import { useState } from "react";
+// src/components/Login/SignupForm.jsx
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDuplicateManager } from "../../hooks/user/duplicateManager";
 import { signupManager } from "../../hooks/user/signupManager";
@@ -80,7 +80,7 @@ const UI = {
   },
 };
 
-export default function LoginForm() {
+export default function SignupForm() {
   const navigate = useNavigate();
 
   const [userId, setUserId] = useState("");
@@ -100,6 +100,23 @@ export default function LoginForm() {
   const [emailFormatError, setEmailFormatError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
+
+  // 뷰포트 기반 스케일 계산 (가로/세로 중 작은 비율 적용 + 스크롤)
+  const [scale, setScale] = useState(1);
+  const baseWidth = 600;
+  const baseHeight = 900;
+
+  useEffect(() => {
+    const updateScale = () => {
+      const scaleX = window.innerWidth / baseWidth;
+      const scaleY = window.innerHeight / baseHeight;
+      const newScale = Math.min(1, scaleX, scaleY);
+      setScale(newScale);
+    };
+    updateScale();
+    window.addEventListener('resize', updateScale);
+    return () => window.removeEventListener('resize', updateScale);
+  }, []);
 
   const {
     fieldErrors,
@@ -271,7 +288,13 @@ export default function LoginForm() {
   };
 
   return (
-    <div className="flex flex-col items-start w-full px-4">
+    <div
+      className="flex flex-col items-start w-full px-4 overflow-y-auto"
+      style={{
+        transform: `scale(${scale})`,
+        transformOrigin: 'top center',
+      }}
+    >
       {/* Title */}
       <div
         className={UI.title.className}

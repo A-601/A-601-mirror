@@ -452,9 +452,10 @@ export default function LobbyShell() {
     <div
       style={{
         width: "100%",
-        minHeight: "100vh",
+        height: "100%",
+        minHeight: 0,
         background: "transparent",
-        padding: 16,
+        boxSizing: "border-box",
       }}
     >
       <LiveKitRoom
@@ -464,7 +465,7 @@ export default function LobbyShell() {
         serverUrl={serverUrl}
         connect
         data-lk-theme="default"
-        style={{ height: "100%", background: "transparent" }}
+        style={{ height: "100%", width: "100%", background: "transparent" }}
         onDisconnected={() => {
           kickout("livekit disconnected");
         }}

@@ -37,8 +37,15 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
   );
 
   const titleTrimmed = useMemo(() => String(roomName ?? "").trim(), [roomName]);
+
   const isTitleTooShort = useMemo(
     () => titleTrimmed.length > 0 && titleTrimmed.length < 2,
+    [titleTrimmed],
+  );
+
+  // ✅ 20자 초과 제한 추가
+  const isTitleTooLong = useMemo(
+    () => titleTrimmed.length > 20,
     [titleTrimmed],
   );
 
@@ -77,6 +84,14 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
       return;
     }
 
+    // ✅ 20자 초과 시: 중복 체크 진행하지 않고 경고만 표시
+    if (t.length > 20) {
+      setTitleCheckLoading(false);
+      setIsTitleDuplicate(false);
+      setTitleCheckMsg("방 이름은 최대 20자까지 입력할 수 있습니다.");
+      return;
+    }
+
     setTitleCheckLoading(true);
     setTitleCheckMsg("");
 
@@ -107,14 +122,17 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
     if (!title) throw new Error("방 제목(title)은 필수입니다.");
     if (title.length < 2) throw new Error("방 이름은 2자 이상 입력해주세요.");
 
+    // ✅ 20자 초과 방어 (제출/우회 방지)
+    if (title.length > 20)
+      throw new Error("방 이름은 최대 20자까지 입력할 수 있습니다.");
+
     if (!Number.isInteger(maxUsers))
       throw new Error("방 정원(maxUsers)은 정수여야 합니다.");
     if (![6, 8].includes(maxUsers))
       throw new Error("방 정원(maxUsers)은 6 또는 8이어야 합니다.");
 
     if (privateFlag) {
-      if (!pinStr)
-        throw new Error("비공개방(isPrivate=true)일 때 pin은 필수입니다.");
+      if (!pinStr) throw new Error("비공개방일 때 pin은 필수입니다.");
       if (!/^\d{4}$/.test(pinStr))
         throw new Error("PIN은 숫자 4자리로 입력해주세요.");
       return { title, maxUsers, isPrivate: privateFlag, pin: pinStr };
@@ -184,24 +202,35 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
   if (!isOpen) return null;
 
   const inputBgStyle =
-    "bg-[#0c0713]/60 backdrop-blur-sm rounded-[10px] border border-[#ff0000]/30 shadow-inner focus:border-[#ff0000]/60 focus:shadow-[0_0_10px_rgba(255,0,0,0.3)] outline-none transition-all";
-  const labelStyle = "w-[90px] font-normal text-white text-[20px] text-left";
+    "bg-[#140000]/80 border-2 border-[#331111] shadow-[inset_0_0_15px_rgba(0,0,0,0.6)] focus:border-[var(--color-red)] focus:shadow-[inset_0_0_15px_rgba(0,0,0,0.6),0_0_10px_rgba(255,0,0,0.3)] outline-none transition-all";
+  const labelStyle =
+    "w-[90px] font-normal text-[var(--color-red)] text-[16px] text-left uppercase tracking-wider";
   const inputWidthStyle = "w-[320px]";
   const buttonBaseStyle =
-    "w-[150px] h-[48px] rounded-[10px] font-medium text-[18px] transition-all duration-100 active:translate-y-1 active:shadow-[0_2px_5px_rgba(0,0,0,0.5)]";
+    "w-[150px] h-[48px] font-medium text-[18px] transition-all duration-100 active:translate-y-1 active:shadow-[0_2px_5px_rgba(0,0,0,0.5)]";
 
   const submitDisabled =
     isSubmitting ||
     titleCheckLoading ||
     isTitleDuplicate ||
     !titleTrimmed ||
-    isTitleTooShort;
+    isTitleTooShort ||
+    isTitleTooLong; // ✅ 20자 초과 시 생성 불가
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80">
       <div
-        className="relative bg-[#0c0713e6] rounded-[24px] border border-[#ff0000] shadow-[0px_0px_40px_rgba(83,7,14,0.6)] p-[30px] flex flex-col items-center justify-center"
-        style={{ width: "580px", height: "480px" }}
+        className="relative bg-[#1a0a0a] flex flex-col items-center justify-center scanline-effect"
+        style={{
+          width: "530px",
+          height: "440px",
+          border: "4px solid #441515",
+          borderImage:
+            "linear-gradient(to bottom right, #773333, #331010, #773333) 1",
+          boxShadow:
+            "inset 0 0 30px rgba(0,0,0,0.5), 0 0 40px rgba(255, 0, 0, 0.2)",
+          padding: "30px",
+        }}
       >
         <form
           onSubmit={handleSubmit}
@@ -209,14 +238,19 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
         >
           {/* title */}
           <div className="flex items-center justify-center w-full gap-[20px]">
-            <label className={labelStyle}>방 이름</label>
-            {/* 기존 className에 pl-5 추가 */}
+            <label
+              className={labelStyle}
+              style={{ fontFamily: "Orbitron, sans-serif" }}
+            >
+              TITLE
+            </label>
             <input
               type="text"
               value={roomName}
-              placeholder="방 이름을 입력하세요" 
+              placeholder="방 이름을 입력하세요"
               onChange={(e) => setRoomName(e.target.value)}
-              className={`${inputWidthStyle} h-[48px] !pl-3 pr-[15px] text-white text-[16px] placeholder:opacity-30 ${inputBgStyle} border-2`}
+              className={`${inputWidthStyle} h-[48px] !pl-3 pr-[15px] text-white text-[16px] placeholder:opacity-30 ${inputBgStyle}`}
+              style={{ fontFamily: '"Noto Sans KR", sans-serif' }}
               required
               disabled={isSubmitting}
             />
@@ -227,7 +261,7 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
               className={`w-[430px] text-left text-[13px] ${
                 titleCheckLoading
                   ? "text-[#ffffff66]"
-                  : isTitleDuplicate || isTitleTooShort
+                  : isTitleDuplicate || isTitleTooShort || isTitleTooLong
                     ? "text-[#ff6b6b]"
                     : "text-[#7CFF7C]"
               }`}
@@ -238,7 +272,12 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
 
           {/* maxUsers */}
           <div className="flex items-center justify-center w-full gap-[20px]">
-            <span className={labelStyle}>방 인원</span>
+            <span
+              className={labelStyle}
+              style={{ fontFamily: "Orbitron, sans-serif" }}
+            >
+              USER
+            </span>
             <div className="flex gap-[16px] w-[320px]">
               {capacityOptions.map((option) => (
                 <button
@@ -246,22 +285,25 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
                   type="button"
                   onClick={() => setRoomCapacity(option.value)}
                   disabled={isSubmitting}
-                  className={`${buttonBaseStyle} flex-1 ${
+                  className={`${buttonBaseStyle} flex-1 cursor-pointer ${
                     roomCapacity === option.value
                       ? "text-white shadow-[0_4px_8px_rgba(0,0,0,0.5)]"
                       : "text-[#ffffff55]"
                   }`}
                   style={{
-                    background: roomCapacity === option.value
-                      ? 'linear-gradient(to bottom, #550000, #220000)'
-                      : 'linear-gradient(to bottom, #330000, #1a0000)',
-                    border: roomCapacity === option.value
-                      ? '2px solid var(--color-red)'
-                      : '2px solid var(--color-red-dark)',
-                    fontFamily: 'Orbitron, sans-serif',
-                    textShadow: roomCapacity === option.value
-                      ? '0 0 5px var(--color-red)'
-                      : 'none',
+                    background:
+                      roomCapacity === option.value
+                        ? "linear-gradient(to bottom, #550000, #220000)"
+                        : "linear-gradient(to bottom, #330000, #1a0000)",
+                    border:
+                      roomCapacity === option.value
+                        ? "2px solid var(--color-red)"
+                        : "2px solid var(--color-red-dark)",
+                    fontFamily: "Orbitron, sans-serif",
+                    textShadow:
+                      roomCapacity === option.value
+                        ? "0 0 5px var(--color-red)"
+                        : "none",
                   }}
                 >
                   {option.label}
@@ -272,32 +314,37 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
 
           {/* isPrivate */}
           <div className="flex items-center justify-center w-full gap-[20px]">
-            <span className={labelStyle}>잠금</span>
+            <span
+              className={labelStyle}
+              style={{ fontFamily: "Orbitron, sans-serif" }}
+            >
+              LOCK
+            </span>
             <div className="flex gap-[16px] w-[320px]">
-              {["공개", "비공개"].map((type) => {
-                const selected = type === "비공개" ? isPrivate : !isPrivate;
+              {["PUBLIC", "PRIVATE"].map((type) => {
+                const selected = type === "PRIVATE" ? isPrivate : !isPrivate;
                 return (
                   <button
                     key={type}
                     type="button"
-                    onClick={() => setIsPrivate(type === "비공개")}
+                    onClick={() => setIsPrivate(type === "PRIVATE")}
                     disabled={isSubmitting}
-                    className={`${buttonBaseStyle} flex-1 ${
+                    className={`${buttonBaseStyle} flex-1 cursor-pointer ${
                       selected
                         ? "text-white shadow-[0_4px_8px_rgba(0,0,0,0.5)]"
                         : "text-[#ffffff55]"
                     }`}
                     style={{
                       background: selected
-                        ? 'linear-gradient(to bottom, #550000, #220000)'
-                        : 'linear-gradient(to bottom, #330000, #1a0000)',
+                        ? "linear-gradient(to bottom, #550000, #220000)"
+                        : "linear-gradient(to bottom, #330000, #1a0000)",
                       border: selected
-                        ? '2px solid var(--color-red)'
-                        : '2px solid var(--color-red-dark)',
-                      fontFamily: 'Orbitron, sans-serif',
+                        ? "2px solid var(--color-red)"
+                        : "2px solid var(--color-red-dark)",
+                      fontFamily: "Orbitron, sans-serif",
                       textShadow: selected
-                        ? '0 0 5px var(--color-red)'
-                        : 'none',
+                        ? "0 0 5px var(--color-red)"
+                        : "none",
                     }}
                   >
                     {type}
@@ -313,15 +360,24 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
               isPrivate ? "opacity-100" : "opacity-0 pointer-events-none"
             }`}
           >
-            <label className={labelStyle}>PIN</label>
+            <label
+              className={labelStyle}
+              style={{ fontFamily: "Orbitron, sans-serif" }}
+            >
+              PIN
+            </label>
             <input
               type="text"
               inputMode="numeric"
               maxLength={4}
               value={pin}
-              placeholder="숫자 4자리" 
+              placeholder="숫자 4자리"
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-              className={`${inputWidthStyle} h-[48px] !pl-3 pr-[15px] text-white text-[16px] placeholder:opacity-70 ${inputBgStyle} border-2`}
+              className={`${inputWidthStyle} h-[48px] !pl-3 pr-[15px] text-white text-[16px] placeholder:opacity-50 ${inputBgStyle}`}
+              style={{
+                fontFamily: "Orbitron, sans-serif",
+                letterSpacing: "4px",
+              }}
               disabled={!isPrivate || isSubmitting}
             />
           </div>
@@ -332,14 +388,19 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
             </div>
           )}
 
-          <div className="flex justify-center gap-[24px] mt-[10px]">
+          <div className="flex justify-center gap-[24px] mt-[20px]">
             {/* 취소 버튼 */}
             <button
               type="button"
               onClick={handleClose}
               disabled={isSubmitting}
-              className="w-[140px] h-[48px] rounded-[10px] border border-solid border-[#ff1c1c] shadow-[0px_4px_20px_0px_rgba(248,116,116,0.2)] bg-[radial-gradient(50%_50%_at_49%_50%,rgba(180,0,0,0.7)_4%,rgba(90,3,9,1)_29%,rgba(12,7,19,1)_100%)] font-bold text-white text-[18px] transition-all duration-100 active:translate-y-1 hover:brightness-125"
-              style={{ fontFamily: 'Orbitron, "Noto Sans KR", sans-serif' }} 
+              className="w-[140px] h-[48px] font-bold text-white text-[16px] transition-all duration-100 active:translate-y-1 cursor-pointer uppercase tracking-wider hover:shadow-[0_0_20px_rgba(255,0,0,0.4)]"
+              style={{
+                fontFamily: 'Orbitron, "Noto Sans KR", sans-serif',
+                background: "linear-gradient(to bottom, #330000, #1a0000)",
+                border: "2px solid #331111",
+                boxShadow: "0 4px 8px rgba(0,0,0,0.5)",
+              }}
             >
               취소
             </button>
@@ -348,17 +409,20 @@ export default function CreateRoomModal({ isOpen, onClose, onCreated }) {
             <button
               type="submit"
               disabled={submitDisabled}
-              className="w-[140px] h-[48px] rounded-[10px] border border-solid border-[#ff1c1c] bg-gradient-to-b from-[#ff0000] via-[#890309] to-[#0c0713] text-white text-[18px] font-bold shadow-[0px_0px_20px_rgba(248,116,116,0.5)] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-100 active:translate-y-1 hover:brightness-125"
-              style={{ 
-                fontFamily: 'Orbitron, "Noto Sans KR", sans-serif', 
-                textShadow: '0 0 8px rgba(255, 0, 0, 0.6)' 
+              className="w-[140px] h-[48px] text-white text-[16px] font-bold disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-100 active:translate-y-1 cursor-pointer uppercase tracking-wider hover:shadow-[0_0_20px_rgba(255,0,0,0.5)]"
+              style={{
+                fontFamily: 'Orbitron, "Noto Sans KR", sans-serif',
+                background: "linear-gradient(to bottom, #550000, #220000)",
+                border: "2px solid var(--color-red)",
+                boxShadow: "0 4px 8px rgba(0,0,0,0.5)",
+                textShadow: "0 0 5px var(--color-red)",
               }}
             >
               {isSubmitting
-                ? "생성중..."
+                ? "CREATING..."
                 : titleCheckLoading
-                  ? "확인중..."
-                  : "생성완료"}
+                  ? "CHECKING..."
+                  : "만들기"}
             </button>
           </div>
         </form>

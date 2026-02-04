@@ -2,6 +2,11 @@
 import { useAppStore } from "../../store";
 import { socketService } from "./socket.service";
 
+const SLOG = true;
+const nowIso = () => new Date().toISOString();
+const shortStack = () =>
+  new Error().stack ? new Error().stack.split("\n").slice(2, 8).join("\n") : "";
+
 class GameService {
   introTimer = null;
   endingTimer = null;
@@ -88,13 +93,6 @@ class GameService {
     return true;
   }
 
-  /**
-   * ✅ 변론 제출 (WebSocket PUB + HTTP POST)
-   * PUB: /app/game/defense/success/{roomId}/{day}
-   * POST: /api/games/defenses/submit/{roomId}/{day}
-   *
-   * ✅ AiStage에서 호출 (기존 시그니처 유지)
-   */
   async submitDefense(roomId, currentTurn, defenseText) {
     const rid = String(roomId ?? "").trim();
     const day = Number(currentTurn);
@@ -114,10 +112,8 @@ class GameService {
     }
 
     try {
-      // ✅ 1) WebSocket PUB (제출 완료 알림, timeout 체크용)
       socketService.publish(`/app/game/defense/success/${rid}/${day}`, {});
 
-      // ✅ 2) HTTP POST (실제 변론 내용 저장)
       const token = sessionStorage.getItem("access_token");
       const headers = { "Content-Type": "application/json" };
       if (token) {
@@ -156,13 +152,9 @@ class GameService {
 
     switch (type) {
       case "GAME_START": {
-        // ✅ role + another 저장
         store.setGameStarted?.(data);
-
-        // ✅ intro(roll) 연출 중 flag ON (Roll 유지용)
         store.setIntroRoleShowing?.(true);
 
-        // ✅ roll 끝나면 pendingStage 있으면 이동 (요구사항: 4초)
         this.clearIntroTimer();
         this.introTimer = setTimeout(() => {
           const s = useAppStore.getState();
@@ -170,7 +162,7 @@ class GameService {
 
           const next = s.pendingStage;
           if (next && s.currentStage === "role") {
-            s.setStage(next);
+            s.setStage(next, { source: "INTRO_TIMER" });
             s.setPendingStage?.(null);
           }
         }, 4000);
@@ -179,7 +171,6 @@ class GameService {
       }
 
       case "ALIEN_PICK": {
-        // 서버 payload: data = { userId, targetUserId, confirmed }
         const confirmed = Boolean(data && data.confirmed);
         const pickerUserId = String(
           data && data.userId ? data.userId : "",
@@ -190,24 +181,16 @@ class GameService {
 
         if (!targetUserId) return;
 
-        // (기존 유지) store에 "최종 확정 target" 같은 게 필요하면 confirmed일 때만 저장
         if (confirmed) {
           store.setAlienPickTargetUserId?.(targetUserId);
           setTimeout(() => {
-            // 기존 동작 유지하되, 이게 UI를 지우는 효과면 원치 않을 수 있음
-            // 필요하면 제거/완화 가능
             useAppStore.getState().setAlienPickTargetUserId?.(null);
           }, 2000);
         }
 
-        // ✅ 핵심: confirmed 여부 상관없이 NightStage로 브로드캐스트
         window.dispatchEvent(
           new CustomEvent("ALIEN_PICK", {
-            detail: {
-              userId: pickerUserId || null, // 누른 외계인(2명 구분)
-              targetUserId, // 누른 대상
-              confirmed, // false=테두리 shadow, true=shadow+fill
-            },
+            detail: { userId: pickerUserId || null, targetUserId, confirmed },
           }),
         );
 
@@ -269,19 +252,13 @@ class GameService {
           store.setCurrentTurn?.(turn);
         }
 
-        // ✅ JUDGMENT가 아니면 이전 판결 데이터 제거
-        if (phase !== "JUDGMENT") {
-          store.setJudgeResult?.(null);
-        }
-
-        // ✅✅ Roll 연출 중이면: stage를 절대 바꾸지 말고 "pendingStage"만 쌓기
-        // - (문제: GAME_PHASE(DAY)가 GAME_START 직후 와서 roll이 바로 morning으로 넘어갔음)
+        // ✅✅ Roll 연출 중이면 stage 변경 금지: pendingStage만 쌓기
         if (store.isIntroRoleShowing) {
           const introPendingMap = {
             DAY: "morning",
             DEFENSE: "ai",
             NIGHT: "night",
-            JUDGMENT: "waiting",
+            JUDGMENT: "judgment", // ✅ judgment 트리거를 예약
             ALIENKILL: "result",
           };
           const next = introPendingMap[phase];
@@ -289,13 +266,13 @@ class GameService {
           return;
         }
 
-        // 게임 시작 전이면 pending에만 저장
+        // 게임 시작 전이면 pendingStage에만 저장
         if (!store.isGameStarted) {
           const preStageMap = {
             DAY: "morning",
             DEFENSE: "ai",
             NIGHT: "night",
-            JUDGMENT: "waiting",
+            JUDGMENT: "judgment",
             ALIENKILL: "result",
           };
           const next = preStageMap[phase];
@@ -303,15 +280,18 @@ class GameService {
           return;
         }
 
-        // ✅ JUDGMENT → waiting
+        // ✅✅ 핵심: phase=JUDGMENT가 오면 "judgment"를 요청한다.
+        // store.setStage("judgment")가 내부에서 waiting 5초 → judgment를 책임진다.
         if (phase === "JUDGMENT") {
-          store.setJudgeResult?.(null);
-          store.setPendingStage?.(null);
-          if (store.currentStage !== "waiting") store.setStage("waiting");
+          // ✅ 여기서 judgeResult를 절대 지우지 말 것 (AI_RESULT로 저장된 값 표시해야 함)
+          store.setStage("judgment", {
+            source: "GAME_PHASE",
+            phase: "JUDGMENT",
+          });
           return;
         }
 
-        // ✅ NIGHT → night (write/speak 초기화)
+        // ✅ NIGHT → night
         if (phase === "NIGHT") {
           this.clearNightResultTimer();
           try {
@@ -319,39 +299,41 @@ class GameService {
             sessionStorage.removeItem("speakText");
           } catch {}
           store.setPendingStage?.(null);
-          if (store.currentStage !== "night") store.setStage("night");
+          store.setStage("night", { source: "GAME_PHASE", phase: "NIGHT" });
           return;
         }
 
-        // ✅ DAY는 result/pirate 상태여도 즉시 morning으로 전환 (단, roll 중은 위에서 return됨)
+        // ✅ DAY → morning
         if (phase === "DAY") {
           this.clearNightResultTimer();
-
           store.setPendingStage?.(null);
-          if (store.currentStage !== "morning") store.setStage("morning");
+          store.setStage("morning", { source: "GAME_PHASE", phase: "DAY" });
 
-          // stage 이동 후 정리
+          // ✅ 다음 낮 시작이면 이전 판결 결과는 정리하고 싶다면 여기서만 정리
+          // (원치 않으면 아래 1줄 주석 처리)
+          store.setJudgeResult?.(null);
+
           store.clearNightResult?.();
           store.clearPirateResult?.();
           return;
         }
 
-        // ✅ GAME_PHASE(ALIENKILL): stage=result만 (타이머/대기 로직 X)
+        // ✅ ALIENKILL → result
         if (phase === "ALIENKILL") {
           this.clearNightResultTimer();
           store.setPendingStage?.(null);
-          if (store.currentStage !== "result") store.setStage("result");
+          store.setStage("result", {
+            source: "GAME_PHASE",
+            phase: "ALIENKILL",
+          });
           return;
         }
 
-        // ✅ DEFENSE 처리
-        const phaseToStage = {
-          DEFENSE: "ai",
-        };
+        // ✅ DEFENSE → ai
+        const phaseToStage = { DEFENSE: "ai" };
         const nextStage = phaseToStage[phase];
         if (!nextStage) return;
 
-        // 특수 화면이면 pending로만 저장
         if (
           store.currentStage === "pirate" ||
           store.currentStage === "result"
@@ -360,14 +342,13 @@ class GameService {
           return;
         }
 
-        if (store.currentStage !== nextStage) {
-          store.setStage(nextStage);
-        }
+        store.setStage(nextStage, { source: "GAME_PHASE", phase });
         store.setPendingStage?.(null);
         return;
       }
 
       case "AI_RESULT": {
+        // ✅✅ 요구사항: AI_RESULT는 "저장만" 한다. stage 절대 변경하지 않는다.
         const payload =
           data && typeof data === "object"
             ? data
@@ -378,11 +359,6 @@ class GameService {
               };
 
         store.setJudgeResult?.(payload ?? null);
-        store.setPendingStage?.(null);
-
-        if (store.currentStage !== "judgment") {
-          store.setStage("judgment");
-        }
         return;
       }
 
@@ -391,26 +367,38 @@ class GameService {
         const reason = String(data?.reason ?? "").trim();
         const deadId = String(data?.userId ?? "").trim();
 
-        // 사망자 기록
+        // 사망자 기록은 유지
         if (deadId) store.addDeadUserId?.(deadId);
 
-        // ✅ EXECUTION: 화면 변화 없음
+        if (reason === "EXECUTION") {
+          // "처형 대상" 정보가 UI에서 필요하면 여기서 저장 (원하는 키에 맞춰)
+          // 1) nightResult로 재사용하는 방식
+          store.setNightResult?.({
+            scenario,
+            reason: "EXECUTION",
+            userId: deadId || null,
+          });
+
+          return;
+        }
+
+        // (호환) 과거 문구 기반 예외도 유지하고 싶으면 남겨도 됨
         if (scenario.includes("AI 판결문에 따라 처형되었습니다")) {
           return;
         }
 
-        // ✅ PIRATEKILL (기존 유지)
+        // ✅ PIRATEKILL
         if (reason === "PIRATEKILL") {
           this.clearNightResultTimer();
           store.setPirateResult?.({ scenario, reason, userId: deadId || null });
-          store.setStage?.("pirate");
+          store.setStage?.("pirate", { source: "PLAYER_DEATH", reason });
 
           this.nightResultTimer = setTimeout(() => {
             const s = useAppStore.getState();
             s.clearPirateResult?.();
             const next = s.pendingStage;
             if (next) {
-              s.setStage(next);
+              s.setStage(next, { source: "PIRATE_TIMER" });
               s.setPendingStage?.(null);
             }
           }, 4000);
@@ -418,7 +406,7 @@ class GameService {
           return;
         }
 
-        // ✅ PLAYER_DEATH(ALIENKILL): 데이터만 setNightResult (stage 변경 X)
+        // ✅ PLAYER_DEATH(ALIENKILL): 데이터만 setNightResult
         if (reason === "ALIENKILL") {
           this.clearNightResultTimer();
           store.setNightResult?.({
@@ -429,21 +417,21 @@ class GameService {
           return;
         }
 
-        // ✅ 일반 NightResult(ALIENKILL 외) : 기존대로 result 4초 유지
+        // ✅ 일반 NightResult : result 4초 유지
         this.clearNightResultTimer();
         store.setNightResult?.({
           scenario,
           reason: reason || null,
           userId: deadId || null,
         });
-        store.setStage?.("result");
+        store.setStage?.("result", { source: "PLAYER_DEATH", reason });
 
         this.nightResultTimer = setTimeout(() => {
           const s = useAppStore.getState();
           s.clearNightResult?.();
           const next = s.pendingStage;
           if (next) {
-            s.setStage(next);
+            s.setStage(next, { source: "RESULT_TIMER" });
             s.setPendingStage?.(null);
           }
         }, 4000);
@@ -463,8 +451,6 @@ class GameService {
         this.endingTimer = setTimeout(() => {
           useAppStore.getState().completeEnding?.();
         }, 12000);
-
-        return;
 
         return;
       }

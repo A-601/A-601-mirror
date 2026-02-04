@@ -1,5 +1,5 @@
 // pages/lobby/stages/LobbyStage.jsx
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import EditRoomModal from "../../../components/modal/editRoomModal";
@@ -66,7 +66,7 @@ export default function LobbyStage({ roomId }) {
 
   const hostId = toStr(roomInfoFromStore?.hostId);
 
-  // ✅✅✅ 방장 인식의 "내 userId"는 렌더마다 계산 (userList in-place 갱신에도 안전)
+  // ✅✅✅ 방장 인식의 "내 userId"는 렌더마다 계산
   const myUserIdResolved = resolveMyUserId({
     storeUserId: myUserIdFromStore,
     hookValue: myUserIdFromHook,
@@ -82,7 +82,7 @@ export default function LobbyStage({ roomId }) {
     return toStr(userIdToIdentity(uid));
   }, [myUserIdResolved, userIdToIdentity]);
 
-  // ✅✅ 방장 판정: (원래 의도대로) userId vs userId 비교
+  // ✅✅ 방장 판정: userId vs userId
   const isHost = useMemo(() => {
     const hid = toStr(hostId);
     const me = toStr(myUserIdResolved);
@@ -228,17 +228,94 @@ export default function LobbyStage({ roomId }) {
     };
   }, [isHost, allReady, isReady, handleStartGame, handleReadyToggle]);
 
+  /* =========================================================
+     ✅ 전체 비율 스케일 (요구사항: "높이를 기준으로" 줄어들게)
+     - availH 기준 스케일을 먼저 만들고
+     - 가로도 넘치면 더 작은 값으로 제한
+     - MIN_SCALE은 정상적으로 clamp
+     ========================================================= */
+  const BASE_W = 1280;
+  const BASE_H = 760;
+  const FIXED_PADDING = 20; // ✅ 바깥 여백(항상 동일)
+  const MIN_SCALE = 0.6;
+
+  const stageRef = useRef(null);
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+
+    const ro = new ResizeObserver((entries) => {
+      const cr = entries[0]?.contentRect;
+      if (!cr) return;
+
+      const w = cr.width;
+      const h = cr.height;
+
+      // ✅ 고정 패딩 제외한 실사용 영역
+      const availW = Math.max(0, w - FIXED_PADDING * 2);
+      const availH = Math.max(0, h - FIXED_PADDING * 2);
+
+      // ✅ "높이 기준" 스케일 (세로가 부족하면 먼저 줄어듦)
+      const sByH = availH / BASE_H;
+
+      // ✅ 가로도 넘치면 제한
+      const sByW = availW / BASE_W;
+
+      // ✅ 최종: 둘 중 더 작은 값, 최대 1, 최소 MIN_SCALE
+      const raw = Math.min(sByH, sByW, 1);
+      const next = Math.max(raw, MIN_SCALE);
+
+      setScale((prev) => (Math.abs(prev - next) < 0.001 ? prev : next));
+    });
+
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   return (
     <>
       <style>{`
-        .lobby-terminal-root {
+        /* ✅ 바깥 래퍼: 패딩 고정 + 중앙 유지 */
+        .lobby-stage-viewport {
           width: 100%;
-          height: 100vh;
+          height: 100%;
+          min-height: 0;
+          box-sizing: border-box;
+
+          display: flex;
+          justify-content: center;
+          align-items: center;
+
+          padding: ${FIXED_PADDING}px;
+          overflow: hidden;
+        }
+
+        /* ✅ 스케일된 실제 점유 영역 (중앙정렬용) */
+        .lobby-stage-sizer {
+          width: calc(${BASE_W}px * var(--lobby-scale, 1));
+          height: calc(${BASE_H}px * var(--lobby-scale, 1));
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        /* ✅ "원본 캔버스" 자체는 고정 크기 */
+        .lobby-terminal-root {
+          width: ${BASE_W}px;
+          height: ${BASE_H}px;
+          box-sizing: border-box;
+
+          transform: scale(var(--lobby-scale, 1));
+          transform-origin: center center;
+
           background-color: var(--color-bg-dark);
           background-image:
             radial-gradient(circle at center, rgba(100, 0, 0, 0.2) 0%, var(--color-bg-dark) 80%),
             url('https://www.transparenttextures.com/patterns/stardust.png');
           color: var(--color-red);
+
           display: flex;
           justify-content: center;
           align-items: center;
@@ -246,10 +323,12 @@ export default function LobbyStage({ roomId }) {
         }
 
         .lobby-terminal-console {
+          box-sizing: border-box;
           font-family: 'Orbitron', 'Noto Sans KR', sans-serif;
-          width: 95%;
-          max-width: 1400px;
-          height: 90vh;
+
+          width: 100%;
+          height: 100%;
+
           background: var(--color-panel-metal);
           border: 4px solid #331111;
           border-image: linear-gradient(to bottom right, #662222, #220505, #662222) 1;
@@ -258,6 +337,7 @@ export default function LobbyStage({ roomId }) {
           flex-direction: column;
           padding: 20px;
           position: relative;
+          overflow: hidden;
         }
 
         .lobby-terminal-console::before,
@@ -281,19 +361,30 @@ export default function LobbyStage({ roomId }) {
           border-bottom: 2px solid var(--color-red-dim);
           margin-bottom: 20px;
           gap: 16px;
+          min-width: 0;
         }
+
+        .lobby-ship-info { min-width: 0; }
 
         .lobby-ship-info h1 {
           font-size: 2.6rem;
           text-shadow: 0 0 15px var(--color-red);
           color: var(--color-neon-white);
           margin: 0;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          max-width: 100%;
         }
 
         .lobby-ship-sub {
           font-size: 0.6rem;
           opacity: 0.78;
           color: var(--panel-accent);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          max-width: 100%;
         }
 
         .lobby-system-readout {
@@ -305,6 +396,7 @@ export default function LobbyStage({ roomId }) {
           gap: 10px;
           min-width: 420px;
           align-items: flex-end;
+          flex-shrink: 0;
         }
 
         .lobby-top-actions {
@@ -338,16 +430,29 @@ export default function LobbyStage({ roomId }) {
           text-shadow: 0 0 6px rgba(255,0,0,0.85);
         }
 
+        .lobby-mini-btn.glow {
+          border-color: var(--color-red);
+          text-shadow: 0 0 6px rgba(255,0,0,0.85);
+          box-shadow: 0 0 8px rgba(255,0,0,0.4), 0 5px 10px rgba(0,0,0,0.5);
+        }
+        .lobby-mini-btn.glow:hover {
+          box-shadow: 0 0 12px rgba(255,0,0,0.6), 0 5px 10px rgba(0,0,0,0.5);
+        }
+
         .lobby-main-deck {
           display: flex;
           flex: 1;
           gap: 25px;
           overflow: hidden;
           min-height: 0;
+          flex-direction: row;
+          flex-wrap: nowrap;
+          min-width: 0;
         }
 
         .lobby-holo-screen {
-          flex: 3;
+          flex: 2.9;
+          min-width: 0;
           background: rgba(20, 0, 0, 0.6);
           border: 1px solid var(--color-red);
           box-shadow: inset 0 0 30px rgba(255, 0, 0, 0.2), 0 0 20px rgba(255, 0, 0, 0.1);
@@ -367,10 +472,11 @@ export default function LobbyStage({ roomId }) {
           flex-direction: column;
           min-height: 0;
           gap: 12px;
+          min-width: 0;
         }
 
         .lobby-control-deck {
-          flex: 1;
+          flex: 1.1;
           background: rgba(10, 5, 5, 0.88);
           border: 1px solid rgba(255,0,0,0.9);
           box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
@@ -378,8 +484,9 @@ export default function LobbyStage({ roomId }) {
           display: flex;
           flex-direction: column;
           gap: 12px;
-          min-width: 320px;
+          min-width: 0;
           min-height: 0;
+          overflow: hidden;
         }
 
         .lobby-chat-wrap {
@@ -388,10 +495,12 @@ export default function LobbyStage({ roomId }) {
           align-items: stretch;
           flex: 1;
           min-height: 0;
+          min-width: 0;
         }
 
         .lobby-section-line {
-          width: 280px;
+          width: 100%;
+          max-width: 280px;
           height: 2px;
           margin: 1px auto 0;
           background: linear-gradient(
@@ -411,10 +520,12 @@ export default function LobbyStage({ roomId }) {
           align-items: center;
           gap: 8px;
           padding-top: 10px;
+          min-width: 0;
         }
 
         .lobby-phys-btn {
-          width: 280px;
+          width: 100%;
+          max-width: 280px;
           padding: 7px;
           background: linear-gradient(to bottom, #331111, #110505);
           border: 2px solid #552222;
@@ -448,110 +559,110 @@ export default function LobbyStage({ roomId }) {
           cursor: not-allowed;
           filter: grayscale(0.1);
         }
-
-        @media (max-width: 1100px) {
-          .lobby-system-readout { min-width: 320px; }
-          .lobby-main-deck { flex-direction: column; }
-          .lobby-control-deck { min-width: unset; }
-          .lobby-phys-btn,
-          .lobby-section-line { width: min(420px, 100%); }
-        }
       `}</style>
 
-      <div className="lobby-terminal-root">
-        <div className="lobby-terminal-console">
-          <header className="lobby-top-status-bar">
-            <div className="lobby-ship-info">
-              <h1>{roomTitle}</h1>
-              <div className="lobby-ship-sub">
-                STATUS: {isHost ? "HOST" : "GUEST"} · USERS {currentUsers} /{" "}
-                {maxUsers}
-                {initialIsPrivate ? " · SECURITY: 🔒" : " · SECURITY: OPEN"}
-              </div>
+      <div
+        ref={stageRef}
+        className="lobby-stage-viewport"
+        style={{ ["--lobby-scale"]: scale }}
+      >
+        <div className="lobby-stage-sizer">
+          <div className="lobby-terminal-root">
+            <div className="lobby-terminal-console">
+              <header className="lobby-top-status-bar">
+                <div className="lobby-ship-info">
+                  <h1>{roomTitle}</h1>
+                  <div className="lobby-ship-sub">
+                    STATUS: {isHost ? "HOST" : "GUEST"} · USERS {currentUsers} /{" "}
+                    {maxUsers}
+                    {initialIsPrivate ? " · SECURITY: 🔒" : " · SECURITY: OPEN"}
+                  </div>
+                </div>
+
+                <div className="lobby-system-readout">
+                  <div className="lobby-top-actions">
+                    <button
+                      type="button"
+                      className="lobby-mini-btn danger"
+                      onClick={handleOpenDeviceSetting}
+                    >
+                      DEVICE
+                    </button>
+
+                    {isHost && (
+                      <button
+                        type="button"
+                        className="lobby-mini-btn danger"
+                        onClick={handleRoomSetting}
+                      >
+                        SETTINGS
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className="lobby-mini-btn danger"
+                      onClick={handleLeave}
+                    >
+                      LEAVE
+                    </button>
+                  </div>
+                </div>
+              </header>
+
+              <main className="lobby-main-deck">
+                <section className="lobby-holo-screen scanline-effect">
+                  <div className="lobby-holo-body">
+                    <VideoGrid
+                      participants={participants}
+                      maxPlayers={maxUsers}
+                      selectedUserId={selectedUserId}
+                      onSelectUser={handleSelectUser}
+                    />
+                  </div>
+                </section>
+
+                <aside className="lobby-control-deck">
+                  <div className="lobby-chat-wrap">
+                    <ChatPanel
+                      messages={lkMessages}
+                      isOpen={true}
+                      onClose={() => {}}
+                      onSendMessage={sendMessage}
+                      currentUserId={myIdentity || "unknown"}
+                      disabled={false}
+                    />
+                  </div>
+
+                  <div className="lobby-section-line" />
+
+                  <div className="lobby-primary-wrap">
+                    <button
+                      type="button"
+                      className={`lobby-phys-btn ${primaryAction.variant}`}
+                      onClick={primaryAction.onClick}
+                      disabled={primaryAction.disabled}
+                      title={primaryAction.sub}
+                    >
+                      {primaryAction.label}
+                    </button>
+                  </div>
+                </aside>
+              </main>
             </div>
-
-            <div className="lobby-system-readout">
-              <div className="lobby-top-actions">
-                <button
-                  type="button"
-                  className="lobby-mini-btn"
-                  onClick={handleOpenDeviceSetting}
-                >
-                  DEVICE
-                </button>
-
-                {isHost && (
-                  <button
-                    type="button"
-                    className="lobby-mini-btn"
-                    onClick={handleRoomSetting}
-                  >
-                    SETTINGS
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  className="lobby-mini-btn danger"
-                  onClick={handleLeave}
-                >
-                  LEAVE
-                </button>
-              </div>
-            </div>
-          </header>
-
-          <main className="lobby-main-deck">
-            <section className="lobby-holo-screen scanline-effect">
-              <div className="lobby-holo-body">
-                <VideoGrid
-                  participants={participants}
-                  maxPlayers={maxUsers}
-                  selectedUserId={selectedUserId}
-                  onSelectUser={handleSelectUser}
-                />
-              </div>
-            </section>
-
-            <aside className="lobby-control-deck">
-              <div className="lobby-chat-wrap">
-                <ChatPanel
-                  messages={lkMessages}
-                  isOpen={true}
-                  onClose={() => {}}
-                  onSendMessage={sendMessage}
-                  currentUserId={myIdentity || "unknown"}
-                  disabled={false}
-                />
-              </div>
-
-              <div className="lobby-section-line" />
-
-              <div className="lobby-primary-wrap">
-                <button
-                  type="button"
-                  className={`lobby-phys-btn ${primaryAction.variant}`}
-                  onClick={primaryAction.onClick}
-                  disabled={primaryAction.disabled}
-                  title={primaryAction.sub}
-                >
-                  {primaryAction.label}
-                </button>
-              </div>
-            </aside>
-          </main>
+          </div>
         </div>
-      </div>
 
-      <EditRoomModal
-        isOpen={isEditRoomModalOpen}
-        onClose={handleCloseEditRoomModal}
-        onSubmit={handleSubmitEditRoom}
-        currentTitle={roomInfoFromStore.title}
-        initialMaxUsers={roomInfoFromStore.maxUsers}
-        initialIsPrivate={initialIsPrivate}
-        initialPin={initialPin}
-      />
+        <EditRoomModal
+          isOpen={isEditRoomModalOpen}
+          onClose={handleCloseEditRoomModal}
+          onSubmit={handleSubmitEditRoom}
+          currentTitle={roomInfoFromStore.title}
+          initialMaxUsers={roomInfoFromStore.maxUsers}
+          initialIsPrivate={initialIsPrivate}
+          initialPin={initialPin}
+        />
+      </div>
     </>
   );
 }

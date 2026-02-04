@@ -12,6 +12,7 @@ import GhostCursor from "../InGame/GhostCursor";
 
 const DESIGN_WIDTH = 1280;
 const DESIGN_HEIGHT = 760;
+const MIN_SCALE = 1;
 
 export default function LobbyStageBackground({
   stage = "lobby",
@@ -23,15 +24,19 @@ export default function LobbyStageBackground({
   const updateScale = () => {
     const vw = window.visualViewport?.width ?? window.innerWidth;
     const vh = window.visualViewport?.height ?? window.innerHeight;
-    setScale(Math.min(vw / DESIGN_WIDTH, vh / DESIGN_HEIGHT));
+
+    const raw = Math.min(vw / DESIGN_WIDTH, vh / DESIGN_HEIGHT, 1);
+    const next = Math.max(MIN_SCALE, raw);
+
+    setScale((prev) => (Math.abs(prev - next) < 0.001 ? prev : next));
   };
 
   useLayoutEffect(() => {
     updateScale();
 
-    window.addEventListener("resize", updateScale);
-
     const vv = window.visualViewport;
+
+    window.addEventListener("resize", updateScale);
     vv?.addEventListener("resize", updateScale);
     vv?.addEventListener("scroll", updateScale);
 
@@ -65,18 +70,18 @@ export default function LobbyStageBackground({
       {/* ===== Background (z=0) ===== */}
       {useImageBg ? (
         <div
-          className="absolute inset-0 z-0"
+          className="fixed inset-0 z-0"
           style={{
-            width: "100vw",
-            height: "100vh",
             backgroundImage: `url(${bgImage})`,
             backgroundSize: "cover",
             backgroundPosition: "center",
             backgroundRepeat: "no-repeat",
+            transform: "translateZ(0)",
+            willChange: "transform",
           }}
         />
       ) : (
-        <div className="absolute inset-0 z-0">
+        <div className="fixed inset-0 z-0">
           <Galaxy
             mouseRepulsion
             mouseInteraction
@@ -107,14 +112,13 @@ export default function LobbyStageBackground({
         >
           <div className="relative w-full h-full">
             <div className="absolute top-0 left-0 w-full z-20" />
-            <div className="absolute inset-0 z-10 pt-[80px]">{children}</div>
+            <div className="absolute inset-0 z-10">{children}</div>
           </div>
         </div>
       </div>
 
       {showNightFog && (
         <>
-          {/* 어둠(전체 화면) */}
           <div
             style={{
               position: "absolute",
@@ -126,7 +130,6 @@ export default function LobbyStageBackground({
             }}
           />
 
-          {/* GhostCursor (전체 화면) */}
           <div
             style={{
               position: "absolute",
@@ -148,7 +151,6 @@ export default function LobbyStageBackground({
               bloomStrength={0.04}
               bloomRadius={0.9}
               bloomThreshold={0.02}
-              // ✅ 즉시 ON 느낌
               fadeDelayMs={0}
               fadeDurationMs={0}
               zIndex={50}
