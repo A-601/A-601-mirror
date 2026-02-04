@@ -557,7 +557,7 @@ export default function MorningStage() {
                       className="morning-mini-btn"
                       onClick={openRule}
                     >
-                      📜 RULE
+                      RULE
                     </button>
 
                     <button
@@ -566,7 +566,7 @@ export default function MorningStage() {
                       onClick={openMyRole}
                       title="내 역할 보기"
                     >
-                      🎭 ROLE
+                      ROLE
                     </button>
 
                     <div style={{ paddingLeft: 6 }}>
