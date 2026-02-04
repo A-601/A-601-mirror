@@ -10,6 +10,7 @@ export default function NightResultStage() {
   const scenario = useAppStore((s) => s.nightResultScenario) || "";
   const deadUserId = useAppStore((s) => s.nightResultUserId);
   const deadUserName = useAppStore((s) => s.nightResultUserName);
+  const userList = useAppStore((s) => s.userList);
 
   // 1) scenario 텍스트 기준 상태 판정
   const isAlienKill = useMemo(
@@ -75,12 +76,26 @@ export default function NightResultStage() {
 
   // 사망자 이름
   const deadName = useMemo(() => {
-    const name = String(deadUserName ?? "").trim();
-    const uid = String(deadUserId ?? "").trim();
+    const rawName = deadUserName;
+    const rawUid = deadUserId;
+
+    const name = String(rawName ?? "").trim();
+    const uid = String(rawUid ?? "").trim();
+
+    // 1) 서버가 name 주면 그걸 우선 사용
     if (name) return name;
-    if (uid) return `Player${uid}`;
-    return null;
-  }, [deadUserName, deadUserId]);
+
+    // 2) 없으면 userList에서 uid로 찾아서 nickname/name 사용
+    const target = (userList || []).find(
+      (u) => String(u?.userId ?? u?.id ?? "").trim() === uid,
+    );
+    const found =
+      String(
+        target?.nickname ?? target?.nickName ?? target?.name ?? "",
+      ).trim() || null;
+
+    return found;
+  }, [deadUserName, deadUserId, userList]);
 
   // 테마 설정 (사망 시 빨간색, 그 외 파란색)
   const isRedTheme = isAlienKill;
@@ -200,6 +215,7 @@ export default function NightResultStage() {
         .typing-complete { border-right: none; animation: none; }
 
         .status-header {
+          font-family: 'Orbitron', 'Malgun Gothic', sans-serif;
           font-size: 0.75rem;
           letter-spacing: 4px;
           margin-bottom: 10px;
