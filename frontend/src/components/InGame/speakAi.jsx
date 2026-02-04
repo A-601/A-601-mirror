@@ -124,10 +124,10 @@ export default function SpeakAi() {
           transform: "translate(-50%, -50%)",
           width: "120%",
           height: "auto",
-          opacity: 0.55, // 은은하게 깔리도록 투명도 조절
+          opacity: 0.15,
           pointerEvents: "none",
           zIndex: 0,
-          filter: "grayscale(1) contrast(1.2)", // 분위기에 맞춰 흑백/대비 조절
+          filter: "grayscale(1) contrast(1.2) blur(2px)",
           animation: "spinRight 20s linear infinite",
         }}
       />
