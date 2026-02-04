@@ -120,7 +120,7 @@ public class GamePhaseService {
             duration = 20000;
         } else if (RoomPhases.JUDGMENT.equals(state.getPhase())) { // 밤 시간 설정
             nextPhase = RoomPhases.NIGHT;
-            duration = 60000;
+            duration = 30000;
         } else if (RoomPhases.NIGHT.equals(state.getPhase())) { // NIGHT 종료 -> ALIENKILL 짧은 페이즈
             nextPhase = RoomPhases.ALIENKILL;
             duration = 6000; // 10초
@@ -137,7 +137,7 @@ public class GamePhaseService {
         // [BACKEND FIX] DEFENSE 페이즈 시작 시 프론트엔드 자동 제출 완료 대기 버퍼
         long internalDuration = duration;
         if (nextPhase == RoomPhases.DEFENSE) {
-            internalDuration = 25000; // 내부: 25초, 클라이언트 표시: 20초
+            internalDuration = duration + 5000; // 내부: 25초, 클라이언트 표시: 20초
         }
 
         GamePhaseData newState = GamePhaseData.builder()
@@ -266,13 +266,9 @@ public class GamePhaseService {
         long sentDuration = state.getDuration();
         long sentTimerEnd = state.getTimerEnd();
 
-        // [BACKEND FIX] DEFENSE 페이즈 클라이언트 타이머 조정
-        // 백엔드 내부: 25초 대기 (프론트 자동 제출 + 네트워크 지연 고려)
-        // 클라이언트 표시: 20초 (사용자에게 보이는 변론 제출 시간)
-        // 조정 방법: duration과 timerEnd에서 각각 5초(buffer)를 차감하여 전송
-        // 결과: 사용자는 20초 타이머를 보지만, 백엔드는 25초까지 제출을 받음
-        if (RoomPhases.DEFENSE.equals(state.getPhase()) && state.getDuration() > 20000) {
-            long buffer = 5000; // 프론트 자동 제출 완료 대기 버퍼
+
+        if (RoomPhases.DEFENSE.equals(state.getPhase()) && state.getDuration() > 30000) {
+            long buffer = 5000; 
             sentDuration = state.getDuration() - buffer; // 25000 - 5000 = 20000
             sentTimerEnd = state.getTimerEnd() - buffer; // 타이머 종료 시각도 5초 앞당김
             log.debug("Broadcast adjusted duration for client - origin: {}, sent: {}", state.getDuration(),
