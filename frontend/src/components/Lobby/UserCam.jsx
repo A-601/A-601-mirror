@@ -378,298 +378,588 @@ const UserCam = memo(
     const isNight = theme === "night" || theme === "purple";
 
     return (
-      <Card
-        className={cx(
-          "font-ui",
-          !disableCursor && "cursor-target",
-          styles.root,
-          disableCursor && styles.disabled,
-          isReady && styles.ready,
-          isSelected && styles.selected,
-          isSecurityPicked && styles.securityPicked,
-          !disableCursor && isPressed && styles.pressed,
-          isSpeaking && styles.speaking,
+      <>
+        {/* ✅✅✅ (추가) SYSTEM_ENGINEER / ALIEN 상태 애니메이션 키프레임 (UI만) */}
+        <style>{`
+          /* SYSTEM_ENGINEER */
+          @keyframes seShieldPulse {
+            0%   { transform: scale(0.98); opacity: 0.55; }
+            50%  { transform: scale(1.04); opacity: 0.85; }
+            100% { transform: scale(0.98); opacity: 0.55; }
+          }
+          @keyframes seShieldSweep {
+            0%   { transform: translateX(-120%) skewX(-18deg); opacity: 0.0; }
+            20%  { opacity: 0.20; }
+            50%  { opacity: 0.14; }
+            100% { transform: translateX(120%) skewX(-18deg); opacity: 0.0; }
+          }
 
-          // ✅✅✅ ALIEN PICK (red)
-          finalPending && styles.alienPicked,
-          finalConfirmed && styles.alienPickedConfirmed,
+          /* ALIEN 1st pick (pending) */
+          @keyframes alienTargetPulse {
+            0%   { transform: scale(0.985); opacity: 0.35; }
+            50%  { transform: scale(1.03); opacity: 0.70; }
+            100% { transform: scale(0.985); opacity: 0.35; }
+          }
+          @keyframes alienScan {
+            0%   { transform: translateY(-120%); opacity: 0.0; }
+            15%  { opacity: 0.25; }
+            50%  { opacity: 0.20; }
+            100% { transform: translateY(120%); opacity: 0.0; }
+          }
 
-          isAllyAlien && styles.allyAlien,
-        )}
-        styles={{
-          body: {
-            padding: 0,
-            height: "100%",
+          /* ALIEN 2nd pick (confirmed) */
+          @keyframes alienConfirmFlicker {
+            0%, 100% { opacity: 0.55; }
+            10% { opacity: 0.85; }
+            20% { opacity: 0.40; }
+            35% { opacity: 0.95; }
+            55% { opacity: 0.50; }
+            70% { opacity: 0.90; }
+          }
+        `}</style>
 
-            // ✅✅ (반응형/shrink 체인)
-            minHeight: 0,
-            minWidth: 0,
+        <Card
+          className={cx(
+            "font-ui",
+            !disableCursor && "cursor-target",
+            styles.root,
+            disableCursor && styles.disabled,
+            isReady && styles.ready,
+            isSelected && styles.selected,
+            isSecurityPicked && styles.securityPicked,
+            !disableCursor && isPressed && styles.pressed,
+            isSpeaking && styles.speaking,
 
-            display: "flex",
-            flexDirection: "column",
-            fontFamily: uiFont,
-          },
-        }}
-        onClick={handleClick}
-        hoverable={!disableCursor}
-      >
-        {/* ✅ 미디어 영역: shrink 허용 */}
-        <div
-          style={{
-            flex: "1 1 auto",
-            minHeight: 0,
-            minWidth: 0,
+            // ✅✅✅ ALIEN PICK (red)
+            finalPending && styles.alienPicked,
+            finalConfirmed && styles.alienPickedConfirmed,
 
-            position: "relative",
-            overflow: "hidden",
-            background: isMorning
-              ? "linear-gradient(135deg, rgba(255,255,255,0.90) 0%, rgba(255,243,225,0.78) 100%)"
-              : isNight
-                ? "linear-gradient(135deg, rgba(6,5,10,0.96) 0%, rgba(16,8,22,0.94) 60%, rgba(6,5,10,0.98) 100%)"
-                : "linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)",
+            isAllyAlien && styles.allyAlien,
+          )}
+          styles={{
+            body: {
+              padding: 0,
+              height: "100%",
+
+              // ✅✅ (반응형/shrink 체인)
+              minHeight: 0,
+              minWidth: 0,
+
+              display: "flex",
+              flexDirection: "column",
+              fontFamily: uiFont,
+            },
           }}
+          onClick={handleClick}
+          hoverable={!disableCursor}
         >
-          {/* ✅✅ 사망자 타일: dead 이미지로 교체 */}
-          {isDead && deadSlotSrc && (
-            <img
-              src={deadSlotSrc}
-              alt="dead-slot"
-              style={{
-                position: "absolute",
-                inset: 0,
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                zIndex: 8,
-              }}
-            />
-          )}
+          {/* ✅ 미디어 영역: shrink 허용 */}
+          <div
+            style={{
+              flex: "1 1 auto",
+              minHeight: 0,
+              minWidth: 0,
 
-          {/* ✅ CCTV 결과 */}
-          {!isDead && showCctvResult && cctvResultSrc && (
-            <img
-              src={cctvResultSrc}
-              alt="cctv-result"
-              style={{
-                position: "absolute",
-                inset: 0,
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                zIndex: 5,
-              }}
-            />
-          )}
+              position: "relative",
+              overflow: "hidden",
+              background: isMorning
+                ? "linear-gradient(135deg, rgba(255,255,255,0.90) 0%, rgba(255,243,225,0.78) 100%)"
+                : isNight
+                  ? "linear-gradient(135deg, rgba(6,5,10,0.96) 0%, rgba(16,8,22,0.94) 60%, rgba(6,5,10,0.98) 100%)"
+                  : "linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%)",
+            }}
+          >
+            {/* =====================================================
+               ✅✅✅ ALIEN 1회 선택(=finalPending) / 2회 확정(=finalConfirmed)
+               - 기존 로직/암전 유지, "표시"만 강화
+               ===================================================== */}
+            {!isDead && !showCctvResult && finalPending && !finalConfirmed && (
+              <>
+                {/* 타겟 펄스 */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    zIndex: 16,
+                    pointerEvents: "none",
+                    background:
+                      "radial-gradient(circle at 50% 45%, rgba(255,28,28,0.28) 0%, rgba(255,28,28,0.14) 38%, rgba(0,0,0,0.00) 72%)",
+                    animation: "alienTargetPulse 1.05s ease-in-out infinite",
+                    mixBlendMode: "screen",
+                  }}
+                />
+                {/* 스캔 라인(세로) */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    zIndex: 17,
+                    pointerEvents: "none",
+                    background:
+                      "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(255,80,80,0.10) 45%, rgba(255,120,120,0.22) 50%, rgba(255,80,80,0.10) 55%, rgba(0,0,0,0) 100%)",
+                    animation: "alienScan 1.35s linear infinite",
+                  }}
+                />
+                {/* 배지: TARGET */}
+                <div
+                  style={{
+                    position: "absolute",
+                    left: 10,
+                    top: 10,
+                    zIndex: 41,
+                    pointerEvents: "none",
+                    padding: "6px 10px",
+                    borderRadius: 999,
+                    background:
+                      "linear-gradient(135deg, rgba(255,28,28,0.92) 0%, rgba(130,0,0,0.78) 60%, rgba(0,0,0,0.55) 100%)",
+                    border: "1px solid rgba(255,255,255,0.20)",
+                    boxShadow:
+                      "0 10px 18px rgba(0,0,0,0.35), 0 0 22px rgba(255,28,28,0.35)",
+                    backdropFilter: "blur(6px)",
+                    fontFamily: uiFont,
+                  }}
+                >
+                  <span
+                    style={{
+                      color: "#fff",
+                      fontWeight: 900,
+                      fontSize: 12,
+                      letterSpacing: 1.2,
+                      textTransform: "uppercase",
+                      textShadow: "0 0 10px rgba(255,120,120,0.25)",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    🎯 TARGET
+                  </span>
+                </div>
+              </>
+            )}
 
-          {/* ✅ 살아있을 때만 비디오 */}
-          {!isDead && !showCctvResult && !isVideoMuted && (
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted={isLocal}
-              style={{
-                position: "absolute",
-                inset: 0,
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                backgroundColor: "#000",
-                transform: "scaleX(-1)",
-              }}
-            />
-          )}
+            {/* ✅✅✅ SYSTEM_ENGINEER 선택 타일 표시 (기존 그대로) */}
+            {!isDead && !showCctvResult && isSecurityPicked && (
+              <>
+                {/* 보호막(은은한 블루 톤) */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    zIndex: 18,
+                    pointerEvents: "none",
+                    background:
+                      "radial-gradient(circle at 50% 45%, rgba(0,110,255,0.34) 0%, rgba(0,110,255,0.16) 38%, rgba(0,0,0,0.00) 70%)",
+                    animation: "seShieldPulse 1.35s ease-in-out infinite",
+                    mixBlendMode: "screen",
+                  }}
+                />
 
-          {/* ✅ 살아있을 때만 프로필(비디오 꺼짐) */}
-          {!isDead && !showCctvResult && isVideoMuted && (
-            <div
-              style={{
-                position: "absolute",
-                inset: 0,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                background: isMorning
-                  ? "radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,245,225,0.88) 70%)"
-                  : isNight
-                    ? "radial-gradient(circle, rgba(20,8,30,0.95) 0%, rgba(0,0,0,0.98) 75%)"
-                    : "radial-gradient(circle, #1a1a2e 0%, #000 100%)",
-              }}
-            >
+                {/* 스윕 라인 */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    zIndex: 19,
+                    pointerEvents: "none",
+                    background:
+                      "linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(160,210,255,0.10) 45%, rgba(200,240,255,0.22) 50%, rgba(160,210,255,0.10) 55%, rgba(0,0,0,0) 100%)",
+                    animation: "seShieldSweep 1.6s linear infinite",
+                  }}
+                />
+
+                {/* 배지: '보호 대상' */}
+                <div
+                  style={{
+                    position: "absolute",
+                    left: 10,
+                    bottom: 10,
+                    zIndex: 41,
+                    pointerEvents: "none",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "8px 10px",
+                    borderRadius: 10,
+                    background:
+                      "linear-gradient(135deg, rgba(0,110,255,0.92) 0%, rgba(0,60,160,0.88) 60%, rgba(0,0,0,0.70) 100%)",
+                    border: "1px solid rgba(255,255,255,0.22)",
+                    boxShadow:
+                      "0 10px 20px rgba(0,0,0,0.35), 0 0 26px rgba(0,110,255,0.45)",
+                    backdropFilter: "blur(6px)",
+                    fontFamily: uiFont,
+                  }}
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 18,
+                      height: 18,
+                      borderRadius: 999,
+                      background:
+                        "radial-gradient(circle at 30% 30%, rgba(255,255,255,0.95) 0%, rgba(180,220,255,0.85) 35%, rgba(0,110,255,0.65) 100%)",
+                      boxShadow: "0 0 14px rgba(200,240,255,0.65)",
+                      display: "inline-block",
+                    }}
+                  />
+                  <span
+                    style={{
+                      color: "#fff",
+                      fontWeight: 900,
+                      fontSize: 12,
+                      letterSpacing: 0.4,
+                      textShadow: "0 0 10px rgba(200,240,255,0.35)",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    🛡️ 보호 대상
+                  </span>
+                </div>
+
+                {/* 상단 중앙: 'SAVED' 느낌 (짧게) */}
+                <div
+                  style={{
+                    position: "absolute",
+                    top: 10,
+                    left: "50%",
+                    transform: "translateX(-50%)",
+                    zIndex: 41,
+                    pointerEvents: "none",
+                    padding: "6px 10px",
+                    borderRadius: 999,
+                    background: "rgba(0,0,0,0.45)",
+                    border: "1px solid rgba(0,110,255,0.35)",
+                    boxShadow: "0 0 22px rgba(0,110,255,0.35)",
+                    fontFamily: uiFont,
+                  }}
+                >
+                  <span
+                    style={{
+                      color: "rgba(235,248,255,0.95)",
+                      fontSize: 11,
+                      fontWeight: 900,
+                      letterSpacing: 1.2,
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    PROTECTED
+                  </span>
+                </div>
+              </>
+            )}
+
+            {/* ✅✅ 사망자 타일: dead 이미지로 교체 */}
+            {isDead && deadSlotSrc && (
               <img
-                src={profileImageSrc}
-                alt="profile"
-                className={styles.profileRing}
+                src={deadSlotSrc}
+                alt="dead-slot"
                 style={{
-                  width: 110,
-                  height: 110,
-                  borderRadius: "50%",
+                  position: "absolute",
+                  inset: 0,
+                  width: "100%",
+                  height: "100%",
                   objectFit: "cover",
+                  zIndex: 8,
                 }}
               />
-            </div>
-          )}
+            )}
 
-          {/* ✅✅✅ 2번 클릭(confirmed=true) => 해당 타일 화면 암전 */}
-          {!isDead && !showCctvResult && finalConfirmed && (
-            <div
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                inset: 0,
-                background: "rgba(0,0,0,0.88)",
-                zIndex: 30,
-              }}
-            />
-          )}
+            {/* ✅ CCTV 결과 */}
+            {!isDead && showCctvResult && cctvResultSrc && (
+              <img
+                src={cctvResultSrc}
+                alt="cctv-result"
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  zIndex: 5,
+                }}
+              />
+            )}
 
-          {/* ✅ 아이콘/뱃지류는 dead면 숨김 */}
-          {!isDead && !showCctvResult && (
-            <div
-              style={{
-                position: "absolute",
-                top: 8,
-                right: 8,
-                background: isVideoMuted
-                  ? "rgba(255, 0, 0, 0.8)"
-                  : "rgba(0, 255, 0, 0.8)",
-                borderRadius: 4,
-                padding: "4px 6px",
-                display: "flex",
-                alignItems: "center",
-                zIndex: 40,
-              }}
-            >
-              {isVideoMuted ? (
-                <VideoOff size={14} color="#fff" />
-              ) : (
-                <Video size={14} color="#fff" />
-              )}
-            </div>
-          )}
+            {/* ✅ 살아있을 때만 비디오 */}
+            {!isDead && !showCctvResult && !isVideoMuted && (
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted={isLocal}
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  backgroundColor: "#000",
+                  transform: "scaleX(-1)",
+                }}
+              />
+            )}
 
-          {!isDead && isLocal && (
-            <div
-              style={{
-                position: "absolute",
-                top: 8,
-                left: 8,
-                background: "rgba(0, 191, 255, 0.8)",
-                borderRadius: 4,
-                padding: "4px 8px",
-                fontSize: 12,
-                color: "#fff",
-                fontWeight: "bold",
-                zIndex: 40,
-                fontFamily: uiFont,
-              }}
-            >
-              ME
-            </div>
-          )}
+            {/* ✅ 살아있을 때만 프로필(비디오 꺼짐) */}
+            {!isDead && !showCctvResult && isVideoMuted && (
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: isMorning
+                    ? "radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,245,225,0.88) 70%)"
+                    : isNight
+                      ? "radial-gradient(circle, rgba(20,8,30,0.95) 0%, rgba(0,0,0,0.98) 75%)"
+                      : "radial-gradient(circle, #1a1a2e 0%, #000 100%)",
+                }}
+              >
+                <img
+                  src={profileImageSrc}
+                  alt="profile"
+                  className={styles.profileRing}
+                  style={{
+                    width: 110,
+                    height: 110,
+                    borderRadius: "50%",
+                    objectFit: "cover",
+                  }}
+                />
+              </div>
+            )}
 
-          {!isDead && isReady && (
-            <div
-              style={{
-                position: "absolute",
-                top: 8,
-                left: isLocal ? 40 : 8,
-                background: "linear-gradient(135deg, #a855f7 0%, #7c3aed 100%)",
-                borderRadius: 4,
-                padding: "4px 8px",
-                fontSize: 11,
-                color: "#fff",
-                fontWeight: "bold",
-                zIndex: 40,
-                boxShadow: "0 2px 8px rgba(168, 85, 247, 0.5)",
-                letterSpacing: 0.6,
-                fontFamily: uiFont,
-              }}
-            >
-              READY
-            </div>
-          )}
+            {/* ✅✅✅ 2번 클릭(confirmed=true) => 해당 타일 화면 암전 (기존 유지) */}
+            {!isDead && !showCctvResult && finalConfirmed && (
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  background: "rgba(0,0,0,0.88)",
+                  zIndex: 30,
+                }}
+              />
+            )}
 
-          {!isDead && isAllyAlien && !showCctvResult && (
-            <div
-              style={{
-                position: "absolute",
-                bottom: 10,
-                right: 10,
-                background: "rgba(0, 191, 255, 0.88)",
-                border: "1px solid rgba(255,255,255,0.25)",
-                borderRadius: 8,
-                padding: "4px 8px",
-                color: "#fff",
-                fontSize: 11,
-                fontWeight: 900,
-                zIndex: 40,
-                boxShadow: "0 6px 16px rgba(0,191,255,0.25)",
-                letterSpacing: 0.2,
-                fontFamily: uiFont,
-              }}
-            >
-              ALLY
-            </div>
-          )}
+            {/* ✅✅✅ (추가) confirmed 상태를 더 확실하게: 경고 스트라이프 + 배지 */}
+            {!isDead && !showCctvResult && finalConfirmed && (
+              <>
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    zIndex: 31,
+                    pointerEvents: "none",
+                    background:
+                      "repeating-linear-gradient(135deg, rgba(255,28,28,0.22) 0 10px, rgba(0,0,0,0) 10px 22px)",
+                    animation: "alienConfirmFlicker 1.1s ease-in-out infinite",
+                    mixBlendMode: "screen",
+                  }}
+                />
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "50%",
+                    left: "50%",
+                    transform: "translate(-50%, -50%)",
+                    zIndex: 60,
+                    pointerEvents: "none",
+                    padding: "10px 16px",
+                    borderRadius: 12,
+                    background:
+                      "linear-gradient(135deg, rgba(255,28,28,0.92) 0%, rgba(90,0,0,0.78) 60%, rgba(0,0,0,0.85) 100%)",
+                    border: "1px solid rgba(255,255,255,0.18)",
+                    boxShadow:
+                      "0 18px 36px rgba(0,0,0,0.55), 0 0 42px rgba(255,28,28,0.45)",
+                    backdropFilter: "blur(8px)",
+                    fontFamily: uiFont,
+                    textAlign: "center",
+                  }}
+                >
+                  <div
+                    style={{
+                      color: "#fff",
+                      fontWeight: 1000,
+                      fontSize: 18,
+                      letterSpacing: 1.4,
+                      textTransform: "uppercase",
+                      textShadow: "0 0 14px rgba(255,120,120,0.25)",
+                      lineHeight: 1.1,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    ☠ CONFIRMED
+                  </div>
+                  <div
+                    style={{
+                      marginTop: 4,
+                      color: "rgba(255,255,255,0.92)",
+                      fontWeight: 900,
+                      fontSize: 11,
+                      letterSpacing: 0.6,
+                      whiteSpace: "nowrap",
+                      opacity: 0.9,
+                    }}
+                  >
+                    ELIMINATION LOCKED
+                  </div>
+                </div>
+              </>
+            )}
 
-          {disableCursor && !isDead && (
-            <div
-              style={{
-                position: "absolute",
-                bottom: 10,
-                left: 10,
-                background: "rgba(0,0,0,0.55)",
-                border: isNight
-                  ? "1px solid rgba(168,85,247,0.30)"
-                  : "1px solid var(--color-red-dim)",
-                borderRadius: 6,
-                padding: "4px 8px",
-                color: "#fff",
-                fontSize: 11,
-                zIndex: 40,
-                letterSpacing: 0.4,
-                fontFamily: uiFont,
-              }}
-            >
-              LOCKED
-            </div>
-          )}
-        </div>
+            {/* ✅ 아이콘/뱃지류는 dead면 숨김 */}
+            {!isDead && !showCctvResult && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: 8,
+                  right: 8,
+                  background: isVideoMuted
+                    ? "rgba(255, 0, 0, 0.8)"
+                    : "rgba(0, 255, 0, 0.8)",
+                  borderRadius: 4,
+                  padding: "4px 6px",
+                  display: "flex",
+                  alignItems: "center",
+                  zIndex: 40,
+                }}
+              >
+                {isVideoMuted ? (
+                  <VideoOff size={14} color="#fff" />
+                ) : (
+                  <Video size={14} color="#fff" />
+                )}
+              </div>
+            )}
 
-        {/* ✅ bottom bar: shrink 금지 + ellipsis */}
-        <div
-          className={styles.bottomBar}
-          style={{
-            flex: "0 0 auto",
-            padding: "8px 12px",
-            background: isMorning
-              ? "rgba(255,255,255,0.72)"
-              : isNight
-                ? "rgba(0,0,0,0.55)"
-                : "rgba(0, 0, 0, 0.5)",
-            fontFamily: uiFont,
-          }}
-        >
-          <span
+            {!isDead && isLocal && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: 8,
+                  left: 8,
+                  background: "rgba(0, 191, 255, 0.8)",
+                  borderRadius: 4,
+                  padding: "4px 8px",
+                  fontSize: 12,
+                  color: "#fff",
+                  fontWeight: "bold",
+                  zIndex: 40,
+                  fontFamily: uiFont,
+                }}
+              >
+                ME
+              </div>
+            )}
+
+            {!isDead && isReady && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: 8,
+                  left: isLocal ? 40 : 8,
+                  background:
+                    "linear-gradient(135deg, #a855f7 0%, #7c3aed 100%)",
+                  borderRadius: 4,
+                  padding: "4px 8px",
+                  fontSize: 11,
+                  color: "#fff",
+                  fontWeight: "bold",
+                  zIndex: 40,
+                  boxShadow: "0 2px 8px rgba(168, 85, 247, 0.5)",
+                  letterSpacing: 0.6,
+                  fontFamily: uiFont,
+                }}
+              >
+                READY
+              </div>
+            )}
+
+            {!isDead && isAllyAlien && !showCctvResult && (
+              <div
+                style={{
+                  position: "absolute",
+                  bottom: 10,
+                  right: 10,
+                  background: "rgba(0, 191, 255, 0.88)",
+                  border: "1px solid rgba(255,255,255,0.25)",
+                  borderRadius: 8,
+                  padding: "4px 8px",
+                  color: "#fff",
+                  fontSize: 11,
+                  fontWeight: 900,
+                  zIndex: 40,
+                  boxShadow: "0 6px 16px rgba(0,191,255,0.25)",
+                  letterSpacing: 0.2,
+                  fontFamily: uiFont,
+                }}
+              >
+                ALLY
+              </div>
+            )}
+
+            {disableCursor && !isDead && (
+              <div
+                style={{
+                  position: "absolute",
+                  bottom: 10,
+                  left: 10,
+                  background: "rgba(0,0,0,0.55)",
+                  border: isNight
+                    ? "1px solid rgba(168,85,247,0.30)"
+                    : "1px solid var(--color-red-dim)",
+                  borderRadius: 6,
+                  padding: "4px 8px",
+                  color: "#fff",
+                  fontSize: 11,
+                  zIndex: 40,
+                  letterSpacing: 0.4,
+                  fontFamily: uiFont,
+                }}
+              >
+                LOCKED
+              </div>
+            )}
+          </div>
+
+          {/* ✅ bottom bar: shrink 금지 + ellipsis */}
+          <div
+            className={styles.bottomBar}
             style={{
-              color: isMorning ? "#1b1b1b" : isNight ? "#f5e9ff" : "#fff",
-              fontSize: 14,
-              fontWeight: 800,
-              letterSpacing: 0.2,
-
-              // ✅ 텍스트가 레이아웃 밀지 않도록
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              display: "block",
+              flex: "0 0 auto",
+              padding: "8px 12px",
+              background: isMorning
+                ? "rgba(255,255,255,0.72)"
+                : isNight
+                  ? "rgba(0,0,0,0.55)"
+                  : "rgba(0, 0, 0, 0.5)",
+              fontFamily: uiFont,
             }}
-            title={nickname}
           >
-            {nickname}
-          </span>
-        </div>
-      </Card>
+            <span
+              style={{
+                color: isMorning ? "#1b1b1b" : isNight ? "#f5e9ff" : "#fff",
+                fontSize: 14,
+                fontWeight: 800,
+                letterSpacing: 0.2,
+
+                // ✅ 텍스트가 레이아웃 밀지 않도록
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                display: "block",
+              }}
+              title={nickname}
+            >
+              {nickname}
+            </span>
+          </div>
+        </Card>
+      </>
     );
   },
 );
