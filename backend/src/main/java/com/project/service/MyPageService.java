@@ -41,7 +41,8 @@ public class MyPageService {
         return GetMyInfoResponse.builder()
                 .profile_image_id(profileImgId)
                 .nickname(user.getNickname())
-                .total_games(stats.getTotalGames())
+                .total_games(stats.getHumanWinCount() + stats.getAlienWinCount()) // [Modified] Total Game -> Total Wins
+                                                                                  // (Sum of wins)
                 .wins_human(stats.getHumanWinCount())
                 .wins_alien(stats.getAlienWinCount())
                 .build();
