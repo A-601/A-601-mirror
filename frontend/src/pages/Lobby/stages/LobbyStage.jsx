@@ -15,6 +15,8 @@ import { lobbyService } from "../../../api/services/lobby.service";
 import { lobbyManager } from "../../../hooks/lobby/lobbyManager";
 import { useAppStore, useRoomStore } from "../../../store";
 
+import RuleModal from "../../../components/modal/ruleModal";
+
 const toStr = (v) => String(v ?? "").trim();
 
 const getSessionUserId = () =>
@@ -95,6 +97,11 @@ export default function LobbyStage({ roomId }) {
 
   const [selectedUserId, setSelectedUserId] = useState(null);
   const [isEditRoomModalOpen, setIsEditRoomModalOpen] = useState(false);
+
+  const [isRuleOpen, setIsRuleOpen] = useState(false);
+
+  const openRule = useCallback(() => setIsRuleOpen(true), []);
+  const closeRule = useCallback(() => setIsRuleOpen(false), []);
 
   const myInfo = useMemo(() => {
     const me = toStr(myUserIdResolved);
@@ -584,6 +591,13 @@ export default function LobbyStage({ roomId }) {
                     <button
                       type="button"
                       className="lobby-mini-btn danger"
+                      onClick={openRule}
+                    >
+                      RULE
+                    </button>
+                    <button
+                      type="button"
+                      className="lobby-mini-btn danger"
                       onClick={handleOpenDeviceSetting}
                     >
                       DEVICE
@@ -662,6 +676,8 @@ export default function LobbyStage({ roomId }) {
           initialIsPrivate={initialIsPrivate}
           initialPin={initialPin}
         />
+
+        <RuleModal isOpen={isRuleOpen} onClose={closeRule} theme="red" />
       </div>
     </>
   );
