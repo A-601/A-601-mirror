@@ -111,7 +111,7 @@ public class GamePhaseService {
 
         if (RoomPhases.DAY.equals(state.getPhase())) { // 변론 시간
             nextPhase = RoomPhases.DEFENSE;
-            duration = 20000;
+            duration = 30000;
         } else if (RoomPhases.DEFENSE.equals(state.getPhase())) {
             // DEFENSE → JUDGMENT: AI 판결 처리 시간
             // - DEFENSE 페이즈 종료 후 AI 서버가 판결을 완료하고 결과를 브로드캐스트할 시간 확보
@@ -494,7 +494,7 @@ public class GamePhaseService {
 
             // 2. 타이머 종료
             endGamePhase(roomId);
-            
+
             // 3. Redis 플레이어 상태 초기화 및 게임 준비 상태로 변경
             resetGameForNextRound(roomId, players);
 
@@ -645,6 +645,5 @@ public class GamePhaseService {
                             .build());
         }
     }
-
 
 }
