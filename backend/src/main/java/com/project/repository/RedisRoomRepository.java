@@ -121,6 +121,10 @@ public class RedisRoomRepository {
                 ));
     }
 
+    public void deleteActions(String roomId, int turn) {
+        redisTemplate.delete(getKeyRoomActions(roomId, turn));
+    }
+
     // --- Game Logs (List: RoomLog) ---
     public void addLog(String roomId, RoomLog log) {
         redisTemplate.opsForList().rightPush(getKeyRoomLogs(roomId), log);
