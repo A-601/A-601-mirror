@@ -38,11 +38,6 @@ export default function NightStage() {
       .toUpperCase();
   }, [myRole]);
 
-  const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
-    currentUserId: myIdentity || "unknown",
-    canReceive: roleType === "ALIEN",
-  });
-
   const deadUserIds = useAppStore((s) => s.deadUserIds);
   const isMeDead = useMemo(() => {
     const me = String(myUserId ?? "").trim();
@@ -50,6 +45,11 @@ export default function NightStage() {
     return (deadUserIds || []).includes(me);
   }, [myUserId, deadUserIds]);
 
+  const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
+    currentUserId: myIdentity || "unknown",
+    canReceive: roleType === "ALIEN" || Boolean(isMeDead),
+  });
+  
   const sendMessageSafe = useCallback(
     (...args) => {
       if (isMeDead) return false;
