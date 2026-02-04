@@ -1,5 +1,5 @@
 // src/pages/Lobby/stages/NightStage.jsx
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import RollModal from "../../../components/InGame/roll";
 import Timer from "../../../components/InGame/Timer";
@@ -38,17 +38,17 @@ export default function NightStage() {
       .toUpperCase();
   }, [myRole]);
 
-  const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
-    currentUserId: myIdentity || "unknown",
-    canReceive: roleType === "ALIEN",
-  });
-
   const deadUserIds = useAppStore((s) => s.deadUserIds);
   const isMeDead = useMemo(() => {
     const me = String(myUserId ?? "").trim();
     if (!me) return false;
     return (deadUserIds || []).includes(me);
   }, [myUserId, deadUserIds]);
+
+  const { messages: lkMessages, send: sendMessage } = useLiveKitChat({
+    currentUserId: myIdentity || "unknown",
+    canReceive: roleType === "ALIEN" || Boolean(isMeDead),
+  });
 
   const sendMessageSafe = useCallback(
     (...args) => {
@@ -78,6 +78,7 @@ export default function NightStage() {
   const [introVisible, setIntroVisible] = useState(true);
 
   useEffect(() => {
+    // night 진입할 때마다 3초 안내(밝은 화면에서)
     if (currentStage !== "night") return;
 
     setIntroVisible(true);
@@ -87,6 +88,7 @@ export default function NightStage() {
 
   const [alienPickedIdentity, setAlienPickedIdentity] = useState(null);
   const [alienPickedUserId, setAlienPickedUserId] = useState(null);
+
   const [alienPickByUser, setAlienPickByUser] = useState({});
 
   const [hasUsedCctv, setHasUsedCctv] = useState(false);
@@ -179,24 +181,17 @@ export default function NightStage() {
 
   const phaseSeconds = useAppStore((s) => s.phaseSeconds);
 
-  // ✅ 타이머 남은 초 추적 (오버레이 표시용)
+  // ✅✅✅ (추가) 타이머 남은 초 추적 (오버레이 표시용)
   const [remainSec, setRemainSec] = useState(phaseSeconds);
+
   useEffect(() => {
     setRemainSec(phaseSeconds);
   }, [phaseSeconds]);
 
-  // ✅ 10초 남으면 안내 오버레이
+  // ✅✅✅ (추가) 10초 남으면 안내 오버레이
   const showNightEndSoon = remainSec > 0 && remainSec <= 10;
 
-  // ✅✅✅ (추가) 현재 방 인원수 (6/8 구분용)
-  const maxPlayers = Number(roomInfo?.maxUsers ?? 6);
-
-  const isAlien8p = useMemo(
-    () => roleType === "ALIEN" && maxPlayers >= 8,
-    [roleType, maxPlayers],
-  );
-
-  // ✅ 역할별 안내 텍스트
+  // ✅✅✅ 역할별 안내 텍스트
   const roleOverlayConfig = useMemo(
     () => ({
       HUMAN: {
@@ -210,12 +205,7 @@ export default function NightStage() {
         shadow: "shadow-[0_0_44px_rgba(168,85,247,0.35)]",
       },
       ALIEN: {
-        // ✅✅✅ 6인 / 8인 분기
-        text:
-          maxPlayers >= 8
-            ? `잡아먹을 사람을 고르세요
-(같은 사람을 골라야 잡아먹을수 있습니다.)`
-            : "잡아먹을 사람을 고르세요",
+        text: "잡아먹을 사람을 고르세요",
         borderColor: "border-purple-500",
         shadow: "shadow-[0_0_44px_rgba(168,85,247,0.55)]",
       },
@@ -230,26 +220,14 @@ export default function NightStage() {
         shadow: "shadow-[0_0_44px_rgba(99,102,241,0.45)]",
       },
     }),
-    [maxPlayers],
+    [],
   );
 
-  // ✅✅✅ 죽음 우선 안내 오버레이
-  const overlay = useMemo(() => {
-    if (isMeDead) {
-      return {
-        text: "죽은자는 관전만 가능합니다.",
-        borderColor: "border-neutral-300",
-        shadow: "shadow-[0_0_44px_rgba(255,255,255,0.20)]",
-      };
-    }
-    return (
-      roleOverlayConfig[roleType] ?? {
-        text: "곧 밤이 찾아옵니다.",
-        borderColor: "border-purple-300",
-        shadow: "shadow-[0_0_44px_rgba(168,85,247,0.35)]",
-      }
-    );
-  }, [isMeDead, roleOverlayConfig, roleType]);
+  const overlay = roleOverlayConfig[roleType] ?? {
+    text: "곧 밤이 찾아옵니다.",
+    borderColor: "border-purple-300",
+    shadow: "shadow-[0_0_44px_rgba(168,85,247,0.35)]",
+  };
 
   const isInteractionLocked = useMemo(() => {
     if (isMeDead) return true;
@@ -265,12 +243,16 @@ export default function NightStage() {
 
   const shouldEnableTargetCursor = useMemo(() => {
     if (isInteractionLockedFinal) return false;
-    if (introVisible) return false; // ✅ 인트로 3초 동안은 커서 OFF
+
+    // ✅ 인트로 3초 동안은 커서도 굳이 안 켜는 게 UX 깔끔함
+    if (introVisible) return false;
+
     return ["ALIEN", "SYSTEM_ENGINEER", "VIDEO_ENGINEER"].includes(roleType);
   }, [roleType, isInteractionLockedFinal, introVisible]);
 
   const handleSelectUser = useCallback(
     (pOrId) => {
+      // ✅ 인트로 동안은 상호작용 잠깐 막기(원하는 흐름에 맞게)
       if (introVisible) return;
       if (isInteractionLockedFinal) return;
 
@@ -331,117 +313,46 @@ export default function NightStage() {
     return v || null;
   }, [roleType, selectedUserId]);
 
-  const roomTitle = String(roomInfo?.title ?? "ROOM").trim() || "ROOM";
+  const roomTitle = String(roomInfo?.title ?? "ROOM").trim();
   const currentUsers = Number(roomInfo?.currentUsers ?? 0);
   const maxUsers = Number(roomInfo?.maxUsers ?? 6);
-
-  /* =========================================================
-     ✅ MorningStage와 동일한 “고정 캔버스 + 스케일” 반응형
-     ========================================================= */
-  const BASE_W = 1280;
-  const BASE_H = 760;
-  const FIXED_PADDING = 30;
-  const MIN_SCALE = 0.6;
-
-  const stageRef = useRef(null);
-  const [scale, setScale] = useState(1);
-
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
-
-    const ro = new ResizeObserver((entries) => {
-      const cr = entries[0]?.contentRect;
-      if (!cr) return;
-
-      const w = cr.width;
-      const h = cr.height;
-
-      const availW = Math.max(0, w - FIXED_PADDING * 2);
-      const availH = Math.max(0, h - FIXED_PADDING * 2);
-
-      const sByH = availH / BASE_H;
-      const sByW = availW / BASE_W;
-
-      const raw = Math.min(sByH, sByW, 1);
-      const next = Math.max(raw, MIN_SCALE);
-
-      setScale((prev) => (Math.abs(prev - next) < 0.001 ? prev : next));
-    });
-
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   return (
     <>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&family=Noto+Sans+KR:wght@400;700&family=Share+Tech+Mono&display=swap');
 
-        .night-stage-viewport {
+        /* ===== 원본 스타일 그대로 ===== */
+        .lobby-terminal-root {
           width: 100%;
           height: 100%;
-          min-height: 0;
-          box-sizing: border-box;
-
-          display: flex;
-          justify-content: center;
-          align-items: center;
-
-          padding: ${FIXED_PADDING}px;
-          overflow: visible;
-        }
-
-        .night-stage-sizer {
-          width: calc(${BASE_W}px * var(--night-scale, 1));
-          height: calc(${BASE_H}px * var(--night-scale, 1));
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          position: relative;
-        }
-
-        .night-terminal-root {
-          width: ${BASE_W}px;
-          height: ${BASE_H}px;
+          min-height: 100%;
           margin: 0;
           padding: 0;
-          box-sizing: border-box;
-
-          transform: scale(var(--night-scale, 1));
-          transform-origin: center center;
-
           color: #f5e9ff;
           font-family: 'Noto Sans KR', sans-serif;
           font-weight: 700;
-
           display: flex;
           justify-content: center;
           align-items: center;
-
-          overflow: visible;
-          position: relative;
+          overflow: hidden;
         }
 
         .lobby-terminal-console {
           width: 95%;
           max-width: 1400px;
-          height: 90%;
-          max-height: calc(${BASE_H}px - 40px);
-
+          height: 90vh;
           background: linear-gradient(135deg, #0b0614, #05010a);
           border: 4px solid rgba(168, 85, 247, 0.35);
           border-image: linear-gradient(to bottom right, #c084fc, #4c1d95, #2e1065) 1;
           box-shadow:
             inset 0 0 60px rgba(0,0,0,0.9),
             0 0 40px rgba(168, 85, 247, 0.18);
-
           display: flex;
           flex-direction: column;
           padding: 20px;
           position: relative;
           overflow: hidden;
-          box-sizing: border-box;
         }
 
         .lobby-top-status-bar {
@@ -454,10 +365,7 @@ export default function NightStage() {
           gap: 16px;
           position: relative;
           z-index: 10;
-          min-width: 0;
         }
-
-        .lobby-ship-info { min-width: 0; }
 
         .lobby-ship-info .stage-title {
           font-family: 'Orbitron', sans-serif;
@@ -469,10 +377,6 @@ export default function NightStage() {
           text-shadow:
             0 0 12px rgba(168, 85, 247, 0.9),
             0 0 32px rgba(76, 29, 149, 0.6);
-
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
         }
 
         .lobby-ship-info .room-mini {
@@ -482,10 +386,6 @@ export default function NightStage() {
           opacity: 0.78;
           letter-spacing: 0.6px;
           color: rgba(245, 233, 255, 0.85);
-
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
         }
 
         .lobby-system-readout {
@@ -498,7 +398,6 @@ export default function NightStage() {
           gap: 10px;
           min-width: 420px;
           align-items: flex-end;
-          flex-shrink: 0;
         }
 
         .lobby-top-actions {
@@ -524,7 +423,6 @@ export default function NightStage() {
             0 0 18px rgba(168, 85, 247, 0.25);
           transition: 0.12s;
           white-space: nowrap;
-          user-select: none;
         }
         .lobby-mini-btn:active {
           transform: translateY(4px);
@@ -539,13 +437,10 @@ export default function NightStage() {
           min-height: 0;
           position: relative;
           z-index: 10;
-          min-width: 0;
         }
 
         .lobby-holo-screen {
           flex: 3;
-          min-width: 0;
-
           background: rgba(20, 5, 35, 0.85);
           border: 1px solid rgba(168, 85, 247, 0.55);
           box-shadow:
@@ -567,14 +462,10 @@ export default function NightStage() {
           flex-direction: column;
           min-height: 0;
           gap: 12px;
-          min-width: 0;
         }
 
         .lobby-control-deck {
           flex: 1;
-          min-width: 320px;
-          min-height: 0;
-
           background: rgba(10, 4, 20, 0.92);
           border: 3px solid rgba(168, 85, 247, 0.22);
           box-shadow:
@@ -584,6 +475,8 @@ export default function NightStage() {
           display: flex;
           flex-direction: column;
           gap: 12px;
+          min-width: 320px;
+          min-height: 0;
         }
 
         .lobby-chat-wrap {
@@ -592,7 +485,6 @@ export default function NightStage() {
           align-items: stretch;
           flex: 1;
           min-height: 0;
-          min-width: 0;
         }
 
         .night-video-wrap {
@@ -601,21 +493,22 @@ export default function NightStage() {
           height: 100%;
           min-height: 0;
           flex: 1;
-          min-width: 0;
         }
         .night-video-wrap > * {
           height: 100%;
           min-height: 0;
         }
 
+        /* ✅✅✅ (추가) 중앙 오버레이(10초 경고) */
         .night-end-soon {
-          position: absolute;
+          position: fixed;
           inset: 0;
           z-index: 9998;
           display: flex;
           align-items: center;
           justify-content: center;
           pointer-events: none;
+          transform: translate(-13.5%, 2.5%);
         }
         .night-end-soon-box {
           padding: 25px 150px;
@@ -629,6 +522,20 @@ export default function NightStage() {
           backdrop-filter: blur(10px);
           position: relative;
           overflow: hidden;
+        }
+        .night-end-soon-box::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          background: repeating-linear-gradient(
+            to bottom,
+            transparent 0px,
+            transparent 3px,
+            rgba(168, 85, 247, 0.08) 4px,
+            rgba(0, 0, 0, 0.04) 5px
+          );
+          pointer-events: none;
+          opacity: 0.35;
         }
         .night-end-soon-title {
           position: relative;
@@ -645,164 +552,151 @@ export default function NightStage() {
           white-space: nowrap;
           line-height: 1.25;
         }
-
         @media (max-width: 1100px) {
           .lobby-system-readout { min-width: 320px; }
+          .lobby-main-deck { flex-direction: column; }
+          .lobby-control-deck { min-width: unset; }
           .night-end-soon-title { font-size: 18px; }
           .night-end-soon-box { padding: 18px 46px; }
-          .lobby-control-deck { min-width: 280px; }
         }
       `}</style>
 
-      <div
-        ref={stageRef}
-        className="night-stage-viewport"
-        style={{ ["--night-scale"]: scale }}
-      >
-        <div className="night-stage-sizer">
-          <div className="night-terminal-root">
-            {showNightEndSoon && (
-              <div className="night-end-soon" aria-hidden="true">
-                <div className="night-end-soon-box">
-                  <div className="night-end-soon-title">
-                    곧 밤이 종료됩니다.
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div className="lobby-terminal-console">
-              <header className="lobby-top-status-bar">
-                <div className="lobby-ship-info">
-                  <h1 className="stage-title">NIGHT</h1>
-                  <div className="room-mini">
-                    ROOM: {roomTitle} · USERS {currentUsers} / {maxUsers}
-                  </div>
-                </div>
-
-                <div className="lobby-system-readout">
-                  <div className="lobby-top-actions">
-                    <button
-                      type="button"
-                      className="lobby-mini-btn"
-                      onClick={openRule}
-                    >
-                      📜 RULE
-                    </button>
-                    <button
-                      type="button"
-                      className="lobby-mini-btn"
-                      onClick={openMyRole}
-                    >
-                      🎭 ROLE
-                    </button>
-
-                    <div style={{ paddingLeft: 6 }}>
-                      <Timer
-                        initialSeconds={phaseSeconds}
-                        theme="night"
-                        onTick={setRemainSec}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </header>
-
-              <main className="lobby-main-deck">
-                <section className="lobby-holo-screen">
-                  <div className="lobby-holo-body">
-                    <div className="night-video-wrap">
-                      {introVisible && (
-                        <div
-                          className="pointer-events-none"
-                          style={{
-                            position: "absolute",
-                            inset: 0,
-                            zIndex: 40,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <div
-                            className={`
-                              !px-10 !py-4 border-2
-                              bg-transparent backdrop-blur-md
-                              text-white text-[26px] font-bold tracking-wide
-                              ${overlay.borderColor} ${overlay.shadow}
-                            `}
-                            style={{
-                              borderRadius: 0,
-                              whiteSpace: "pre-line",
-                              textAlign: isAlien8p ? "center" : "left",
-                            }}
-                          >
-                            {overlay.text}
-                          </div>
-                        </div>
-                      )}
-
-                      <VideoGrid
-                        participants={participants}
-                        maxPlayers={roomInfo?.maxUsers ?? maxUsers}
-                        selectedUserId={selectedUserId}
-                        onSelectUser={handleSelectUser}
-                        alienPickedTargetId={
-                          alienPickedIdentity || alienPickedUserId || null
-                        }
-                        alienPickedTargetUserId={alienPickedUserId || null}
-                        alienPickStatusByTargetUserId={
-                          alienPickStatusByTargetUserId
-                        }
-                        cctvTargetId={
-                          cctvTargetIdentity || cctvTargetUserId || null
-                        }
-                        cctvTargetUserId={cctvTargetUserId || null}
-                        cctvResultAlien={cctvResultAlien}
-                        disableUserInteraction={isInteractionLockedFinal}
-                        securityTargetUserId={securityTargetUserId}
-                        theme="night"
-                      />
-                    </div>
-                  </div>
-                </section>
-
-                <aside className="lobby-control-deck">
-                  <div className="lobby-chat-wrap">
-                    <ChatPanel
-                      messages={lkMessages}
-                      isOpen={true}
-                      onClose={() => {}}
-                      onSendMessage={sendMessageSafe}
-                      currentUserId={myIdentity || "unknown"}
-                      disabled={!isMeDead && roleType !== "ALIEN"}
-                      isDead={isMeDead}
-                      theme="night"
-                    />
-                  </div>
-                </aside>
-              </main>
-
-              {shouldEnableTargetCursor && (
-                <TargetCursor
-                  targetSelector=".cursor-target"
-                  spinDuration={2}
-                  hideDefaultCursor
-                  parallaxOn
-                  hoverDuration={0.2}
-                  forceEnable={true}
-                  disableOnTouch={false}
-                />
-              )}
-            </div>
+      {showNightEndSoon && (
+        <div className="night-end-soon" aria-hidden="true">
+          <div className="night-end-soon-box">
+            <div className="night-end-soon-title">곧 밤이 종료됩니다.</div>
           </div>
         </div>
+      )}
 
-        <RuleModal isOpen={isRuleOpen} onClose={closeRule} theme="purple" />
-        {isRoleOpen && (
-          <RollModal roleType={roleType} onClose={closeMyRole} theme="purple" />
-        )}
+      <div className="lobby-terminal-root">
+        <div className="lobby-terminal-console">
+          <header className="lobby-top-status-bar">
+            <div className="lobby-ship-info">
+              <h1 className="stage-title">NIGHT</h1>
+              <div className="room-mini">
+                ROOM: {roomTitle} · USERS {currentUsers} / {maxUsers}
+              </div>
+            </div>
+
+            <div className="lobby-system-readout">
+              <div className="lobby-top-actions">
+                <button
+                  type="button"
+                  className="lobby-mini-btn"
+                  onClick={openRule}
+                >
+                  📜 RULE
+                </button>
+                <button
+                  type="button"
+                  className="lobby-mini-btn"
+                  onClick={openMyRole}
+                >
+                  🎭 ROLE
+                </button>
+
+                <div style={{ paddingLeft: 6 }}>
+                  <Timer
+                    initialSeconds={phaseSeconds}
+                    theme="night"
+                    onTick={setRemainSec}
+                  />
+                </div>
+              </div>
+            </div>
+          </header>
+
+          <main className="lobby-main-deck">
+            <section className="lobby-holo-screen">
+              <div className="lobby-holo-body">
+                <div className="night-video-wrap">
+                  {/* ✅ 3초 동안만 안내창 */}
+                  {introVisible && (
+                    <div
+                      className="pointer-events-none"
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        zIndex: 40,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        transform: "translate(-8px, -40px)",
+                      }}
+                    >
+                      <div
+                        className={`
+                          !px-10 !py-4 border-2
+                          bg-transparent backdrop-blur-md
+                          text-white text-[26px] font-bold tracking-wide
+                          ${overlay.borderColor} ${overlay.shadow}
+                        `}
+                        style={{ borderRadius: 0 }}
+                      >
+                        {overlay.text}
+                      </div>
+                    </div>
+                  )}
+
+                  <VideoGrid
+                    participants={participants}
+                    maxPlayers={roomInfo.maxUsers}
+                    selectedUserId={selectedUserId}
+                    onSelectUser={handleSelectUser}
+                    alienPickedTargetId={
+                      alienPickedIdentity || alienPickedUserId || null
+                    }
+                    alienPickedTargetUserId={alienPickedUserId || null}
+                    alienPickStatusByTargetUserId={
+                      alienPickStatusByTargetUserId
+                    }
+                    cctvTargetId={
+                      cctvTargetIdentity || cctvTargetUserId || null
+                    }
+                    cctvTargetUserId={cctvTargetUserId || null}
+                    cctvResultAlien={cctvResultAlien}
+                    disableUserInteraction={isInteractionLockedFinal}
+                    securityTargetUserId={securityTargetUserId}
+                    theme="night"
+                  />
+                </div>
+              </div>
+            </section>
+
+            <aside className="lobby-control-deck">
+              <div className="lobby-chat-wrap">
+                <ChatPanel
+                  messages={lkMessages}
+                  isOpen={true}
+                  onClose={() => {}}
+                  onSendMessage={sendMessageSafe}
+                  currentUserId={myIdentity || "unknown"}
+                  disabled={isMeDead || roleType !== "ALIEN"}
+                  theme="night"
+                />
+              </div>
+            </aside>
+          </main>
+
+          {shouldEnableTargetCursor && (
+            <TargetCursor
+              targetSelector=".cursor-target"
+              spinDuration={2}
+              hideDefaultCursor
+              parallaxOn
+              hoverDuration={0.2}
+              forceEnable={true}
+              disableOnTouch={false}
+            />
+          )}
+        </div>
       </div>
+
+      <RuleModal isOpen={isRuleOpen} onClose={closeRule} theme="purple" />
+      {isRoleOpen && (
+        <RollModal roleType={roleType} onClose={closeMyRole} theme="purple" />
+      )}
     </>
   );
 }
