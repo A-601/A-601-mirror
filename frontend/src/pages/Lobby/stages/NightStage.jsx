@@ -49,7 +49,7 @@ export default function NightStage() {
     currentUserId: myIdentity || "unknown",
     canReceive: roleType === "ALIEN" || Boolean(isMeDead),
   });
-
+  
   const sendMessageSafe = useCallback(
     (...args) => {
       if (isMeDead) return false;
