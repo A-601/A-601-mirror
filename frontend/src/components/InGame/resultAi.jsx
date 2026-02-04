@@ -18,7 +18,7 @@ export default function ResultAi() {
   // =========================
   // Data Normalize
   // =========================
-  const eliminatedNickname = judgeResult?.eliminatedUser?.nickname;
+  const eliminatedNickname = judgeResult?.eliminatedUserNickname;
   const executionUser = String(judgeResult?.executionUser ?? "").trim();
   const summary = Array.isArray(judgeResult?.summary)
     ? judgeResult.summary

@@ -430,6 +430,15 @@ export default function LobbyStage({ roomId }) {
           text-shadow: 0 0 6px rgba(255,0,0,0.85);
         }
 
+        .lobby-mini-btn.glow {
+          border-color: var(--color-red);
+          text-shadow: 0 0 6px rgba(255,0,0,0.85);
+          box-shadow: 0 0 8px rgba(255,0,0,0.4), 0 5px 10px rgba(0,0,0,0.5);
+        }
+        .lobby-mini-btn.glow:hover {
+          box-shadow: 0 0 12px rgba(255,0,0,0.6), 0 5px 10px rgba(0,0,0,0.5);
+        }
+
         .lobby-main-deck {
           display: flex;
           flex: 1;
@@ -574,7 +583,7 @@ export default function LobbyStage({ roomId }) {
                   <div className="lobby-top-actions">
                     <button
                       type="button"
-                      className="lobby-mini-btn"
+                      className="lobby-mini-btn danger"
                       onClick={handleOpenDeviceSetting}
                     >
                       DEVICE
@@ -583,7 +592,7 @@ export default function LobbyStage({ roomId }) {
                     {isHost && (
                       <button
                         type="button"
-                        className="lobby-mini-btn"
+                        className="lobby-mini-btn danger"
                         onClick={handleRoomSetting}
                       >
                         SETTINGS

@@ -72,10 +72,10 @@ export default function WriteAi() {
           left: "50%",
           width: "120%", // 회전 반경 고려
           height: "auto",
-          opacity: 0.35,
+          opacity: 0.15,
           pointerEvents: "none",
           zIndex: 0,
-          filter: "grayscale(1) contrast(1.2)",
+          filter: "grayscale(1) contrast(1.2) blur(2px)",
           animation: "spinRight 20s linear infinite", // 오른쪽으로 회전
         }}
       />

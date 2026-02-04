@@ -200,6 +200,7 @@ export default function NightResultStage() {
         .typing-complete { border-right: none; animation: none; }
 
         .status-header {
+          font-family: 'Orbitron', 'Malgun Gothic', sans-serif;
           font-size: 0.75rem;
           letter-spacing: 4px;
           margin-bottom: 10px;
