@@ -44,9 +44,6 @@ dependencies {
     runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.6'
     runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.6'
 
-    // 3. AWS S3 (Storage)
-    implementation 'io.awspring.cloud:spring-cloud-aws-starter-s3:4.0.0-M1'
-
     // 4. LiveKit (OpenVidu v3)
     implementation 'io.livekit:livekit-server:0.11.1'
     implementation 'com.google.protobuf:protobuf-java:4.29.4'
