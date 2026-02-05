@@ -206,7 +206,7 @@ public class GamePhaseService {
         if (state == null)
             return;
 
-        long duration = 60000; // 60초
+        long duration = 30000; // 30초
         long now = System.currentTimeMillis();
 
         GamePhaseData newState = GamePhaseData.builder()
