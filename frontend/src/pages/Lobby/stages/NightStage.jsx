@@ -49,7 +49,7 @@ export default function NightStage() {
     currentUserId: myIdentity || "unknown",
     canReceive: roleType === "ALIEN" || Boolean(isMeDead),
   });
-  
+
   const sendMessageSafe = useCallback(
     (...args) => {
       if (isMeDead) return false;
@@ -226,7 +226,12 @@ export default function NightStage() {
     [],
   );
 
-  const overlay = roleOverlayConfig[roleType] ?? {
+  const overlayRoleKey = useMemo(() => {
+    if (isMeDead) return "HUMAN";
+    return roleType;
+  }, [isMeDead, roleType]);
+
+  const overlay = roleOverlayConfig[overlayRoleKey] ?? {
     text: "곧 밤이 찾아옵니다.",
     borderColor: "border-purple-300",
     shadow: "shadow-[0_0_44px_rgba(168,85,247,0.35)]",
