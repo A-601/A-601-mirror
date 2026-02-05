@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 const buildRuleImages = () =>
   Array.from(
-    { length: 13 },
+    { length: 14 },
     (_, i) => new URL(`../../assets/rule_${i + 1}.webp`, import.meta.url).href,
   );
 
