@@ -97,7 +97,6 @@ public class RoomBroadcastService {
             .timestamp(String.valueOf(System.currentTimeMillis()))
             .build();
 
-        roomLogService.saveRoomLog(roomId, "NOTICE", userId + "님이 나갔습니다.", userId);
         messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
 
         broadcastGameStatus(roomId);
