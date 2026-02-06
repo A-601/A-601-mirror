@@ -80,10 +80,19 @@ INSERT INTO `default_profile_images` (`name`, `image_url`) VALUES
 ('Alien', 'https://via.placeholder.com/150/0000FF/808080?Text=Alien'),
 ('Scientist', 'https://via.placeholder.com/150/FF0000/FFFFFF?Text=Scientist');
 
--- Test Users (Password: test1234)
+-- Test Users (Password: 1234)
 INSERT INTO `users` (`email`, `login_id`, `password`, `nickname`, `profile_img_id`) VALUES 
-('test1@ssafy.com', 'test1', '$2a$10$7Z2R.3q/8Kx.3q/8Kx.3q.7Z2R.3q/8Kx.3q/8Kx.3q.7Z2R.3q', 'Player1', 1),
-('test2@ssafy.com', 'test2', '$2a$10$7Z2R.3q/8Kx.3q/8Kx.3q.7Z2R.3q/8Kx.3q/8Kx.3q.7Z2R.3q', 'Player2', 2);
+('test1@ssafy.com', 'test1', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player1', 1),
+('test2@ssafy.com', 'test2', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player2', 2),
+('test3@ssafy.com', 'test3', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player3', 1),
+('test4@ssafy.com', 'test4', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player4', 2),
+('test5@ssafy.com', 'test5', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player5', 1),
+('test6@ssafy.com', 'test6', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player6', 2),
+('test7@ssafy.com', 'test7', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player7', 1),
+('test8@ssafy.com', 'test8', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player8', 2),
+('test9@ssafy.com', 'test9', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player9', 1),
+('test0@ssafy.com', 'test0', '$2a$10$hkQbupVUTHJBtcpQRRSt3eDPONxdvbCREeDuNND2pDRRU2AKMaviW', 'Player0', 2);
+
 
 -- User Stats Init
 INSERT INTO `user_stats` (`user_id`, `total_games`) VALUES (1, 0), (2, 0);

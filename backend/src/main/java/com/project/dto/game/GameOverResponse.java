@@ -1,0 +1,16 @@
+package com.project.dto.game;
+
+import com.project.domain.type.MessageType;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Getter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class GameOverResponse {
+    private MessageType type; // MessageType.GAME_OVER
+    private GameOverData data;
+}
