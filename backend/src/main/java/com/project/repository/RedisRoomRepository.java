@@ -121,8 +121,12 @@ public class RedisRoomRepository {
                 ));
     }
 
-    public void deleteActions(String roomId, int turn) {
-        redisTemplate.delete(getKeyRoomActions(roomId, turn));
+    public void deleteActions(String roomId) {
+        String pattern = "room:" + roomId + ":actions:*";
+        java.util.Set<String> keys = redisTemplate.keys(pattern);
+        if (keys != null && !keys.isEmpty()) {
+            redisTemplate.delete(keys);
+        }
     }
 
     // --- Game Logs (List: RoomLog) ---
