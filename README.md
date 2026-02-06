@@ -1,8 +1,8 @@
-# 🌌 Project A: E-236 (S14P11A601)
+# 🌌 Project A601 (S14P11A601)
 
-> "서기 2324년, 중앙 AI가 지배하는 우주선 E-236에 오신 것을 환영합니다."
+> "서기 2324년, 중앙 AI가 지배하는 우주선에 오신 것을 환영합니다."
 
-WebRTC 기반의 실시간 SF 서바이벌 마피아 게임 프로젝트입니다.
+AI 판사 기반 몰입형 SF 서바이벌 마피아 게임 프로젝트입니다.
 
 ## 🛠 Tech Stack
 - **Frontend:** React 18, Vite, React Bits (Framer Motion), TailwindCSS

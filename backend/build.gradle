@@ -78,3 +78,19 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 }
+
+bootRun {
+	String envFile = ".env"
+	if (file(envFile).exists()) {
+		file(envFile).readLines().each {
+			if (!it.isEmpty() && !it.startsWith("#")) {
+				def pos = it.indexOf("=")
+				if (pos > 0) {
+					def key = it.substring(0, pos).trim()
+					def value = it.substring(pos + 1).trim()
+					environment key, value
+				}
+			}
+		}
+	}
+}
