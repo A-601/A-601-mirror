@@ -4,45 +4,31 @@ echo "🚀 Project (E-236) 초기화를 시작합니다..."
 # 1. .env 파일 생성
 if [ ! -f .env ]; then
   cat > .env <<EOF
-# --- Common Secrets ---
-PROJECT_NAME=project
-
 # [LiveKit] OpenVidu v3 Base
 LIVEKIT_API_KEY=devkey
 LIVEKIT_API_SECRET=secret
 LIVEKIT_URL=ws://localhost:7880
-
-# [OpenAI]
-OPENAI_API_KEY=your_openai_key_here
 
 # [Database - MySQL]
 MYSQL_DATABASE=project
 MYSQL_ROOT_PASSWORD=root
 MYSQL_USER=user
 MYSQL_PASSWORD=password
-# Prod Override
-RDS_ENDPOINT=project-db.xxx.ap-northeast-2.rds.amazonaws.com
 
 # [Redis]
 REDIS_HOST=localhost
 REDIS_PORT=6379
+REDIS_PASSWORD=password
 
-# [Object Storage - MinIO/AWS S3]
-MINIO_ROOT_USER=minioadmin
-MINIO_ROOT_PASSWORD=minioadmin
-S3_ENDPOINT=http://localhost:9000
-S3_BUCKET_NAME=project-bucket
-AWS_ACCESS_KEY=minioadmin
-AWS_SECRET_KEY=minioadmin
-AWS_REGION=ap-northeast-2
-
-# [Domain]
-DOMAIN_NAME=your-domain.com
 
 # [JWT]
-JWT_SECRET=c3JmaWdkc2hmc2Rqa2Zoc2Rma2phc2Rua2puYXNkbmtqZm5za2RmbmFrc2RuZmtjanNhZG5m
+JWT_SECRET=cXSLg3bdtwKey0ftRedsALfLGmNYoXghJZqgYfEGCPC
 JWT_ACCESS_EXPIRATION=3600000
 JWT_REFRESH_EXPIRATION=86400000
+
+# [GMS KEY]
+GMS_KEY=S14P12A601-de6980c8-a878-47a1-b098-7c7b965f9950
+OPENAI_BASE_URL=https://gms.ssafy.io/gmsapi/api.openai.com/v1
 EOF
   echo "✅ .env 파일 생성됨. (필요 시 키 값을 수정하세요)"
 else
@@ -83,4 +69,4 @@ else
   echo "ℹ️ ai 폴더가 없거나 pip 명령어가 없어 건너뜁니다."
 fi
 
-echo "✨ 초기화 완료! ./scripts/start-dev.sh 로 개발을 시작하세요."
+echo "✨ 초기화 완료! 인프라 구성 후 개발을 시작하세요."

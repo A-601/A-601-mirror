@@ -1,22 +1,10 @@
 version: '3.8'
 
 services:
-  # 1. LiveKit (Media Server - OpenVidu v3 Base)
-  livekit:
-    image: livekit/livekit-server:latest
-    network_mode: host # 성능을 위해 호스트 네트워크 사용
-    command: --config /etc/livekit.yaml
-    volumes:
-      - ./livekit.yaml:/etc/livekit.yaml
-    environment:
-      - "LIVEKIT_KEYS=${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
-    deploy:
-      resources:
-        limits:
-          memory: 6G
-
-  # 2. Backend (Spring Boot)
+  
+  # 1. Backend (Spring Boot)
   backend:
+    container_name: backend
     build: ./backend
     environment:
       - SPRING_PROFILES_ACTIVE=prod
@@ -24,39 +12,54 @@ services:
       - RDS_ENDPOINT=${RDS_ENDPOINT}
       - RDS_USERNAME=${RDS_USERNAME}
       - RDS_PASSWORD=${RDS_PASSWORD}
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
       - REDIS_HOST=${REDIS_HOST}
-      - AWS_ACCESS_KEY=${AWS_ACCESS_KEY}
-      - AWS_SECRET_KEY=${AWS_SECRET_KEY}
-      - LIVEKIT_URL=wss://${DOMAIN_NAME}
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - REDIS_PORT=${REDIS_PORT}
+      - SPRING_MAIL_HOST=${SPRING_MAIL_HOST}
+      - SPRING_MAIL_PORT=${SPRING_MAIL_PORT}
+      - SPRING_MAIL_USERNAME=${SPRING_MAIL_USERNAME}
+      - SPRING_MAIL_PASSWORD=${SPRING_MAIL_PASSWORD}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      - LIVEKIT_URL=${LIVEKIT_URL}
+      - LIVEKIT_URL_FRONT=${LIVEKIT_URL_FRONT}
       - LIVEKIT_API_KEY=${LIVEKIT_API_KEY}
       - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
       - JWT_SECRET=${JWT_SECRET}
       - JWT_ACCESS_EXPIRATION=${JWT_ACCESS_EXPIRATION}
       - JWT_REFRESH_EXPIRATION=${JWT_REFRESH_EXPIRATION}
+      - AI_SERVER_URL=${AI_SERVER_URL}
     expose:
       - "8080"
+    networks:
+      - shared-network
 
-  # 3. AI (FastAPI)
+
+ #2. Frontend (Nginx)
+  frontend:
+    container_name: frontend
+    build: ./frontend
+    expose:
+      - "80"
+    networks:
+      - shared-network
+
+ # 3. AI (FastAPI)
   ai:
-    build: ./ai
+    container_name: ai
+    build: 
+      context: ./ai
+      dockerfile: Dockerfile
     environment:
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - GMS_KEY=${GMS_KEY}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL}
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
     expose:
       - "8000"
-    deploy:
-      resources:
-        limits:
-          cpus: '1.0'
+    networks:
+      - shared-network
 
-  # 4. Frontend (Nginx Static Serving)
-  # Nginx가 Frontend 빌드 파일을 서빙하고 Reverse Proxy 수행
-  nginx:
-    build: ./nginx
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./cert:/etc/nginx/cert
-    depends_on:
-      - backend
-      - ai
+networks:
+  shared-network:
+    external: true

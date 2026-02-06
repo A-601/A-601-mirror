@@ -46,7 +46,8 @@ public class User extends BaseEntity {
     private LocalDateTime deletedAt;
 
     @Builder
-    public User(String email, String loginId, String password, String nickname, String provider, String providerId, Integer profileImgId) {
+    public User(String email, String loginId, String password, String nickname, String provider, String providerId,
+            Integer profileImgId) {
         this.email = email;
         this.loginId = loginId;
         this.password = password;
@@ -56,4 +57,31 @@ public class User extends BaseEntity {
         this.profileImgId = profileImgId;
         this.isTutorialViewed = false;
     }
+
+    public void updatePassword(String password) {
+        this.password = password;
+    }
+
+    public void updateNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
+    public void updateProfileImage(Integer profileImgId) {
+        this.profileImgId = profileImgId;
+    }
+
+    public void withdraw() {
+        if (this.deletedAt == null) {
+            this.deletedAt = LocalDateTime.now();
+        }
+    }
+
+    public void recover() {
+        this.deletedAt = null;
+    }
+
+    public void markTutorialViewed() {
+        this.isTutorialViewed = true;
+    }
+
 }
