@@ -12,5 +12,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class VideoViewResponse {
     private MessageType type; // MessageType.VIDEO_VIEW
+    private String targetUserId; // who was viewed
     private boolean isAlien;
 }
