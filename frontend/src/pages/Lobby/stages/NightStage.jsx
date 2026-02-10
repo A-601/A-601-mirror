@@ -71,6 +71,8 @@ export default function NightStage() {
 
   const [selectedUserId, setSelectedUserId] = useState(null);
 
+  const [securityPickedUserId, setSecurityPickedUserId] = useState(null);
+
   const [isRuleOpen, setIsRuleOpen] = useState(false);
   const [isRoleOpen, setIsRoleOpen] = useState(false);
 
@@ -142,19 +144,45 @@ export default function NightStage() {
 
   useEffect(() => {
     const onVideoView = (e) => {
-      const alien = Boolean(e?.detail?.alien ?? false);
+      // ✅ 새 스펙 isAlien 우선, 구형 alien도 호환
+      const isAlien = Boolean(
+        e?.detail?.isAlien ??
+        e?.detail?.alien ?? // 구형 호환
+        false,
+      );
+
+      // ✅ 서버가 내려주는 targetUserId 기준으로 타일 지정
       const tid = String(e?.detail?.targetUserId ?? "").trim();
 
       if (tid) {
         setCctvTargetUserId(tid);
         setCctvTargetIdentity(normalizeToIdentity(tid) || tid);
       }
-      setCctvResultAlien(alien);
+
+      setCctvResultAlien(isAlien);
     };
 
     window.addEventListener("VIDEO_VIEW", onVideoView);
     return () => window.removeEventListener("VIDEO_VIEW", onVideoView);
   }, [normalizeToIdentity]);
+
+  // ✅ SYS_PICK: 서버가 확정한 대상만 파란 표시/잠금에 사용
+  useEffect(() => {
+    const onSysPick = (e) => {
+      const tidRaw = String(e?.detail?.targetUserId ?? "").trim();
+      if (!tidRaw) return;
+
+      const tid = normalizeToUserId(tidRaw) || tidRaw;
+      setSecurityPickedUserId(String(tid));
+
+      // (선택) UI적으로도 같은 타일을 "선택"으로 맞추고 싶으면 유지
+      // 하지만 "클릭으로 바뀌면 안됨" 요구가 있으니 SUB로만 맞춰주는 건 OK
+      setSelectedUserId(String(tid));
+    };
+
+    window.addEventListener("SYS_PICK", onSysPick);
+    return () => window.removeEventListener("SYS_PICK", onSysPick);
+  }, [normalizeToUserId]);
 
   useEffect(() => {
     const onFailed = (e) => {
@@ -245,9 +273,10 @@ export default function NightStage() {
 
   const isInteractionLockedFinal = useMemo(() => {
     if (isInteractionLocked) return true;
-    if (roleType === "SYSTEM_ENGINEER" && Boolean(selectedUserId)) return true;
+    if (roleType === "SYSTEM_ENGINEER" && Boolean(securityPickedUserId))
+      return true;
     return false;
-  }, [isInteractionLocked, roleType, selectedUserId]);
+  }, [isInteractionLocked, roleType, securityPickedUserId]);
 
   const shouldEnableTargetCursor = useMemo(() => {
     if (isInteractionLockedFinal) return false;
@@ -274,7 +303,7 @@ export default function NightStage() {
       const targetUserId = normalizeToUserId(clickedIdentity);
       if (!targetUserId) return;
 
-      setSelectedUserId(targetUserId);
+      // setSelectedUserId(targetUserId);
 
       const isSelf = String(targetUserId) === String(myUserId || "");
       const blockSelfPick =
@@ -286,6 +315,7 @@ export default function NightStage() {
       if (!rid) return;
 
       if (roleType === "ALIEN") {
+        setSelectedUserId(targetUserId);
         gameService.alienKill(rid, targetUserId);
         return;
       }
@@ -296,6 +326,7 @@ export default function NightStage() {
       }
 
       if (roleType === "VIDEO_ENGINEER") {
+        setSelectedUserId(targetUserId);
         const targetIdentity =
           normalizeToIdentity(targetUserId) || clickedIdentity;
 
@@ -320,10 +351,10 @@ export default function NightStage() {
   );
 
   const securityTargetUserId = useMemo(() => {
-    if (roleType !== "SYSTEM_ENGINEER") return null;
-    const v = String(selectedUserId ?? "").trim();
+    // if (roleType !== "SYSTEM_ENGINEER") return null;
+    const v = String(securityPickedUserId ?? "").trim();
     return v || null;
-  }, [roleType, selectedUserId]);
+  }, [securityPickedUserId]);
 
   const roomTitle = String(roomInfo?.title ?? "ROOM").trim();
   const currentUsers = Number(roomInfo?.currentUsers ?? 0);
@@ -691,6 +722,7 @@ export default function NightStage() {
                     disableUserInteraction={isInteractionLockedFinal}
                     securityTargetUserId={securityTargetUserId}
                     theme="night"
+                    showRoleBadges={Boolean(isMeDead)}
                   />
                 </div>
               </div>

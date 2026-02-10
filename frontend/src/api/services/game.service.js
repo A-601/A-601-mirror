@@ -198,9 +198,29 @@ class GameService {
       }
 
       case "VIDEO_VIEW": {
-        const alien = Boolean(message?.alien ?? false);
+        const targetUserId = String(
+          message?.targetUserId ??
+            data?.targetUserId ??
+            message?.data?.targetUserId ??
+            "",
+        ).trim();
+
+        const isAlien = Boolean(
+          message?.isAlien ??
+          data?.isAlien ??
+          message?.alien ?? // ✅ 구형 호환
+          data?.alien ?? // ✅ 구형 호환
+          false,
+        );
+
         window.dispatchEvent(
-          new CustomEvent("VIDEO_VIEW", { detail: { alien } }),
+          new CustomEvent("VIDEO_VIEW", {
+            detail: {
+              targetUserId: targetUserId || null, // ✅ 서버가 지정한 타겟
+              isAlien, // ✅ 새 스펙
+              alien: isAlien, // ✅ NightStage가 기존 alien을 읽는 경우도 대비(하위호환)
+            },
+          }),
         );
         return;
       }
@@ -212,6 +232,34 @@ class GameService {
             new CustomEvent("ACTION_FAILED", { detail: { message: msg } }),
           );
         }
+        return;
+      }
+
+      case "SYS_PICK": {
+        const targetUserId = String(
+          message?.targetUserId ??
+            data?.targetUserId ??
+            message?.data?.targetUserId ??
+            "",
+        ).trim();
+
+        if (!targetUserId) return;
+
+        window.dispatchEvent(
+          new CustomEvent("SYS_PICK", { detail: { targetUserId } }),
+        );
+        return;
+      }
+
+      case "ALL_ROLES": {
+        // 서버 payload 예: { type:"ALL_ROLES", userRole:[{userId:'1', role:'VIDEO_ENGINEER'}, ...] }
+        const list =
+          (Array.isArray(message?.userRole) && message.userRole) ||
+          (Array.isArray(data?.userRole) && data.userRole) ||
+          (Array.isArray(data) && data) ||
+          [];
+
+        store.setRevealedRoles?.(list);
         return;
       }
 
