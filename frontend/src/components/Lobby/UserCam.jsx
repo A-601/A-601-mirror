@@ -564,8 +564,8 @@ const UserCam = memo(
                 <div
                   style={{
                     position: "absolute",
-                    left: 10,
-                    top: 10,
+                    right: 10,
+                    bottom: 10,
                     zIndex: 41,
                     pointerEvents: "none",
                     padding: "6px 10px",
@@ -833,7 +833,7 @@ const UserCam = memo(
                 style={{
                   position: "absolute",
                   // ✅✅✅ role badge가 있으면 아래로 내려서 겹침 방지
-                  top: roleBadge ? 40 : 8,
+                  top: 8,
                   right: 8,
                   background: isVideoMuted
                     ? "rgba(255, 0, 0, 0.8)"
@@ -993,20 +993,7 @@ const UserCam = memo(
                   boxShadow: "0 0 22px rgba(0,110,255,0.45)",
                   fontFamily: uiFont,
                 }}
-              >
-                <span
-                  style={{
-                    color: "rgba(235,248,255,0.98)",
-                    fontSize: 11,
-                    fontWeight: 900,
-                    letterSpacing: 1.2,
-                    textTransform: "uppercase",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  PROTECTED
-                </span>
-              </div>
+              ></div>
 
               <div
                 style={{
