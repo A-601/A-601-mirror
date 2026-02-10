@@ -1,5 +1,5 @@
 // src/components/common/gameBackground.jsx
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import Galaxy from "./Galaxy";
 
 import alienBg from "../../assets/alienBackground.webp";
@@ -10,49 +10,11 @@ import sysBg from "../../assets/systemBackground.webp";
 
 import GhostCursor from "../InGame/GhostCursor";
 
-const DESIGN_WIDTH = 1280;
-const DESIGN_HEIGHT = 760;
-const MIN_SCALE = 1;
-
 export default function LobbyStageBackground({
   stage = "lobby",
   children,
   showNightFog = false,
 }) {
-  const [scale, setScale] = useState(1);
-
-  const updateScale = () => {
-    const vw = window.visualViewport?.width ?? window.innerWidth;
-    const vh = window.visualViewport?.height ?? window.innerHeight;
-
-    const raw = Math.min(vw / DESIGN_WIDTH, vh / DESIGN_HEIGHT, 1);
-    const next = Math.max(MIN_SCALE, raw);
-
-    setScale((prev) => (Math.abs(prev - next) < 0.001 ? prev : next));
-  };
-
-  useLayoutEffect(() => {
-    updateScale();
-
-    const vv = window.visualViewport;
-
-    window.addEventListener("resize", updateScale);
-    vv?.addEventListener("resize", updateScale);
-    vv?.addEventListener("scroll", updateScale);
-
-    const raf1 = requestAnimationFrame(() => {
-      updateScale();
-      const raf2 = requestAnimationFrame(() => updateScale());
-      return () => cancelAnimationFrame(raf2);
-    });
-
-    return () => {
-      cancelAnimationFrame(raf1);
-      window.removeEventListener("resize", updateScale);
-      vv?.removeEventListener("resize", updateScale);
-      vv?.removeEventListener("scroll", updateScale);
-    };
-  }, []);
 
   const bgImage = useMemo(() => {
     if (stage === "morning") return morningBg;
@@ -66,7 +28,9 @@ export default function LobbyStageBackground({
   const useImageBg = Boolean(bgImage);
 
   return (
-    <div className="fixed inset-0 bg-black overflow-hidden">
+    /* 1. 최상위 컨테이너: overflow-hidden을 유지하되 화면 꽉 채움 */
+    <div className="fixed inset-0 bg-black overflow-hidden w-screen h-screen">
+      
       {/* ===== Background (z=0) ===== */}
       {useImageBg ? (
         <div
@@ -78,10 +42,12 @@ export default function LobbyStageBackground({
             backgroundRepeat: "no-repeat",
             transform: "translateZ(0)",
             willChange: "transform",
+            width: "100vw",
+            height: "100vh",
           }}
         />
       ) : (
-        <div className="fixed inset-0 z-0">
+        <div className="fixed inset-0 z-0 w-screen h-screen">
           <Galaxy
             mouseRepulsion
             mouseInteraction
@@ -100,19 +66,21 @@ export default function LobbyStageBackground({
       )}
 
       {/* ===== Content container (z=10) ===== */}
-      <div className="absolute inset-0 z-10 flex items-center justify-center">
+      {/* 2. 핵심 수정: 여기서 여백이나 크기 제한이 생기지 않도록 w-full h-full 강제 */}
+      <div className="absolute inset-0 z-10 w-full h-full">
         <div
           style={{
-            width: DESIGN_WIDTH,
-            height: DESIGN_HEIGHT,
-            transform: `scale(${scale})`,
-            transformOrigin: "center center",
+            width: "100vw",  /* 100% 대신 vw/vh 사용으로 확실히 고정 */
+            height: "100vh",
             position: "relative",
+            margin: 0,
+            padding: 0,
           }}
         >
           <div className="relative w-full h-full">
             <div className="absolute top-0 left-0 w-full z-20" />
-            <div className="absolute inset-0 z-10">{children}</div>
+            {/* 3. children(로비 스테이지)이 들어가는 곳도 꽉 채움 */}
+            <div className="absolute inset-0 z-10 w-full h-full">{children}</div>
           </div>
         </div>
       </div>
@@ -127,6 +95,8 @@ export default function LobbyStageBackground({
               background: "rgba(0,0,0,0.95)",
               pointerEvents: "none",
               transition: "none",
+              width: "100vw",
+              height: "100vh",
             }}
           />
 

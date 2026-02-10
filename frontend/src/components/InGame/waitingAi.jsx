@@ -65,16 +65,16 @@ export default function WaitingAi() {
   // - containerStyle에서 width/height는 그대로 800/500 유지
   // - 다만 fixed 중앙정렬은 바깥 viewport가 담당하므로 containerStyle에서 fixed 제거
   const containerStyle = {
-    width: "800px",
-    height: "500px",
-    border: "1px solid #ff0000",
+    width: "950px",
+    height: "620px",
+    border: "2px solid rgba(255, 60, 60, 0.7)",
     background: "rgba(10, 0, 0, 0.95)",
     zIndex: 9999,
     overflow: "hidden",
     fontFamily: "'Courier New', monospace",
     color: "#ff0000",
-    boxShadow: "0 0 40px rgba(255, 0, 0, 0.3)",
-    position: "relative", // ✅ 내부 스캔라인/그리드 absolute 기준
+    boxShadow: "0 0 40px rgba(255, 0, 0, 0.3), inset 0 0 40px rgba(0,0,0,0.6)",
+    position: "relative",
   };
 
   const scanLineStyle = {
@@ -104,39 +104,47 @@ export default function WaitingAi() {
   const headerStyle = {
     display: "flex",
     justifyContent: "space-between",
-    padding: "15px 20px",
-    borderBottom: "1px solid #880000",
-    fontSize: "0.9rem",
+    padding: "18px 28px",
+    borderBottom: "2px solid rgba(255, 60, 60, 0.4)",
+    fontSize: "1.15rem",
+    fontWeight: "bold",
+    color: "#ffffff",
+    textShadow: "0 0 8px rgba(255, 80, 80, 0.8), 0 0 20px rgba(255, 0, 0, 0.4)",
   };
 
   const analysisBoxStyle = {
-    height: "280px",
-    margin: "20px",
-    padding: "20px",
-    border: "1px dashed #880000",
+    height: "360px",
+    margin: "24px 28px",
+    padding: "24px",
+    border: "1px dashed rgba(255, 60, 60, 0.35)",
+    backgroundColor: "rgba(0, 0, 0, 0.3)",
     display: "flex",
     flexDirection: "column",
-    gap: "10px",
+    gap: "14px",
     overflow: "hidden",
   };
 
   const logStyle = {
-    fontSize: "0.9rem",
-    opacity: 0.8,
+    fontSize: "1.15rem",
+    fontWeight: 700,
+    color: "#ffffff",
+    textShadow: "0 0 8px rgba(255, 80, 80, 0.8), 0 0 20px rgba(255, 0, 0, 0.4)",
+    opacity: 0.9,
     animation: "typeIn 0.3s ease-out forwards",
   };
 
   const verdictStyle = {
     textAlign: "center",
-    padding: "20px",
-    borderTop: "1px solid #880000",
+    padding: "24px",
+    borderTop: "2px solid rgba(255, 60, 60, 0.4)",
   };
 
   const verdictTextStyle = {
-    fontSize: "1.5rem",
-    fontWeight: "bold",
+    fontSize: "2rem",
+    fontWeight: 800,
+    color: "#ffffff",
     animation: "pulse 1.5s infinite",
-    textShadow: "0 0 10px rgba(255, 0, 0, 0.5)",
+    textShadow: "0 0 12px rgba(255, 80, 80, 0.9), 0 0 30px rgba(255, 0, 0, 0.6)",
   };
 
   return (
@@ -228,9 +236,10 @@ export default function WaitingAi() {
                 <div style={verdictTextStyle}>[ FINAL ANALYZING... ]</div>
                 <div
                   style={{
-                    fontSize: "0.8rem",
-                    marginTop: "10px",
-                    opacity: 0.6,
+                    fontSize: "1.1rem",
+                    marginTop: "12px",
+                    color: "rgba(255, 200, 200, 0.8)",
+                    textShadow: "0 0 6px rgba(255, 0, 0, 0.3)",
                   }}
                 >
                   AI 심판이 최종 판결을 내리고 있습니다

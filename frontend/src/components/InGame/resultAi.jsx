@@ -272,20 +272,20 @@ const containerStyle = {
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
-  gap: "20px",
+  gap: "30px",
   fontFamily: "'Courier New', monospace",
   color: "#ff0000",
-  marginTop: "80px",
-  padding: "40px",
+  marginTop: "40px",
+  padding: "50px 60px",
   background: "rgba(10, 0, 0, 0.95)",
-  boxShadow: "0 0 30px rgba(255, 0, 0, 0.2)",
+  boxShadow: "0 0 40px rgba(255, 0, 0, 0.25)",
 };
 
 const verdictContainerStyle = {
-  width: "900px",
+  width: "1050px",
   textAlign: "center",
   position: "relative",
-  padding: "40px 0",
+  padding: "50px 0",
 };
 
 const topLineStyle = {
@@ -309,43 +309,46 @@ const bottomLineStyle = {
 };
 
 const systemMsgStyle = {
-  fontSize: "1.2rem",
+  fontSize: "1.4rem",
   letterSpacing: "10px",
-  marginBottom: "20px",
-  color: "#880000",
+  marginBottom: "24px",
+  color: "#aa3333",
+  textShadow: "0 0 6px rgba(255, 0, 0, 0.3)",
   textTransform: "uppercase",
 };
 
 const verdictLabelStyle = {
-  fontSize: "1.5rem",
-  marginBottom: "10px",
+  fontSize: "1.8rem",
+  fontWeight: 700,
+  marginBottom: "12px",
   color: "#ffffff",
-  textShadow: "0 0 5px #ff0000",
+  textShadow: "0 0 10px rgba(255, 80, 80, 0.9), 0 0 25px rgba(255, 0, 0, 0.5)",
 };
 
 const targetNameStyle = {
-  fontSize: "4rem",
+  fontSize: "4.5rem",
   fontWeight: 900,
   textTransform: "uppercase",
   color: "#ff0000",
   textShadow: "0 0 20px #ff0000, 0 0 50px #ff0000",
-  margin: "15px 0",
+  margin: "18px 0",
   animation: "glitch-blink 0.4s step-end infinite",
 };
 
 const warningFooterStyle = {
-  marginTop: "20px",
-  fontSize: "1rem",
-  color: "#440000",
+  marginTop: "24px",
+  fontSize: "1.1rem",
+  color: "#663333",
+  textShadow: "0 0 4px rgba(255, 0, 0, 0.2)",
   letterSpacing: "5px",
 };
 
 const reasonContainerStyle = {
-  width: "800px",
+  width: "1050px",
   background: "rgba(20, 0, 0, 0.6)",
   border: "1px solid rgba(255, 0, 0, 0.3)",
   borderRadius: "4px",
-  padding: "25px",
+  padding: "35px",
   position: "relative",
   boxShadow: "inset 0 0 20px rgba(255, 0, 0, 0.1)",
   overflow: "hidden",
@@ -364,37 +367,51 @@ const scanLineStyle = {
 };
 
 const reasonHeaderStyle = {
-  fontSize: "0.9rem",
-  color: "#ff0000",
-  opacity: 0.7,
-  borderBottom: "1px solid rgba(255, 0, 0, 0.2)",
-  paddingBottom: "10px",
+  fontSize: "1.05rem",
+  color: "rgba(255, 120, 120, 0.8)",
+  textShadow: "0 0 6px rgba(255, 0, 0, 0.3)",
+  borderBottom: "1px solid rgba(255, 0, 0, 0.25)",
+  paddingBottom: "12px",
   marginBottom: "20px",
   display: "flex",
   justifyContent: "space-between",
 };
 
 const reasonContentStyle = {
-  fontSize: "1.1rem",
+  fontSize: "1.3rem",
   lineHeight: 1.8,
-  color: "#ffcccc",
+  color: "#ffffff",
+  textShadow:
+    "0 0 8px rgba(255, 80, 80, 0.8), 0 0 20px rgba(255, 0, 0, 0.4)",
   textAlign: "left",
   wordBreak: "keep-all",
 };
 
 const analysisTagStyle = {
   display: "inline-block",
-  padding: "2px 8px",
-  background: "rgba(255, 0, 0, 0.2)",
-  fontSize: "0.8rem",
+  padding: "6px 16px",
+  background: "rgba(255, 0, 0, 0.25)",
+  border: "1px solid rgba(255, 60, 60, 0.4)",
+  fontSize: "1.15rem",
+  fontWeight: "bold",
+  color: "#ffffff",
+  textShadow:
+    "0 0 8px rgba(255, 80, 80, 0.9), 0 0 20px rgba(255, 0, 0, 0.5)",
   marginRight: "10px",
   borderRadius: "2px",
   verticalAlign: "middle",
 };
 
 const typingTextStyle = {
+  fontSize: "1.5rem",
+  fontWeight: 800,
+  lineHeight: 1.8,
+  color: "#ffffff",
+  textShadow:
+    "0 0 8px rgba(255, 80, 80, 0.8), 0 0 20px rgba(255, 0, 0, 0.4)",
   borderRight: "2px solid #ff0000",
   animation: "caret 0.8s infinite",
+  wordBreak: "keep-all",
 };
 
 const animationStyles = `
