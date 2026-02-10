@@ -119,7 +119,7 @@ class LobbyService {
 
   handlePersonalMessage(message) {
     const { type } = message || {};
-    console.log("개인:", message);
+    //console.log("개인:", message);
 
     // 개인 게임 메시지는 gameService에서 처리
     if (
