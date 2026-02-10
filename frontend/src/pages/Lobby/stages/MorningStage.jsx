@@ -1,5 +1,5 @@
 // src/pages/Lobby/stages/MorningStage.jsx
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import RollModal from "../../../components/InGame/roll";
 import Timer from "../../../components/InGame/Timer";
@@ -113,75 +113,21 @@ export default function MorningStage() {
   // ✅ 10초 남으면 안내 오버레이
   const showAiSoon = remainSec > 0 && remainSec <= 10;
 
-  /* =========================================================
-     ✅ LobbyStage와 동일한 “높이 기준 스케일” 반응형
-     ========================================================= */
-  const BASE_W = 1280;
-  const BASE_H = 760;
-  const FIXED_PADDING = 30;
-  const MIN_SCALE = 0.6;
-
-  const stageRef = useRef(null);
-  const [scale, setScale] = useState(1);
-
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
-
-    const ro = new ResizeObserver((entries) => {
-      const cr = entries[0]?.contentRect;
-      if (!cr) return;
-
-      const w = cr.width;
-      const h = cr.height;
-
-      const availW = Math.max(0, w - FIXED_PADDING * 2);
-      const availH = Math.max(0, h - FIXED_PADDING * 2);
-
-      const sByH = availH / BASE_H;
-      const sByW = availW / BASE_W;
-
-      const raw = Math.min(sByH, sByW, 1);
-      const next = Math.max(raw, MIN_SCALE);
-
-      setScale((prev) => (Math.abs(prev - next) < 0.001 ? prev : next));
-    });
-
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   return (
     <>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&family=Noto+Sans+KR:wght@400;700&family=Share+Tech+Mono&display=swap');
 
-        /* ✅✅✅ 바깥 래퍼: 패딩 고정 + 중앙 유지 */
+        /* ✅✅✅ 바깥 래퍼: 10px 여백 + 화면 꽉 채우기 */
         .morning-stage-viewport {
           width: 100%;
           height: 100%;
           min-height: 0;
           box-sizing: border-box;
-
-          display: flex;
-          justify-content: center;
-          align-items: center;
-
-          padding: ${FIXED_PADDING}px;
+          padding: 10px;
           overflow: visible;
         }
 
-        /* ✅ 스케일된 실제 점유 영역(중앙정렬용) */
-        .morning-stage-sizer {
-          width: calc(${BASE_W}px * var(--morning-scale, 1));
-          height: calc(${BASE_H}px * var(--morning-scale, 1));
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          position: relative;
-        }
-
-        /* ✅ "원본 캔버스" 자체는 고정 크기 */
         .morning-terminal-root {
           /* ✅ Morning(밝은 화이트 + 노랑/주황) 토큰 */
           --color-primary: #ff9f1c;
@@ -201,14 +147,11 @@ export default function MorningStage() {
             rgba(0, 0, 0, 0.03) 5px
           );
 
-          width: ${BASE_W}px;
-          height: ${BASE_H}px;
+          width: 100%;
+          height: 100%;
           margin: 0;
           padding: 0;
           box-sizing: border-box;
-
-          transform: scale(var(--morning-scale, 1));
-          transform-origin: center center;
 
           background-color: var(--color-bg);
           background-image:
@@ -234,11 +177,8 @@ export default function MorningStage() {
         .morning-terminal-root .font-ui { font-weight: 700; }
 
         .morning-terminal-console {
-          width: 95%;
-          max-width: 1400px;
-          height: 90%;
-          /* ✅ 고정 캔버스 안에서 비율 유지 */
-          max-height: calc(${BASE_H}px - 40px);
+          width: 100%;
+          height: 100%;
 
           background: var(--color-panel);
           border: 4px solid rgba(255, 159, 28, 0.35);
@@ -522,14 +462,8 @@ export default function MorningStage() {
         />
       )}
 
-      {/* ✅✅✅ LobbyStage와 동일한 반응형 래퍼 */}
-      <div
-        ref={stageRef}
-        className="morning-stage-viewport"
-        style={{ ["--morning-scale"]: scale }}
-      >
-        <div className="morning-stage-sizer">
-          <div className="morning-terminal-root">
+      <div className="morning-stage-viewport">
+        <div className="morning-terminal-root">
             {/* ✅ 10초 남으면 중앙 메시지 (스케일에 같이 따라감) */}
             {showAiSoon && (
               <div className="morning-ai-soon" aria-hidden="true">
@@ -590,6 +524,7 @@ export default function MorningStage() {
                       selectedUserId={selectedUserId}
                       onSelectUser={handleSelectUser}
                       allyAlienUserId={allyAlienUserId}
+                      showRoleBadges={Boolean(isMeDead)}
                     />
                   </div>
                 </section>
@@ -611,7 +546,6 @@ export default function MorningStage() {
               </main>
             </div>
           </div>
-        </div>
 
         {/* 모달 유지 */}
         <RuleModal isOpen={isRuleOpen} onClose={closeRule} theme="morning" />
