@@ -27,8 +27,8 @@ JWT_ACCESS_EXPIRATION=3600000
 JWT_REFRESH_EXPIRATION=86400000
 
 # [GMS KEY]
-GMS_KEY=S14P12A601-de6980c8-a878-47a1-b098-7c7b965f9950
-OPENAI_BASE_URL=https://gms.ssafy.io/gmsapi/api.openai.com/v1
+GMS_KEY=
+OPENAI_BASE_URL=
 EOF
   echo "✅ .env 파일 생성됨. (필요 시 키 값을 수정하세요)"
 else

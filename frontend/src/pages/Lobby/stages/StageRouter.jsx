@@ -6,7 +6,7 @@ import { useAppStore } from "../../../store";
 // 너 프로젝트 경로에 맞춰 수정
 import Ending from "../../../components/InGame/ending";
 import PirateResult from "../../../components/InGame/pirateResult";
-import Roll from "../../../components/InGame/roll";
+import Roll from "../../../components/InGame/start_roll";
 import AiStage from "./AiStage";
 import LobbyStage from "./LobbyStage";
 import MorningStage from "./MorningStage";

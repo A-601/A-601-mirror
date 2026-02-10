@@ -97,7 +97,6 @@ public class RoomBroadcastService {
             .timestamp(String.valueOf(System.currentTimeMillis()))
             .build();
 
-        roomLogService.saveRoomLog(roomId, "NOTICE", userId + "님이 나갔습니다.", userId);
         messagingTemplate.convertAndSend("/topic/room/" + roomId, message);
 
         broadcastGameStatus(roomId);
@@ -164,8 +163,6 @@ public class RoomBroadcastService {
             .newHostId(newHostId)
             .timestamp(String.valueOf(System.currentTimeMillis()))
             .build();
-
-        roomLogService.saveRoomLog(roomId, "NOTICE", newHostId + "님이 새로운 방장이 되었습니다.", newHostId);
         broadcastToRoom(roomId, "host-changed", message);
         log.info("👑 방장 변경 알림 - roomId: {}, newHostId: {}", roomId, newHostId);
     }

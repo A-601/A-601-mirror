@@ -3,7 +3,7 @@ Backend(Spring), Frontend(React), AI(Python), common(Infra,문서) 팀원 모두
 
 ---
 
-# 📜 Project A: Team Convention Guide
+# 📜 Project : Team Convention Guide
 
 ## 1. 개발 컨벤션 (Coding Standards)
 

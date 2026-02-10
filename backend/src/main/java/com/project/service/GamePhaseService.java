@@ -206,7 +206,7 @@ public class GamePhaseService {
         if (state == null)
             return;
 
-        long duration = 60000; // 60초
+        long duration = 30000; // 30초
         long now = System.currentTimeMillis();
 
         GamePhaseData newState = GamePhaseData.builder()
@@ -465,7 +465,7 @@ public class GamePhaseService {
             // [AiJudge] 게임 종료 시 Redis 데이터 정리 (판결 충돌 방지)
             int currentTurn = (roomInfo != null) ? roomInfo.getCurrentTurn() : 20;
             aiJudgeService.clearGameData(roomId, currentTurn);
-            redisRoomRepository.deleteActions(roomId, currentTurn);
+            redisRoomRepository.deleteActions(roomId);
 
             // --- 게임 결과 전송 완료: 이제 연결 끊긴(OFFLINE) 유저들을 방에서 정리합니다 ---
             List<String> disconnectedIds = players.values().stream()
