@@ -78,9 +78,12 @@ export default function LobbyMain() {
     return currentStage === "night" && isHumanOrPirate && nightIntroDone;
   }, [currentStage, myRole, nightIntroDone, isMeDead]);
 
-  return (
-    <GameBackground stage={bgStage} showNightFog={showNightFog}>
-      <LobbyShell />
-    </GameBackground>
+ return (
+    <div style={{ width: '100vw', height: '100vh', overflow: 'hidden' }}>
+      <GameBackground stage={bgStage} showNightFog={showNightFog}>
+        {/* LobbyShell 자체가 fixed로 뜰 것이므로 여기서는 위치만 잡아줌 */}
+        <LobbyShell />
+      </GameBackground>
+    </div>
   );
 }
