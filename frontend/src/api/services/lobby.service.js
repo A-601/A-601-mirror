@@ -119,13 +119,15 @@ class LobbyService {
 
   handlePersonalMessage(message) {
     const { type } = message || {};
-    //console.log("개인:", message);
+    console.log("개인:", message);
 
     // 개인 게임 메시지는 gameService에서 처리
     if (
       type === "GAME_START" ||
       type === "ALIEN_PICK" ||
-      type === "VIDEO_VIEW"
+      type === "VIDEO_VIEW" ||
+      type === "SYS_PICK" ||
+      type === "ALL_ROLES"
     ) {
       gameService.handlePersonalMessage(message);
       return;
