@@ -4,6 +4,7 @@ import {
   VideoCameraAddOutlined,
 } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 export const DeviceSettingModal = ({
   isOpen,
@@ -39,9 +40,9 @@ export const DeviceSettingModal = ({
      ✅ 반응형 Scale (고정 캔버스 + transform scale)
      - "높이 기준" 우선으로 줄어들고, 가로도 넘치면 제한
      ========================================================= */
-  const BASE_W = 920; // .a601-terminal width: min(920px, 100%)
-  const BASE_H = 720; // ✅ 고정 캔버스 높이(안전값). 필요시 680~760 조절 가능
-  const FIXED_PADDING = 20; // overlay padding과 맞춤
+  const BASE_W = 920;
+  const BASE_H = 720;
+  const FIXED_PADDING = 20;
   const MIN_SCALE = 0.6;
 
   const viewportRef = useRef(null);
@@ -63,7 +64,6 @@ export const DeviceSettingModal = ({
       const availW = Math.max(0, w - FIXED_PADDING * 2);
       const availH = Math.max(0, h - FIXED_PADDING * 2);
 
-      // ✅ 높이 기준 우선 + 가로 제한
       const sByH = availH / BASE_H;
       const sByW = availW / BASE_W;
 
@@ -303,31 +303,25 @@ export const DeviceSettingModal = ({
 
   if (!isOpen) return null;
 
-  return (
+  // ✅ 핵심: body로 포털
+  return createPortal(
     <>
       <style>{`
         .a601-modal-overlay {
           position: fixed;
           inset: 0;
-          z-index: 9999;
-
-          /* ✅ 스크롤 가능(모달이 커질 때) */
+          z-index: 20000;
+          isolation: isolate;
           overflow: auto;
-
           display: flex;
           align-items: center;
           justify-content: center;
-
           background: rgba(0,0,0,0.78);
           backdrop-filter: blur(10px);
-
           padding: ${FIXED_PADDING}px;
-
-          /* ✅ 스크롤 시에도 중앙 유지 감(여유공간 있을 때) */
           box-sizing: border-box;
         }
 
-        /* ✅ 중앙/스케일 기준 박스: 실제 viewport 사이즈 측정용 */
         .a601-viewport {
           width: 100%;
           min-height: 100%;
@@ -336,7 +330,6 @@ export const DeviceSettingModal = ({
           justify-content: center;
         }
 
-        /* ✅ 스케일된 점유 영역 */
         .a601-sizer {
           width: calc(${BASE_W}px * var(--a601-scale, 1));
           height: calc(${BASE_H}px * var(--a601-scale, 1));
@@ -345,15 +338,11 @@ export const DeviceSettingModal = ({
           justify-content: center;
         }
 
-        /* ✅ 고정 캔버스 */
         .a601-terminal {
           width: ${BASE_W}px;
-          /* ✅ 고정 높이(스케일 기준). 내부 내용은 그대로 */
           box-sizing: border-box;
-
           transform: scale(var(--a601-scale, 1));
           transform-origin: center center;
-
           background: var(--color-panel-metal, #1a1010);
           border: 4px solid #331111;
           border-image: linear-gradient(to bottom right, #662222, #220505, #662222) 1;
@@ -436,7 +425,6 @@ export const DeviceSettingModal = ({
           letter-spacing: 0.5px;
         }
 
-        /* ✅ preview/오른쪽 패널 세로 중앙 맞춤 */
         .a601-split {
           display: grid;
           grid-template-columns: 1fr 360px;
@@ -527,7 +515,7 @@ export const DeviceSettingModal = ({
           background: rgba(10,5,5,0.98);
           border: 1px solid rgba(255,0,0,0.45);
           box-shadow: 0 0 20px rgba(255,0,0,0.12), inset 0 0 18px rgba(0,0,0,0.75);
-          z-index: 20;
+          z-index: 20010;
           max-height: 220px;
           overflow: auto;
         }
@@ -541,7 +529,6 @@ export const DeviceSettingModal = ({
           color: rgba(255,255,255,0.85);
           cursor: pointer;
           font-size: 0.9rem;
-
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
@@ -589,7 +576,6 @@ export const DeviceSettingModal = ({
           transition: width 120ms linear;
         }
 
-        /* ✅ 모바일에서는 레이아웃 자체도 한 줄로 (scale + 구조 둘 다 적용) */
         @media (max-width: 900px) {
           .a601-split { grid-template-columns: 1fr; }
           .a601-toggle-btn { width: 120px; }
@@ -598,13 +584,11 @@ export const DeviceSettingModal = ({
       `}</style>
 
       <div className="a601-modal-overlay" role="dialog" aria-modal="true">
-        {/* ✅ viewport 측정용 wrapper */}
         <div
           ref={viewportRef}
           className="a601-viewport"
           style={{ ["--a601-scale"]: scale }}
         >
-          {/* ✅ 스케일 점유 영역 */}
           <div className="a601-sizer">
             <div className="a601-terminal">
               <div className="a601-modal-header">
@@ -817,6 +801,7 @@ export const DeviceSettingModal = ({
         </div>
         {/* viewport end */}
       </div>
-    </>
+    </>,
+    document.body,
   );
 };
