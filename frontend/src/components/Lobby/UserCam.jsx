@@ -379,6 +379,12 @@ const UserCam = memo(
     const isMorning = theme === "morning" || theme === "blue";
     const isNight = theme === "night" || theme === "purple";
 
+    // ✅ 레이어 고정 (이미지/비디오 < 배지)
+    const Z_MEDIA = 10;
+    const Z_OVERLAY = 60; // 스캔/펄스 같은 효과
+    const Z_BADGE = 120; // 모든 배지
+    const Z_TOP = 9999; // PROTECTED 같은 최상단
+
     // ✅✅✅ (추가) 역할 뱃지 사용 여부 + 팔레트
     const hasRoleBadge = Boolean(revealedRole);
 
@@ -621,7 +627,7 @@ const UserCam = memo(
               </>
             )}
 
-            {/* ✅✅ 사망자 타일: dead 이미지로 교체 */}
+            {/* ✅✅ 사망자 타일: dead 이미지로 교체 (Z_MEDIA로 고정) */}
             {isDead && deadSlotSrc && (
               <img
                 src={deadSlotSrc}
@@ -632,13 +638,13 @@ const UserCam = memo(
                   width: "100%",
                   height: "100%",
                   objectFit: "cover",
-                  zIndex: 8,
+                  zIndex: Z_MEDIA,
                 }}
               />
             )}
 
-            {/* ✅ CCTV 결과 */}
-            {!isDead && showCctvResult && cctvResultSrc && (
+            {/* ✅ CCTV 결과 (isDead 조건 제거 + Z_MEDIA로 고정) */}
+            {showCctvResult && cctvResultSrc && (
               <img
                 src={cctvResultSrc}
                 alt="cctv-result"
@@ -648,7 +654,7 @@ const UserCam = memo(
                   width: "100%",
                   height: "100%",
                   objectFit: "cover",
-                  zIndex: 5,
+                  zIndex: Z_MEDIA,
                 }}
               />
             )}
@@ -668,6 +674,7 @@ const UserCam = memo(
                   objectFit: "cover",
                   backgroundColor: "#000",
                   transform: "scaleX(-1)",
+                  zIndex: Z_MEDIA,
                 }}
               />
             )}
@@ -686,6 +693,7 @@ const UserCam = memo(
                     : isNight
                       ? "radial-gradient(circle, rgba(20,8,30,0.95) 0%, rgba(0,0,0,0.98) 75%)"
                       : "radial-gradient(circle, #1a1a2e 0%, #000 100%)",
+                  zIndex: Z_MEDIA,
                 }}
               >
                 <img
@@ -737,7 +745,7 @@ const UserCam = memo(
                     top: "50%",
                     left: "50%",
                     transform: "translate(-50%, -50%)",
-                    zIndex: 60,
+                    zIndex: Z_OVERLAY,
                     pointerEvents: "none",
                     padding: "10px 16px",
                     borderRadius: 12,
@@ -782,14 +790,14 @@ const UserCam = memo(
               </>
             )}
 
-            {/* ✅✅✅ (추가) 역할 뱃지: 오른쪽 상단 */}
-            {!isDead && !showCctvResult && roleBadge && (
+            {/* ✅✅✅ (변경) 역할 뱃지: 오른쪽 상단 (dead/cctv에서도 표시 + Z_BADGE) */}
+            {roleBadge && (
               <div
                 style={{
                   position: "absolute",
                   top: 8,
-                  right: 8,
-                  zIndex: 95,
+                  left: 8,
+                  zIndex: Z_BADGE,
                   pointerEvents: "none",
                   padding: "6px 10px",
                   borderRadius: 999,
@@ -819,8 +827,8 @@ const UserCam = memo(
               </div>
             )}
 
-            {/* ✅ 아이콘/뱃지류는 dead면 숨김 */}
-            {!isDead && !showCctvResult && (
+            {/* ✅ (변경) 카메라 상태 아이콘: dead만 제외, CCTV에서도 표시 + Z_BADGE */}
+            {!isDead && (
               <div
                 style={{
                   position: "absolute",
@@ -834,7 +842,7 @@ const UserCam = memo(
                   padding: "4px 6px",
                   display: "flex",
                   alignItems: "center",
-                  zIndex: 40,
+                  zIndex: Z_BADGE,
                 }}
               >
                 {isVideoMuted ? (
@@ -857,7 +865,7 @@ const UserCam = memo(
                   fontSize: 12,
                   color: "#fff",
                   fontWeight: "bold",
-                  zIndex: 40,
+                  zIndex: Z_BADGE,
                   fontFamily: uiFont,
                 }}
               >
@@ -878,7 +886,7 @@ const UserCam = memo(
                   fontSize: 11,
                   color: "#fff",
                   fontWeight: "bold",
-                  zIndex: 40,
+                  zIndex: Z_BADGE,
                   boxShadow: "0 2px 8px rgba(168, 85, 247, 0.5)",
                   letterSpacing: 0.6,
                   fontFamily: uiFont,
@@ -901,7 +909,7 @@ const UserCam = memo(
                   color: "#fff",
                   fontSize: 11,
                   fontWeight: 900,
-                  zIndex: 85,
+                  zIndex: Z_BADGE,
                   boxShadow: "0 0 18px rgba(255, 0, 0, 0.35)",
                   letterSpacing: 0.2,
                   fontFamily: uiFont,
@@ -926,7 +934,7 @@ const UserCam = memo(
                   padding: "4px 8px",
                   color: "#fff",
                   fontSize: 11,
-                  zIndex: 40,
+                  zIndex: Z_BADGE,
                   letterSpacing: 0.4,
                   fontFamily: uiFont,
                 }}
@@ -976,7 +984,7 @@ const UserCam = memo(
                   top: 10,
                   left: "50%",
                   transform: "translateX(-50%)",
-                  zIndex: 9999,
+                  zIndex: Z_TOP,
                   pointerEvents: "none",
                   padding: "6px 10px",
                   borderRadius: 999,
@@ -1005,7 +1013,7 @@ const UserCam = memo(
                   position: "absolute",
                   left: 10,
                   bottom: 10,
-                  zIndex: 9999,
+                  zIndex: Z_TOP,
                   pointerEvents: "none",
                   display: "inline-flex",
                   alignItems: "center",
