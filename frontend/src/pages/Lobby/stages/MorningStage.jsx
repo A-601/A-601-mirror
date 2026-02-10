@@ -524,6 +524,7 @@ export default function MorningStage() {
                       selectedUserId={selectedUserId}
                       onSelectUser={handleSelectUser}
                       allyAlienUserId={allyAlienUserId}
+                      showRoleBadges={Boolean(isMeDead)}
                     />
                   </div>
                 </section>
