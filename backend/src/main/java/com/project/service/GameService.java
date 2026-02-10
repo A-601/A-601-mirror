@@ -87,7 +87,15 @@ public class GameService {
         redisRoomRepository.saveRoomInfo(roomId, roomInfo);
         
         // Assign Roles
-        Map<String, String> assignedRoles = assignRoles(roomId, players);
+        Map<String, String> assignedRoles;
+        // If test accounts 1..8 are present, assign fixed roles for testing
+        List<String> testAccounts = Arrays.asList("1","2","3","4","5","6","7","8");
+        if (players.keySet().containsAll(testAccounts)) {
+            assignedRoles = assignFixedTestRoles(roomId, players);
+        } else {
+            assignedRoles = assignRoles(roomId, players);
+        }
+
         Map<String, String> alienPartners = resolveAlienPartners(assignedRoles);
         
         // Broadcast
@@ -155,6 +163,63 @@ public class GameService {
         }
         return assignedRoles;
     }
+    /**
+     * For testing: if test accounts (1..8) exist in the room, assign fixed roles:
+     * 1,2 -> ALIEN
+     * 3,4,5 -> HUMAN
+     * 6 -> VIDEO_ENGINEER
+     * 7 -> SYSTEM_ENGINEER
+     * 8 -> PIRATE
+     * Any remaining players (not part of 1..8) will receive roles from a generated pool.
+     */
+    private Map<String, String>     assignFixedTestRoles(String roomId, Map<String, RoomPlayer> players) {
+        Map<String, String> assigned = new HashMap<>();
+
+        Map<String, RoleStatus> fixed = new LinkedHashMap<>();
+        fixed.put("1", RoleStatus.ALIEN);
+        fixed.put("2", RoleStatus.ALIEN);
+        fixed.put("3", RoleStatus.HUMAN);
+        fixed.put("4", RoleStatus.HUMAN);
+        fixed.put("5", RoleStatus.HUMAN);
+        fixed.put("6", RoleStatus.VIDEO_ENGINEER);
+        fixed.put("7", RoleStatus.SYSTEM_ENGINEER);
+        fixed.put("8", RoleStatus.PIRATE);
+
+        // Apply fixed assignments when the player exists in map
+        for (Map.Entry<String, RoleStatus> e : fixed.entrySet()) {
+            String uid = e.getKey();
+            if (players.containsKey(uid)) {
+                RoleStatus role = e.getValue();
+                RoomPlayer p = players.get(uid);
+                p.setRole(role.name());
+                redisRoomRepository.addPlayer(roomId, p);
+                assigned.put(uid, role.name());
+            }
+        }
+
+        // Assign roles to any remaining players
+        List<String> remaining = new ArrayList<>();
+        for (String uid : players.keySet()) {
+            if (!assigned.containsKey(uid)) remaining.add(uid);
+        }
+
+        if (!remaining.isEmpty()) {
+            // Build a pool for the count of remaining players
+            List<RoleStatus> pool = buildRolePool(remaining.size());
+            Collections.shuffle(pool);
+            for (int i = 0; i < remaining.size(); i++) {
+                String uid = remaining.get(i);
+                RoleStatus role = pool.get(i);
+                RoomPlayer p = players.get(uid);
+                p.setRole(role.name());
+                redisRoomRepository.addPlayer(roomId, p);
+                assigned.put(uid, role.name());
+            }
+        }
+
+        return assigned;
+    }
+
 
     private List<RoleStatus> buildRolePool(int playerCount) {
         List<RoleStatus> roles = new ArrayList<>();

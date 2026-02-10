@@ -95,6 +95,12 @@ public class RoomService {
         if (redisRoomRepository.isTitleExists(request.getTitle())) {
             throw new IllegalArgumentException("방 제목이 이미 존재합니다.");
         }
+        
+        // 2.5. 시연용 제한: 오직 'preview'라는 제목만 허용
+        if (!"preview".equals(request.getTitle())) {
+            throw new IllegalArgumentException("시연용 서버입니다");
+        }
+
 
         // 3. 방 고유 UUID 생성
         String roomId = UUID.randomUUID().toString();
