@@ -3,9 +3,9 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 
-import EditRoomModal from "../../../components/modal/editRoomModal";
 import ChatPanel from "../../../components/Lobby/ChatPanel";
 import VideoGrid from "../../../components/Lobby/VideoGrid";
+import EditRoomModal from "../../../components/modal/editRoomModal";
 
 import { useIdentityMapper } from "../../../hooks/lobby/useIdentityMapper";
 import { useLiveKitChat } from "../../../hooks/lobby/useLiveKitChat";
@@ -102,7 +102,10 @@ export default function LobbyStage({ roomId }) {
     const list = Array.isArray(userList) ? userList : [];
     const max = Number(roomInfoFromStore?.maxUsers ?? 0);
     const currentFromRoomInfo = Number(roomInfoFromStore?.currentUsers ?? 0);
-    const current = Number.isFinite(currentFromRoomInfo) && currentFromRoomInfo > 0 ? currentFromRoomInfo : list.length;
+    const current =
+      Number.isFinite(currentFromRoomInfo) && currentFromRoomInfo > 0
+        ? currentFromRoomInfo
+        : list.length;
 
     if (!Number.isFinite(max) || max <= 0) return false;
     if (current < max) return false;
@@ -111,7 +114,12 @@ export default function LobbyStage({ roomId }) {
     if (nonHostUsers.length === 0) return false;
 
     return nonHostUsers.every((u) => Boolean(u?.isReady));
-  }, [roomInfoFromStore?.hostId, roomInfoFromStore?.maxUsers, roomInfoFromStore?.currentUsers, userList]);
+  }, [
+    roomInfoFromStore?.hostId,
+    roomInfoFromStore?.maxUsers,
+    roomInfoFromStore?.currentUsers,
+    userList,
+  ]);
 
   const { initialIsPrivate, initialPin } = useMemo(() => {
     const jp = toStr(joinPassword);
@@ -128,7 +136,10 @@ export default function LobbyStage({ roomId }) {
     setIsEditRoomModalOpen(true);
   }, [isHost]);
 
-  const handleCloseEditRoomModal = useCallback(() => setIsEditRoomModalOpen(false), []);
+  const handleCloseEditRoomModal = useCallback(
+    () => setIsEditRoomModalOpen(false),
+    [],
+  );
 
   const handleSubmitEditRoom = useCallback(
     async ({ maxUsers, isPrivate, pin }) => {
@@ -202,8 +213,7 @@ export default function LobbyStage({ roomId }) {
 
   return createPortal(
     <>
-
-    <style>{`
+      <style>{`
       .lobby-stage-viewport {
         position: fixed;
         top: 0;
@@ -427,17 +437,21 @@ export default function LobbyStage({ roomId }) {
       }
     `}</style>
 
-      <div ref={stageRef} className="lobby-stage-viewport" style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        width: '100vw',
-        height: '100vh',
-        zIndex: 9999,
-        margin: 0,
-        padding: 0,
-        overflow: 'hidden',
-      }}>
+      <div
+        ref={stageRef}
+        className="lobby-stage-viewport"
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          width: "100vw",
+          height: "100vh",
+          zIndex: 9999,
+          margin: 0,
+          padding: 0,
+          overflow: "hidden",
+        }}
+      >
         <div className="lobby-stage-sizer">
           <div className="lobby-terminal-root">
             <div className="lobby-terminal-console">
@@ -445,18 +459,43 @@ export default function LobbyStage({ roomId }) {
                 <div className="lobby-ship-info">
                   <h1>{roomTitle}</h1>
                   <div className="lobby-ship-sub">
-                    {isHost ? "HOST" : "GUEST"} | USERS {currentUsers}/{maxUsers}
+                    {isHost ? "HOST" : "GUEST"} | USERS {currentUsers}/
+                    {maxUsers}
                     {initialIsPrivate ? " | LOCKED 🔒" : " | OPEN"}
                   </div>
                 </div>
 
                 <div className="lobby-top-actions">
-                  <button type="button" className="lobby-mini-btn danger" onClick={openRule}>RULE</button>
-                  <button type="button" className="lobby-mini-btn danger" onClick={handleOpenDeviceSetting}>DEVICE</button>
+                  <button
+                    type="button"
+                    className="lobby-mini-btn danger"
+                    onClick={openRule}
+                  >
+                    RULE
+                  </button>
+                  <button
+                    type="button"
+                    className="lobby-mini-btn danger"
+                    onClick={handleOpenDeviceSetting}
+                  >
+                    DEVICE
+                  </button>
                   {isHost && (
-                    <button type="button" className="lobby-mini-btn danger" onClick={handleRoomSetting}>SETTINGS</button>
+                    <button
+                      type="button"
+                      className="lobby-mini-btn danger"
+                      onClick={handleRoomSetting}
+                    >
+                      SETTINGS
+                    </button>
                   )}
-                  <button type="button" className="lobby-mini-btn danger" onClick={handleLeave}>LEAVE</button>
+                  <button
+                    type="button"
+                    className="lobby-mini-btn danger"
+                    onClick={handleLeave}
+                  >
+                    LEAVE
+                  </button>
                 </div>
               </header>
 
@@ -511,6 +550,6 @@ export default function LobbyStage({ roomId }) {
         <RuleModal isOpen={isRuleOpen} onClose={closeRule} theme="red" />
       </div>
     </>,
-    document.body
+    document.body,
   );
 }
