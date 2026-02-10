@@ -16,16 +16,21 @@ import com.project.dto.game.IsHostResponse;
 import com.project.dto.ai.AiResultEnvelopeDto;
 import com.project.dto.game.GameStartResponse;
 import com.project.dto.game.PlayerDeathResponse;
+import com.project.dto.action.AllRolesResponse;
 import com.project.dto.action.VideoViewResponse;
 import com.project.dto.action.AlienPickResponse;
 import com.project.repository.RedisRoomRepository;
+import com.project.domain.type.DeathReason;
+import com.project.dto.game.PlayerDeathData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
+import java.util.List;
 import java.util.Comparator;
+import java.util.stream.Collectors;
 import com.project.domain.type.RoomStatus;
 
 /**
@@ -46,6 +51,71 @@ public class RoomBroadcastService {
     private final SimpMessagingTemplate messagingTemplate;
     private final RedisRoomRepository redisRoomRepository;
     private final RoomLogService roomLogService;
+    private final LiveKitService liveKitService;
+
+    /**
+     * 통합된 플레이어 사망 처리 로직
+     */
+    public void handlePlayerDeath(String roomId, String targetUserId, DeathReason reason, String scenario) {
+        RoomPlayer targetPlayer = redisRoomRepository.getPlayer(roomId, targetUserId);
+        if (targetPlayer == null || !targetPlayer.isAlive()) return;
+
+        // 1. Mark as Dead
+        targetPlayer.setAlive(false);
+        redisRoomRepository.addPlayer(roomId, targetPlayer);
+
+        // 2. Block LiveKit Pub/Sub
+        try {
+            boolean ok = liveKitService.blockParticipantPubSub(roomId, targetPlayer.getNickname(), false, true);
+            log.info("LiveKit block for killed player {} in room {} => {}", targetUserId, roomId, ok);
+        } catch (Exception e) {
+            log.error("Error blocking LiveKit participant for killed player {}", targetUserId, e);
+        }
+
+        // 3. Broadcast Death Message (Public)
+        PlayerDeathData deathData = PlayerDeathData.builder()
+                .userId(targetUserId)
+                .reason(reason)
+                .scenario(scenario)
+                .build();
+
+        broadcastPlayerDeath(roomId, PlayerDeathResponse.builder()
+                .type(MessageType.PLAYER_DEATH)
+                .data(deathData)
+                .build());
+
+        // 4. Send All Roles to the Dead Player (Private)
+        Map<String, RoomPlayer> allPlayers = redisRoomRepository.getAllPlayers(roomId);
+        if (allPlayers != null) {
+            List<AllRolesResponse.UserRole> roleList = allPlayers.values().stream()
+                    .map(p -> AllRolesResponse.UserRole.builder()
+                            .userId(p.getUserId())
+                            .role(p.getRole())
+                            .build())
+                    .collect(Collectors.toList());
+
+            AllRolesResponse allRolesResponse = AllRolesResponse.builder()
+                    .type(MessageType.ALL_ROLES)
+                    .userRole(roleList)
+                    .build();
+
+            sendPrivateMessage("/topic/room/" + roomId + "/" + targetUserId, allRolesResponse);
+        }
+    }
+
+    /**
+     * 관전자(죽은 플레이어)들에게 액션 결과 브로드캐스트
+     */
+    public void broadcastActionToSpectators(String roomId, Object payload) {
+        Map<String, RoomPlayer> allPlayers = redisRoomRepository.getAllPlayers(roomId);
+        if (allPlayers == null) return;
+
+        for (RoomPlayer p : allPlayers.values()) {
+            if (!p.isAlive()) { // 죽은 사람 = 관전자
+                 sendPrivateMessage("/topic/room/" + roomId + "/" + p.getUserId(), payload);
+            }
+        }
+    }
 
     /**
      * 특정 방의 모든 클라이언트에게 메시지 브로드캐스트

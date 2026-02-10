@@ -7,6 +7,8 @@ public enum MessageType {
     PLAYER_DEATH,
     VIDEO_VIEW,
     ALIEN_PICK,
+    ALL_ROLES,
+    SYS_PICK,
     PIRATE_SHOOT,
     GAME_OVER,
     CHAT,
