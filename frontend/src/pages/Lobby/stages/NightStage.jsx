@@ -338,9 +338,10 @@ export default function NightStage() {
         .lobby-terminal-root {
           width: 100%;
           height: 100%;
-          min-height: 100%;
+          min-height: 0;
           margin: 0;
-          padding: 0;
+          padding: 10px;
+          box-sizing: border-box;
           color: #f5e9ff;
           font-family: 'Noto Sans KR', sans-serif;
           font-weight: 700;
@@ -351,9 +352,8 @@ export default function NightStage() {
         }
 
         .lobby-terminal-console {
-          width: 95%;
-          max-width: 1400px;
-          height: 90vh;
+          width: 100%;
+          height: 100%;
           background: linear-gradient(135deg, #0b0614, #05010a);
           border: 4px solid rgba(168, 85, 247, 0.35);
           border-image: linear-gradient(to bottom right, #c084fc, #4c1d95, #2e1065) 1;
