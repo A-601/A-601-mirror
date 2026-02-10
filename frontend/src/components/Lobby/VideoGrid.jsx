@@ -48,6 +48,9 @@ const LobbyVideoGrid = memo(
 
     disableUserInteraction = false,
     theme = "red",
+
+    // ✅✅✅ (추가)
+    showRoleBadges = false,
   }) => {
     const lkParticipants = useLKParticipants();
     const roomInfo = useAppStore((s) => s.roomInfo);
@@ -57,6 +60,9 @@ const LobbyVideoGrid = memo(
     const myUserId = useAppStore((s) => s.myUserId);
 
     const isGameStarted = useAppStore((s) => s.isGameStarted);
+
+    // ✅✅✅ (추가) ALL_ROLES 저장된 맵
+    const revealedRolesByUserId = useAppStore((s) => s.revealedRolesByUserId);
 
     const deadSet = useMemo(() => {
       return new Set((deadUserIds || []).map((x) => String(x).trim()));
@@ -80,12 +86,12 @@ const LobbyVideoGrid = memo(
     const getIsReady = (identity) => {
       if (isGameStarted) return false;
 
-      const user = userList.find(
-        (u) =>
-          u.userId === identity ||
-          u.nickName === identity ||
-          String(u.userId) === identity,
-      );
+      const user = (userList || []).find((u) => {
+        const uid = String(u?.userId ?? "").trim();
+        const nick = String(u?.nickName ?? "").trim();
+        const idt = String(identity ?? "").trim();
+        return uid === idt || nick === idt;
+      });
 
       if (
         user?.userId === roomInfo?.hostId ||
@@ -138,6 +144,26 @@ const LobbyVideoGrid = memo(
       ? "0 0 18px rgba(76,29,149,0.20), inset 0 0 22px rgba(168,85,247,0.10)"
       : "none";
 
+    // ✅✅✅ 핵심: identity -> userId 매핑 강화 (nickName / userId / 숫자 identity 지원)
+    const resolveTileUserId = (identity) => {
+      const idt = String(identity ?? "").trim();
+      if (!idt) return "";
+
+      const u = (userList || []).find((x) => {
+        const uid = String(x?.userId ?? "").trim();
+        const nick = String(x?.nickName ?? "").trim();
+        return nick === idt || uid === idt;
+      });
+
+      const uid = String(u?.userId ?? "").trim();
+      if (uid) return uid;
+
+      // userList에서 못 찾았지만 identity 자체가 "2", "5" 같은 userId 형태면 그대로 사용
+      if (/^\d+$/.test(idt)) return idt;
+
+      return "";
+    };
+
     return (
       <div
         style={{
@@ -161,11 +187,7 @@ const LobbyVideoGrid = memo(
             String(lk?.identity ?? "").trim() || `Player${idx + 1}`;
           const key = getStableKey(lk, idx);
 
-          const tileUserId = String(
-            (userList || []).find((u) => String(u?.nickName ?? "") === identity)
-              ?.userId ?? "",
-          ).trim();
-
+          const tileUserId = resolveTileUserId(identity);
           const isDeadTile = Boolean(tileUserId && deadSet.has(tileUserId));
 
           const isSelected =
@@ -198,10 +220,17 @@ const LobbyVideoGrid = memo(
           const isAllyAlien =
             Boolean(allyId) && Boolean(tileUserId) && tileUserId === allyId;
 
+          // ✅ SYS_PICK(보호대상) 표시도 tileUserId 기반
           const isSecurityPicked =
             Boolean(securityUid) &&
             Boolean(tileUserId) &&
             tileUserId === securityUid;
+
+          // ✅✅✅ (추가) role badge 노출용 (showRoleBadges && tileUserId 있을 때만)
+          const revealedRole =
+            showRoleBadges && tileUserId
+              ? String(revealedRolesByUserId?.[tileUserId] ?? "").trim()
+              : "";
 
           return (
             <div
@@ -228,6 +257,10 @@ const LobbyVideoGrid = memo(
                 isSecurityPicked={isSecurityPicked}
                 theme={theme}
                 isDead={isDeadTile}
+                myUserId={myUserId} // (기존 props 유지 목적 - UserCam에서 쓰고 있으면 그대로 활용)
+                // ✅✅✅ (추가) role badge를 위한 정보
+                tileUserId={tileUserId}
+                revealedRole={revealedRole}
               />
             </div>
           );

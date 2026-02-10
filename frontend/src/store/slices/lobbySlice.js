@@ -162,6 +162,10 @@ export const createLobbySlice = (set, get) => {
     // Death list
     deadUserIds: [],
 
+    // ✅✅✅ (추가) 죽은 뒤 공개되는 전체 역할 맵
+    // { [userId: string]: "ALIEN" | "HUMAN" | "SYSTEM_ENGINEER" | "VIDEO_ENGINEER" | "PIRATE" }
+    revealedRolesByUserId: {},
+
     // ✅ AI_RESULT 저장 (ResultAi에서 표시)
     judgeResult: null,
 
@@ -207,6 +211,27 @@ export const createLobbySlice = (set, get) => {
       set({ messages: [...(get().messages || []), msg] }),
 
     setPendingStage: (stage) => set({ pendingStage: stage ?? null }),
+
+    // ✅✅✅ (추가) ALL_ROLES 저장
+    // userRoleArray 예: [{ userId: "1", role: "HUMAN" }, ...]
+    setRevealedRoles: (userRoleArray) => {
+      const arr = Array.isArray(userRoleArray) ? userRoleArray : [];
+      const map = {};
+
+      for (const it of arr) {
+        const uid = String(it?.userId ?? "").trim();
+        const role = String(it?.role ?? "")
+          .trim()
+          .toUpperCase();
+        if (!uid || !role) continue;
+        map[uid] = role;
+      }
+
+      set({ revealedRolesByUserId: map }, false, "lobby/setRevealedRoles");
+    },
+
+    clearRevealedRoles: () =>
+      set({ revealedRolesByUserId: {} }, false, "lobby/clearRevealedRoles"),
 
     /**
      * ✅✅ setStage
@@ -401,6 +426,9 @@ export const createLobbySlice = (set, get) => {
         alienPickTargetUserId: null,
         deadUserIds: [],
 
+        // ✅✅✅ (추가) 게임 시작 시 초기화
+        revealedRolesByUserId: {},
+
         pirateTargetUserId: null,
         pirateTargetName: null,
         hasPirateUsed: false,
@@ -466,6 +494,9 @@ export const createLobbySlice = (set, get) => {
         alienPickTargetUserId: null,
         deadUserIds: [],
 
+        // ✅✅✅ (추가) 게임 끝나면 초기화
+        revealedRolesByUserId: {},
+
         judgeResult: null,
 
         gameOverWinnerTeam: null,
@@ -511,6 +542,9 @@ export const createLobbySlice = (set, get) => {
 
         alienPickTargetUserId: null,
         deadUserIds: [],
+
+        // ✅✅✅ (추가) 새로고침 복구 시에는 기본 비움
+        revealedRolesByUserId: {},
 
         judgeResult: null,
 
@@ -564,6 +598,9 @@ export const createLobbySlice = (set, get) => {
 
         alienPickTargetUserId: null,
         deadUserIds: [],
+
+        // ✅✅✅ (추가) 리셋 시 초기화
+        revealedRolesByUserId: {},
 
         judgeResult: null,
 
