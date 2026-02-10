@@ -9,8 +9,7 @@ import com.project.domain.type.MessageType;
 import com.project.domain.type.DeathReason; 
 import com.project.dto.game.PirateShootDto;
 import com.project.dto.action.AlienPickResponse;
-import com.project.dto.game.PlayerDeathData;
-import com.project.dto.game.PlayerDeathResponse;
+import com.project.dto.action.SystemShieldResponse;
 import com.project.dto.action.VideoViewResponse;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +26,6 @@ public class ActionService {
     private final RedisRoomRepository redisRoomRepository;
     private final RoomBroadcastService roomBroadcastService;
     private final GamePhaseService gamePhaseService;
-    private final LiveKitService liveKitService;
 
     // 밀항자 (Pirate)
     public void handlePirate(String roomId, String userId, String targetUserId) {
@@ -79,17 +77,8 @@ public class ActionService {
                 .build();
         redisRoomRepository.saveAction(roomId, currentTurn, action);
 
-        // Kill Target
-        targetPlayer.setAlive(false);
-        redisRoomRepository.addPlayer(roomId, targetPlayer);
-
-        // Update LiveKit permissions: block publish & subscribe for the killed participant
-        try {
-            boolean ok = liveKitService.blockParticipantPubSub(roomId, targetPlayer.getNickname(), false, true);
-            log.info("LiveKit block for killed player {} in room {} => {}", targetUserId, roomId, ok);
-        } catch (Exception e) {
-            log.error("Error blocking LiveKit participant for killed player {}", targetUserId, e);
-        }
+        // Kill Target -> Use Unified Death Logic
+        roomBroadcastService.handlePlayerDeath(roomId, targetUserId, DeathReason.PIRATEKILL, "밀항자의 총에 의해 사망하였습니다.");
 
         // Update Shooter Status
         player.setHasUsedSkill(true);
@@ -102,18 +91,6 @@ public class ActionService {
                 .success(true)
                 .build();
         roomBroadcastService.sendPrivateMessage("/topic/room/" + roomId + "/" + userId, pirateShootDto);
-
-        // Broadcast Death
-        PlayerDeathData deathData = PlayerDeathData.builder()
-                .userId(targetUserId)
-                .reason(DeathReason.PIRATEKILL)
-                .scenario("밀항자의 총에 의해 사망하였습니다.")
-                .build();
-
-        roomBroadcastService.broadcastPlayerDeath(roomId, PlayerDeathResponse.builder()
-                .type(MessageType.PLAYER_DEATH)
-                .data(deathData)
-                .build());
         
         // 2. Schedule Skip to Night with small delay to allow death notification to propagate
         gamePhaseService.scheduleSkipToNight(roomId, 6000);
@@ -161,6 +138,15 @@ public class ActionService {
                 .build();
         redisRoomRepository.saveAction(roomId, currentTurn, action);
 
+        // Send Feedback to System Engineer
+        SystemShieldResponse response = SystemShieldResponse.builder()
+                .type(MessageType.SYS_PICK)
+                .targetUserId(targetUserId)
+                .build();
+        roomBroadcastService.sendPrivateMessage("/topic/room/" + roomId + "/" + userId, response);
+
+        // Broadcast to Spectators
+        roomBroadcastService.broadcastActionToSpectators(roomId, response);
     }
 
     // 영상 엔지니어 (CCTV)
@@ -215,11 +201,17 @@ public class ActionService {
                 .build();
        redisRoomRepository.saveAction(roomId, currentTurn, action);
 
-       boolean isAlien = RoleStatus.ALIEN.name().equals(targetPlayer.getRole());
-       roomBroadcastService.sendVideoView(roomId, userId, VideoViewResponse.builder()
-                       .type(MessageType.VIDEO_VIEW)
-                       .isAlien(isAlien)
-                       .build());
+        boolean isAlien = RoleStatus.ALIEN.name().equals(targetPlayer.getRole());
+        VideoViewResponse response = VideoViewResponse.builder()
+                .type(MessageType.VIDEO_VIEW)
+                .targetUserId(targetUserId)
+                .isAlien(isAlien)
+                .build();
+
+        roomBroadcastService.sendVideoView(roomId, userId, response);
+        
+        // 관전자들에게도 CCTV 결과 전송
+        roomBroadcastService.broadcastActionToSpectators(roomId, response);
     }
 
     // 외계인 (Alien)
@@ -260,5 +252,9 @@ public class ActionService {
                 roomBroadcastService.sendAlienPick(roomId, p.getUserId(), response);
             }
         }
+        
+        // 관전자들에게도 외계인 픽 결과 전송
+        roomBroadcastService.broadcastActionToSpectators(roomId, response);
     }
 }
+

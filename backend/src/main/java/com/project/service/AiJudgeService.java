@@ -6,8 +6,6 @@ import com.project.domain.redis.RoomPlayer;
 import com.project.domain.type.DeathReason;
 import com.project.domain.type.MessageType;
 import com.project.dto.ai.*;
-import com.project.dto.game.PlayerDeathData;
-import com.project.dto.game.PlayerDeathResponse;
 import com.project.repository.RedisJudgeRepository;
 import com.project.repository.RedisRoomRepository;
 import lombok.RequiredArgsConstructor;
@@ -239,26 +237,14 @@ public class AiJudgeService {
                 targetPlayer = freshTargetPlayer; // 최신 상태로 갱신
             }
 
-            targetPlayer.setAlive(false);
-            redisRoomRepository.addPlayer(roomId, targetPlayer);
-
             // 사형 브로드캐스트
             String deathScenario = "AI 판결로 인해 처형되었습니다.";
             if (response.getSummary() != null && !response.getSummary().isEmpty()) {
                 deathScenario = String.join(" ", response.getSummary());
             }
 
-            PlayerDeathData deathData = PlayerDeathData.builder()
-                    .userId(targetPlayer.getUserId())
-                    .reason(DeathReason.EXECUTION)
-                    .scenario(deathScenario)
-                    .build();
-
-            roomBroadcastService.broadcastPlayerDeath(roomId,
-                    PlayerDeathResponse.builder()
-                            .type(MessageType.PLAYER_DEATH)
-                            .data(deathData)
-                            .build());
+            // Unified Death Handling (includes setAlive(false), LiveKit block if added, Broadcast result, and send ALL_ROLES)
+            roomBroadcastService.handlePlayerDeath(roomId, targetPlayer.getUserId(), DeathReason.EXECUTION, deathScenario);
 
             // 8. 결과 브로드캐스트
             AiResultEnvelopeDto aiResultEnvelope = AiResultEnvelopeDto.builder()
