@@ -61,7 +61,7 @@ public class GamePhaseService {
      */
     public void initializeGamePhase(String roomId) {
         // 5초 주기로 페이즈 변경 (테스트용)
-        long duration = 60000;
+        long duration = 30000;
         long now = System.currentTimeMillis();
         GamePhaseData state = GamePhaseData.builder()
                 .phase(RoomPhases.DAY)
@@ -110,8 +110,10 @@ public class GamePhaseService {
         int currentTurn = state.getCurrentTurn();
 
         if (RoomPhases.DAY.equals(state.getPhase())) { // 변론 시간
+            if(state.getCurrentTurn() == 2) duration = 10000;
+            else duration = 30000;
             nextPhase = RoomPhases.DEFENSE;
-            duration = 30000;
+            
         } else if (RoomPhases.DEFENSE.equals(state.getPhase())) {
             // DEFENSE → JUDGMENT: AI 판결 처리 시간
             // - DEFENSE 페이즈 종료 후 AI 서버가 판결을 완료하고 결과를 브로드캐스트할 시간 확보
@@ -127,7 +129,7 @@ public class GamePhaseService {
         } else { // ALIENKILL 또는 기타에서 낮으로 전환
             nextPhase = RoomPhases.DAY;
             currentTurn++; // DAY로 돌아올 때 턴 증가
-            duration = 60000; // 1분
+            duration = 30000; // 1분
         }
 
         long now = System.currentTimeMillis();
