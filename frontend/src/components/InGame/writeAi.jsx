@@ -14,50 +14,52 @@ export default function WriteAi() {
 
   // 스타일 정의
   const cardStyle = {
-    width: "750px",
-    height: "500px",
-    border: "1px solid #ff0000",
-    background: "rgba(20, 0, 0, 0.9)",
-    padding: "20px",
+    width: "950px",
+    height: "620px",
+    border: "2px solid rgba(255, 60, 60, 0.7)",
+    background: "rgba(10, 0, 0, 0.92)",
+    padding: "32px",
     display: "flex",
     flexDirection: "column",
-    boxShadow: "0 0 15px rgba(255, 0, 0, 0.2)",
+    boxShadow:
+      "0 0 30px rgba(255, 0, 0, 0.25), inset 0 0 40px rgba(0,0,0,0.6)",
     fontFamily: "'Orbitron', sans-serif",
-    color: "#ff0000",
-    position: "relative", // 배경 배치를 위해 추가
+    color: "#ffffff",
+    position: "relative",
     overflow: "hidden",
   };
 
   const headerStyle = {
-    fontSize: "1.2rem",
-    fontWeight: "bold",
-    borderBottom: "2px solid #ff0000",
-    paddingBottom: "10px",
-    marginBottom: "20px",
+    fontSize: "1.8rem",
+    fontWeight: "800",
+    borderBottom: "2px solid rgba(255, 60, 60, 0.6)",
+    paddingBottom: "14px",
+    marginBottom: "22px",
     display: "flex",
     justifyContent: "space-between",
+    color: "#ffffff",
+    textShadow:
+      "0 0 10px rgba(255, 80, 80, 0.9), 0 0 25px rgba(255, 0, 0, 0.5)",
+    position: "relative",
+    zIndex: 1,
   };
 
   const textareaStyle = {
     flexGrow: 1,
     background: "rgba(0, 0, 0, 0.5)",
-    border: "1px solid #880000",
-    color: "#ff0000",
-    padding: "15px",
+    border: "1px solid rgba(255, 60, 60, 0.4)",
+    color: "#ffffff",
+    fontSize: "1.35rem",
+    fontWeight: 700,
+    lineHeight: "1.7",
+    padding: "22px",
     resize: "none",
     outline: "none",
-    fontFamily: "inherit",
-  };
-
-  const submitBtnStyle = {
-    marginTop: "20px",
-    padding: "15px",
-    background: "transparent",
-    border: "1px solid #ff0000",
-    color: "#ff0000",
-    cursor: "pointer",
-    fontWeight: "bold",
-    transition: "0.3s",
+    fontFamily: "'Noto Sans KR', 'Orbitron', sans-serif",
+    textShadow:
+      "0 0 8px rgba(255, 80, 80, 0.8), 0 0 20px rgba(255, 0, 0, 0.4)",
+    position: "relative",
+    zIndex: 1,
   };
 
   return (
@@ -93,7 +95,8 @@ export default function WriteAi() {
                 }
                 .writeai-textarea::placeholder {
                     font-family: 'Orbitron', sans-serif;
-                    color: #880000;
+                    color: rgba(255, 120, 120, 0.5);
+                    text-shadow: 0 0 6px rgba(255, 0, 0, 0.3);
                 }
             `}</style>
 
@@ -104,7 +107,16 @@ export default function WriteAi() {
       </div>
 
       {/* 설명 */}
-      <p style={{ fontSize: "0.8rem", marginBottom: "15px" }}>
+      <p
+        style={{
+          fontSize: "1.15rem",
+          marginBottom: "16px",
+          position: "relative",
+          zIndex: 1,
+          color: "rgba(255, 200, 200, 0.85)",
+          textShadow: "0 0 6px rgba(255, 0, 0, 0.3)",
+        }}
+      >
         논리적 결백을 텍스트로 증명하십시오.
       </p>
 
@@ -118,7 +130,16 @@ export default function WriteAi() {
       />
 
       {/* 상태 표시 */}
-      <div style={{ fontSize: "0.7rem", color: "#880000", marginTop: "5px" }}>
+      <div
+        style={{
+          fontSize: "1rem",
+          color: "rgba(255, 120, 120, 0.7)",
+          marginTop: "10px",
+          position: "relative",
+          zIndex: 1,
+          textShadow: "0 0 6px rgba(255, 0, 0, 0.3)",
+        }}
+      >
         AI 분석기 대기 중...
       </div>
     </div>

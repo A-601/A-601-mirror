@@ -602,31 +602,7 @@ public class GamePhaseService {
 
         // 4. 사망 처리 및 브로드캐스트
         if (victimId != null) {
-            RoomPlayer victim = redisRoomRepository.getPlayer(roomId, victimId);
-            if (victim != null && victim.isAlive()) {
-                victim.setAlive(false);
-                redisRoomRepository.addPlayer(roomId, victim); // 상태 저장
-
-                // Block LiveKit pub/sub for the victim
-                try {
-                    boolean ok = liveKitService.blockParticipantPubSub(roomId, victim.getNickname(), false, true);
-                    log.info("LiveKit block for night-victim {} in room {} => {}", victimId, roomId, ok);
-                } catch (Exception e) {
-                    log.error("Error blocking LiveKit participant for night victim {}", victimId, e);
-                }
-
-                PlayerDeathData deathData = PlayerDeathData.builder()
-                        .userId(victimId)
-                        .reason(DeathReason.ALIENKILL)
-                        .scenario(scenario)
-                        .build();
-
-                roomBroadcastService.broadcastPlayerDeath(roomId,
-                        PlayerDeathResponse.builder()
-                                .type(MessageType.PLAYER_DEATH)
-                                .data(deathData)
-                                .build());
-            }
+            roomBroadcastService.handlePlayerDeath(roomId, victimId, DeathReason.ALIENKILL, scenario);
         } else {
             // 아무도 죽지 않았을 때도 알림 전송 (userId = null)
             PlayerDeathData deathData = PlayerDeathData.builder()
