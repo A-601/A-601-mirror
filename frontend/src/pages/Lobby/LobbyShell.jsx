@@ -451,11 +451,13 @@ export default function LobbyShell() {
   return (
     <div
       style={{
-        width: "100%",
-        height: "100%",
-        minHeight: 0,
+        width: "100vw", // 100% 대신 vw 사용
+        height: "100vh", // 100% 대신 vh 사용
+        position: "fixed", // 부모 레이아웃을 무시하고 화면에 고정
+        top: 0,
+        left: 0,
         background: "transparent",
-        boxSizing: "border-box",
+        zIndex: 50, // 배경보다는 위, 모달보다는 아래
       }}
     >
       <LiveKitRoom
@@ -465,9 +467,12 @@ export default function LobbyShell() {
         serverUrl={serverUrl}
         connect
         data-lk-theme="default"
-        style={{ height: "100%", width: "100%", background: "transparent" }}
-        onDisconnected={() => {
-          kickout("livekit disconnected");
+        style={{
+          height: "100vh",
+          width: "100vw",
+          background: "transparent",
+          display: "flex",
+          flexDirection: "column",
         }}
       >
         {/* 렌더러는 항상 유지 */}

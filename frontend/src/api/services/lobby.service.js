@@ -125,7 +125,9 @@ class LobbyService {
     if (
       type === "GAME_START" ||
       type === "ALIEN_PICK" ||
-      type === "VIDEO_VIEW"
+      type === "VIDEO_VIEW" ||
+      type === "SYS_PICK" ||
+      type === "ALL_ROLES"
     ) {
       gameService.handlePersonalMessage(message);
       return;
